@@ -1,0 +1,264 @@
+import { HocuspocusProvider } from '@hocuspocus/provider';
+import type { Editor as TiptapEditor } from '@tiptap/core';
+import Collaboration from '@tiptap/extension-collaboration';
+import CollaborationCaret from '@tiptap/extension-collaboration-caret';
+import DragHandle from '@tiptap/extension-drag-handle-react';
+import Highlight from '@tiptap/extension-highlight';
+import Image from '@tiptap/extension-image';
+import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { TableKit } from '@tiptap/extension-table';
+import { Placeholder } from '@tiptap/extensions';
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
+import { BubbleMenu } from '@tiptap/react/menus';
+import StarterKit from '@tiptap/starter-kit';
+import {
+  Bold,
+  Code,
+  GripVertical,
+  Highlighter,
+  Italic,
+  Link as LinkIcon,
+  Strikethrough,
+  Underline as UnderlineIcon,
+} from 'lucide-react';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react';
+import * as Y from 'yjs';
+import { t } from '../i18n';
+import {
+  Callout,
+  FileAttachment,
+  FileDrop,
+  PageLink,
+  PageLinkSuggest,
+  SlashCommand,
+  type EditorCtx,
+} from './extensions';
+
+export type Peer = { clientId: number; name: string; color: string };
+export type CollabStatus = 'connecting' | 'connected' | 'disconnected';
+export type EditorHandle = {
+  setContent: (json: Record<string, unknown>) => void;
+  focus: () => void;
+};
+
+type Props = {
+  ctx: EditorCtx;
+  editable: boolean;
+  user: { name: string; color: string };
+  onStatus?: (s: CollabStatus, synced: boolean) => void;
+  onPeers?: (peers: Peer[]) => void;
+};
+
+const wsUrl = () =>
+  `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/collab`;
+
+/** Seiteninhalt mit Echtzeit-Bearbeitung. Ein Editor je Seite (key = Seiten-ID). */
+export const PageEditor = forwardRef<EditorHandle, Props>(function PageEditor(props, ref) {
+  const [collab, setCollab] = useState<{ doc: Y.Doc; provider: HocuspocusProvider } | null>(null);
+  const pageId = props.ctx.pageId;
+
+  useEffect(() => {
+    const doc = new Y.Doc();
+    const provider = new HocuspocusProvider({
+      url: wsUrl(),
+      name: pageId,
+      document: doc,
+      token: 'cookie',
+    });
+    setCollab({ doc, provider });
+    return () => {
+      provider.destroy();
+      doc.destroy();
+    };
+  }, [pageId]);
+
+  if (!collab) return null;
+  return <CollabEditor key={collab.provider.document.guid} {...props} {...collab} ref={ref} />;
+});
+
+const CollabEditor = forwardRef<EditorHandle, Props & { doc: Y.Doc; provider: HocuspocusProvider }>(
+  function CollabEditor(props, ref) {
+    const { ctx, user, doc, provider } = props;
+
+    useEffect(() => {
+      const onStatus = ({ status }: { status: CollabStatus }) =>
+        props.onStatus?.(status, provider.isSynced);
+      const onSynced = () => props.onStatus?.('connected', true);
+      const onAwareness = () => {
+        const states = provider.awareness?.getStates() ?? new Map();
+        const peers: Peer[] = [];
+        states.forEach((s, clientId) => {
+          const u = (s as { user?: { name: string; color: string } }).user;
+          if (u && clientId !== provider.awareness?.clientID) peers.push({ clientId, ...u });
+        });
+        props.onPeers?.(peers);
+      };
+      provider.on('status', onStatus);
+      provider.on('synced', onSynced);
+      provider.awareness?.on('change', onAwareness);
+      return () => {
+        provider.off('status', onStatus);
+        provider.off('synced', onSynced);
+        provider.awareness?.off('change', onAwareness);
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [provider]);
+
+    const extensions = useMemo(
+      () => [
+        StarterKit.configure({
+          undoRedo: false,
+          heading: { levels: [1, 2, 3] },
+          link: {
+            openOnClick: false,
+            autolink: true,
+            defaultProtocol: 'https',
+            HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' },
+          },
+          dropcursor: { color: 'var(--accent)', width: 2 },
+        }),
+        Placeholder.configure({
+          placeholder: ({ node }) =>
+            node.type.name === 'heading' ? t.wiki.placeholderHeading : t.wiki.placeholder,
+        }),
+        Highlight,
+        TaskList,
+        TaskItem.configure({ nested: true }),
+        TableKit.configure({ table: { resizable: true } }),
+        Image.configure({ inline: false, allowBase64: false }),
+        Callout,
+        PageLink,
+        FileAttachment,
+        FileDrop.configure({ ctx }),
+        SlashCommand.configure({ ctx }),
+        PageLinkSuggest,
+        Collaboration.configure({ document: doc }),
+        CollaborationCaret.configure({ provider, user }),
+      ],
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [doc, provider],
+    );
+
+    const editor = useEditor(
+      {
+        extensions,
+        editable: props.editable,
+        editorProps: { attributes: { class: 'prose', spellcheck: 'true', lang: 'de' } },
+      },
+      [extensions],
+    );
+
+    useEffect(() => {
+      editor?.setEditable(props.editable);
+    }, [editor, props.editable]);
+
+    useImperativeHandle(ref, () => ({
+      setContent: (json) => editor?.chain().setContent(json).run(),
+      focus: () => editor?.commands.focus('start'),
+    }));
+
+    if (!editor) return null;
+    return (
+      <div className="editor">
+        {props.editable && (
+          <>
+            <DragHandle editor={editor} className="drag-handle">
+              <GripVertical size={16} />
+            </DragHandle>
+            <FormatMenu editor={editor} />
+            <TableMenu editor={editor} />
+          </>
+        )}
+        <EditorContent editor={editor} />
+      </div>
+    );
+  },
+);
+
+function FormatMenu({ editor }: { editor: TiptapEditor }) {
+  const s = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({
+      bold: e.isActive('bold'),
+      italic: e.isActive('italic'),
+      underline: e.isActive('underline'),
+      strike: e.isActive('strike'),
+      code: e.isActive('code'),
+      highlight: e.isActive('highlight'),
+      link: e.isActive('link'),
+    }),
+  });
+  const f = t.wiki.format;
+  const setLink = () => {
+    if (s.link) return editor.chain().focus().unsetLink().run();
+    const url = window.prompt(f.linkPrompt, 'https://');
+    if (url && url !== 'https://')
+      editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
+  };
+  const btn = (on: boolean, title: string, icon: React.ReactNode, run: () => unknown) => (
+    <button
+      type="button"
+      className={on ? 'on' : undefined}
+      title={title}
+      aria-pressed={on}
+      onClick={() => void run()}
+    >
+      {icon}
+    </button>
+  );
+  return (
+    <BubbleMenu
+      editor={editor}
+      pluginKey="formatMenu"
+      className="bubble"
+      shouldShow={({ editor: e, from, to }) =>
+        from !== to &&
+        e.isEditable &&
+        !e.isActive('image') &&
+        !e.isActive('codeBlock') &&
+        !e.isActive('pageLink')
+      }
+    >
+      {btn(s.bold, f.bold, <Bold />, () => editor.chain().focus().toggleBold().run())}
+      {btn(s.italic, f.italic, <Italic />, () => editor.chain().focus().toggleItalic().run())}
+      {btn(s.underline, f.underline, <UnderlineIcon />, () =>
+        editor.chain().focus().toggleUnderline().run(),
+      )}
+      {btn(s.strike, f.strike, <Strikethrough />, () =>
+        editor.chain().focus().toggleStrike().run(),
+      )}
+      {btn(s.code, f.code, <Code />, () => editor.chain().focus().toggleCode().run())}
+      {btn(s.highlight, f.highlight, <Highlighter />, () =>
+        editor.chain().focus().toggleHighlight().run(),
+      )}
+      <span className="sep" />
+      {btn(s.link, s.link ? f.unlink : f.link, <LinkIcon />, setLink)}
+    </BubbleMenu>
+  );
+}
+
+function TableMenu({ editor }: { editor: TiptapEditor }) {
+  const tb = t.wiki.table;
+  const item = (label: string, run: () => unknown) => (
+    <button type="button" onClick={() => void run()}>
+      {label}
+    </button>
+  );
+  return (
+    <BubbleMenu
+      editor={editor}
+      pluginKey="tableMenu"
+      className="bubble text"
+      options={{ placement: 'top' }}
+      shouldShow={({ editor: e, from, to }) => e.isEditable && e.isActive('table') && from === to}
+    >
+      {item(tb.addRowAfter, () => editor.chain().focus().addRowAfter().run())}
+      {item(tb.addColAfter, () => editor.chain().focus().addColumnAfter().run())}
+      {item(tb.deleteRow, () => editor.chain().focus().deleteRow().run())}
+      {item(tb.deleteCol, () => editor.chain().focus().deleteColumn().run())}
+      {item(tb.header, () => editor.chain().focus().toggleHeaderRow().run())}
+      <span className="sep" />
+      {item(tb.deleteTable, () => editor.chain().focus().deleteTable().run())}
+    </BubbleMenu>
+  );
+}

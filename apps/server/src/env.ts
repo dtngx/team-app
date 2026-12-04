@@ -22,6 +22,8 @@ const schema = z.object({
    * ":admin" macht die erste Admin-Person dort zur Workspace-Admin.
    */
   SEED_WORKSPACES: z.string().default(''),
+  /** Ordner für hochgeladene Dateien (Bilder, PDFs). */
+  DATA_DIR: z.string().default('./data'),
   /** Ordner mit der gebauten Web-Oberfläche; leer = nur API. */
   WEB_DIST: z.string().optional(),
 });

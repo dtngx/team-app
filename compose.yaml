@@ -12,6 +12,9 @@ services:
       DATABASE_URL: postgres://teamapp:${POSTGRES_PASSWORD}@db:5432/teamapp
     ports:
       - '${APP_PORT:-3000}:3000'
+    # Hochgeladene Dateien (Bilder, PDFs). Ordner muss Benutzer 1000 gehören, siehe Anleitung.
+    volumes:
+      - ./data/files:/app/data
     depends_on:
       db:
         condition: service_healthy

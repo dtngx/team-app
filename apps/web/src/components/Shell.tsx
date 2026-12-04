@@ -7,7 +7,6 @@ import {
   ChevronsUpDown,
   Clock,
   DoorOpen,
-  FileText,
   Folder,
   Home,
   LogOut,
@@ -22,21 +21,36 @@ import {
   User,
   Users,
 } from 'lucide-react';
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { t } from '../i18n';
 import { authClient } from '../lib/auth-client';
 import { useMe } from '../lib/queries';
 import { applyTheme, isDark } from '../lib/theme';
 import { avatarColor, initials, pickWorkspace, rememberWorkspace } from '../lib/workspace';
+import { searchPages, usePageActions } from '../lib/pages';
+import { PageTree } from './PageTree';
 import { Palette, type PaletteItem } from './Palette';
+import { Toasts } from './Toasts';
 
 type WorkspaceCtx = { current?: MembershipDto; select: (id: string) => void };
 const WorkspaceContext = createContext<WorkspaceCtx>({ select: () => {} });
 export const useWorkspace = () => useContext(WorkspaceContext);
 
+/** Stellen in der Kopfzeile, die eine Seite füllen kann (Brotkrumen, Werkzeuge). */
+type TopBarCtx = { crumb: HTMLElement | null; tools: HTMLElement | null };
+const TopBarContext = createContext<TopBarCtx>({ crumb: null, tools: null });
+export const useTopBar = () => useContext(TopBarContext);
+
 /** Module, die in späteren Phasen kommen (in der Leiste schon sichtbar). */
 const SOON = [
-  { label: t.nav.pages, icon: FileText, phase: 1 },
   { label: t.nav.tasks, icon: CheckSquare, phase: 2 },
   { label: t.nav.projects, icon: Folder, phase: 2 },
   { label: t.nav.contacts, icon: User, phase: 2 },
@@ -57,6 +71,8 @@ export function Shell() {
   const [wsMenu, setWsMenu] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [dark, setDark] = useState(isDark);
+  const [crumbEl, setCrumbEl] = useState<HTMLElement | null>(null);
+  const [toolsEl, setToolsEl] = useState<HTMLElement | null>(null);
 
   const workspaces = me?.workspaces ?? [];
   const routeWs = pathname.match(/^\/w\/([^/]+)/)?.[1];
@@ -67,7 +83,8 @@ export function Shell() {
     setSelected(id);
     rememberWorkspace(id);
     setWsMenu(false);
-    if (routeWs) void navigate({ to: pathname.replace(routeWs, id) as '/' });
+    if (pathname.includes('/seite/')) void navigate({ to: '/' });
+    else if (routeWs) void navigate({ to: pathname.replace(routeWs, id) as '/' });
   };
 
   useEffect(() => setSideOpen(false), [pathname]);
@@ -81,6 +98,26 @@ export function Shell() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
+
+  const pageActions = usePageActions(current?.id);
+  const newPage = async () => {
+    if (!current) return;
+    const node = await pageActions.create.mutateAsync({});
+    await navigate({ to: '/w/$id/seite/$pageId', params: { id: current.id, pageId: node.id } });
+  };
+
+  const searchPalette = useCallback(
+    async (q: string): Promise<PaletteItem[]> =>
+      (await searchPages(q)).map((h) => ({
+        kind: t.palette.kindPage,
+        label: h.title || t.wiki.untitled,
+        detail: h.workspaceName,
+        snippet: h.snippet,
+        run: () =>
+          navigate({ to: '/w/$id/seite/$pageId', params: { id: h.workspaceId, pageId: h.id } }),
+      })),
+    [navigate],
+  );
 
   const signOut = async () => {
     await authClient.signOut();
@@ -99,6 +136,7 @@ export function Shell() {
       { kind: t.palette.kindArea, label: t.nav.account, run: () => navigate({ to: '/konto' }) },
     ];
     if (current) {
+      items.push({ kind: t.palette.kindCommand, label: t.palette.newPage, run: newPage });
       items.push({
         kind: t.palette.kindArea,
         label: `${t.nav.members} · ${current.name}`,
@@ -166,6 +204,8 @@ export function Shell() {
             {t.nav.start}
           </Link>
 
+          {current && <PageTree workspaceId={current.id} />}
+
           <div className="grp">{t.nav.modules}</div>
           {SOON.map(({ label, icon: Icon, phase }) => (
             <span key={label} className="nav soon" title={t.nav.phase(phase)}>
@@ -230,22 +270,38 @@ export function Shell() {
             >
               <Menu />
             </button>
-            <div className="crumb">
-              {current && crumb.inWorkspace ? `${current.name} / ` : ''}
-              <b>{crumb.title}</b>
-            </div>
+            {crumb ? (
+              <div className="crumb">
+                {current && crumb.inWorkspace ? `${current.name} / ` : ''}
+                <b>{crumb.title}</b>
+              </div>
+            ) : (
+              <div className="crumb" ref={setCrumbEl} />
+            )}
+            <div className="tools" ref={setToolsEl} />
           </header>
           <div className="content">
-            <Outlet />
+            <TopBarContext.Provider value={{ crumb: crumbEl, tools: toolsEl }}>
+              <Outlet />
+            </TopBarContext.Provider>
           </div>
         </main>
       </div>
-      {paletteOpen && <Palette items={paletteItems} onClose={() => setPaletteOpen(false)} />}
+      {paletteOpen && (
+        <Palette
+          items={paletteItems}
+          search={searchPalette}
+          onClose={() => setPaletteOpen(false)}
+        />
+      )}
+      <Toasts />
     </WorkspaceContext.Provider>
   );
 }
 
-function crumbFor(pathname: string): { title: string; inWorkspace: boolean } {
+function crumbFor(pathname: string): { title: string; inWorkspace: boolean } | null {
+  if (pathname.includes('/seite/')) return null;
+  if (pathname.endsWith('/papierkorb')) return { title: t.nav.trash, inWorkspace: true };
   if (pathname.endsWith('/mitglieder')) return { title: t.nav.members, inWorkspace: true };
   if (pathname.endsWith('/einstellungen')) return { title: t.nav.settings, inWorkspace: true };
   if (pathname.startsWith('/verwaltung')) return { title: t.nav.admin, inWorkspace: false };

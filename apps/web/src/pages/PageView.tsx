@@ -1,0 +1,345 @@
+import { atLeast, type PageDto } from '@team-app/shared';
+import { useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { Clock, Eye, Link2, Lock, MoreHorizontal, Trash2, Users, WifiOff } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import '../styles/editor.css';
+import { createPortal } from 'react-dom';
+import { HistoryPanel } from '../components/HistoryPanel';
+import { Menu, PageIcon } from '../components/PageTree';
+import { ShareDialog } from '../components/ShareDialog';
+import { useTopBar } from '../components/Shell';
+import { PageEditor, type CollabStatus, type EditorHandle, type Peer } from '../editor/Editor';
+import { t } from '../i18n';
+import { ApiError } from '../lib/api';
+import { keys, uploadFile, usePage, usePageActions } from '../lib/pages';
+import { useMe } from '../lib/queries';
+import { ago } from '../lib/time';
+import { toast } from '../lib/toast';
+import { avatarColor, initials } from '../lib/workspace';
+
+const EMOJIS = [
+  '📄',
+  '📝',
+  '📌',
+  '📁',
+  '🗂️',
+  '📐',
+  '✏️',
+  '🏗️',
+  '🏠',
+  '🏢',
+  '🧱',
+  '🪵',
+  '🗺️',
+  '🌳',
+  '☀️',
+  '🧰',
+  '📅',
+  '✅',
+  '💡',
+  '⭐',
+  '🎯',
+  '🧭',
+  '📊',
+  '📈',
+  '💶',
+  '🧾',
+  '👥',
+  '🤝',
+  '📞',
+  '✉️',
+  '🖨️',
+  '📷',
+  '🎨',
+  '🔍',
+  '🔒',
+  '⚙️',
+  '🚧',
+  '❗',
+  '❓',
+  '📎',
+];
+
+export function PageViewPage() {
+  const { id: wsId, pageId } = useParams({ from: '/app/w/$id/seite/$pageId' });
+  const { data: page, error } = usePage(pageId);
+
+  if (error) {
+    return (
+      <div className="wrap">
+        <p className="muted">
+          {error instanceof ApiError && error.status === 404 ? t.wiki.notFound : error.message}
+        </p>
+      </div>
+    );
+  }
+  if (!page) return null;
+  return <PageBody key={page.id} page={page} wsId={wsId} />;
+}
+
+function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
+  const { data: me } = useMe();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const actions = usePageActions(page.workspaceId);
+  const top = useTopBar();
+  const editorRef = useRef<EditorHandle>(null);
+  const [title, setTitle] = useState(page.title);
+  const [status, setStatus] = useState<{ s: CollabStatus; synced: boolean }>({
+    s: 'connecting',
+    synced: false,
+  });
+  const [peers, setPeers] = useState<Peer[]>([]);
+  const [iconMenu, setIconMenu] = useState(false);
+  const [more, setMore] = useState(false);
+  const [share, setShare] = useState(false);
+  const [history, setHistory] = useState(false);
+  const editable = atLeast(page.level, 'edit');
+
+  // Titel verzögert speichern
+  const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const changeTitle = (value: string) => {
+    setTitle(value);
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => actions.update.mutate({ id: page.id, title: value }), 400);
+  };
+  useEffect(() => () => clearTimeout(saveTimer.current), []);
+  useEffect(() => {
+    document.title = `${title || t.wiki.untitled} · ${t.app.name}`;
+    return () => void (document.title = t.app.name);
+  }, [title]);
+
+  const ctx = {
+    pageId: page.id,
+    workspaceId: page.workspaceId,
+    upload: (f: File) => uploadFile(page.id, f),
+    createSubpage: async () => {
+      const node = await actions.create.mutateAsync({ parentId: page.id });
+      return { id: node.id, workspaceId: node.workspaceId };
+    },
+  };
+
+  const trash = async () => {
+    await actions.remove.mutateAsync(page.id);
+    toast(t.wiki.trashed, { label: t.wiki.undo, run: () => actions.restore.mutateAsync(page.id) });
+    await navigate(
+      page.parentId
+        ? { to: '/w/$id/seite/$pageId', params: { id: wsId, pageId: page.parentId } }
+        : { to: '/' },
+    );
+  };
+
+  const copyLink = async () => {
+    await navigator.clipboard?.writeText(location.href).catch(() => {});
+    toast(t.wiki.linkCopied, undefined, 2000);
+  };
+
+  const userColor = me ? avatarColor(me.user.id) : '#5b6b8c';
+
+  return (
+    <>
+      {top.crumb &&
+        createPortal(
+          <>
+            <span className="crumb-ws">{page.workspaceName}</span>
+            {page.crumbs.map((c) => (
+              <span key={c.id}>
+                {' / '}
+                <Link to="/w/$id/seite/$pageId" params={{ id: page.workspaceId, pageId: c.id }}>
+                  {c.title || t.wiki.untitled}
+                </Link>
+              </span>
+            ))}
+            {' / '}
+            <b>{title || t.wiki.untitled}</b>
+          </>,
+          top.crumb,
+        )}
+      {top.tools &&
+        createPortal(
+          <>
+            {status.s === 'disconnected' && (
+              <span className="status-off" title={t.wiki.offline}>
+                <WifiOff size={14} />
+              </span>
+            )}
+            <span className="peers">
+              {peers.slice(0, 5).map((p) => (
+                <span
+                  key={p.clientId}
+                  className="av"
+                  style={{ background: p.color }}
+                  title={p.name}
+                >
+                  {initials(p.name)}
+                </span>
+              ))}
+            </span>
+            <button className="btn ghost sm" onClick={() => setShare(true)}>
+              {page.restricted || page.private ? (
+                <Lock size={14} />
+              ) : page.shared ? (
+                <Users size={14} />
+              ) : null}
+              {t.wiki.share}
+            </button>
+            <button
+              className="icon-btn"
+              title={t.wiki.history}
+              onClick={() => setHistory((h) => !h)}
+            >
+              <Clock />
+            </button>
+            <span style={{ position: 'relative' }}>
+              <button className="icon-btn" title={t.wiki.more} onClick={() => setMore((m) => !m)}>
+                <MoreHorizontal />
+              </button>
+              {more && (
+                <Menu onClose={() => setMore(false)} style={{ right: 0, top: 32 }}>
+                  <button className="item" onClick={() => (setMore(false), void copyLink())}>
+                    <Link2 size={14} />
+                    {t.wiki.copyLink}
+                  </button>
+                  {atLeast(page.level, 'full') && (
+                    <button className="item danger" onClick={() => (setMore(false), void trash())}>
+                      <Trash2 size={14} />
+                      {t.wiki.toTrash}
+                    </button>
+                  )}
+                </Menu>
+              )}
+            </span>
+          </>,
+          top.tools,
+        )}
+
+      <div className={`page-layout${history ? ' with-panel' : ''}`}>
+        <article className="page">
+          <div className="page-head">
+            <div style={{ position: 'relative' }}>
+              {page.icon ? (
+                <button
+                  className="page-icon"
+                  onClick={() => editable && setIconMenu(true)}
+                  disabled={!editable}
+                >
+                  {page.icon}
+                </button>
+              ) : (
+                editable && (
+                  <button className="add-icon" onClick={() => setIconMenu(true)}>
+                    {t.wiki.addIcon}
+                  </button>
+                )
+              )}
+              {iconMenu && (
+                <Menu
+                  onClose={() => setIconMenu(false)}
+                  style={{ left: 0, right: 'auto', top: 44 }}
+                >
+                  <div className="emoji-grid">
+                    {EMOJIS.map((e) => (
+                      <button
+                        key={e}
+                        onClick={() => {
+                          setIconMenu(false);
+                          actions.update.mutate({ id: page.id, icon: e });
+                        }}
+                      >
+                        {e}
+                      </button>
+                    ))}
+                  </div>
+                  {page.icon && (
+                    <>
+                      <hr />
+                      <button
+                        className="item"
+                        onClick={() => (
+                          setIconMenu(false),
+                          actions.update.mutate({ id: page.id, icon: null })
+                        )}
+                      >
+                        {t.wiki.removeIcon}
+                      </button>
+                    </>
+                  )}
+                </Menu>
+              )}
+            </div>
+            <textarea
+              className="page-title"
+              value={title}
+              rows={1}
+              placeholder={t.wiki.titlePlaceholder}
+              readOnly={!editable}
+              onChange={(e) => changeTitle(e.target.value.replace(/\n/g, ''))}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || (e.key === 'ArrowDown' && !e.shiftKey)) {
+                  e.preventDefault();
+                  editorRef.current?.focus();
+                }
+              }}
+              ref={(el) => {
+                if (el) {
+                  el.style.height = '0';
+                  el.style.height = `${el.scrollHeight}px`;
+                }
+              }}
+              autoFocus={editable && !page.title}
+            />
+            <div className="page-meta">
+              {page.private && (
+                <span className="badge">
+                  <Lock size={12} /> {t.wiki.privateHint}
+                </span>
+              )}
+              {page.restricted && (
+                <span className="badge">
+                  <Lock size={12} /> {t.wiki.restrictedHint}
+                </span>
+              )}
+              {page.shared && (
+                <span className="badge">
+                  <Users size={12} /> {t.wiki.sharedHint}
+                </span>
+              )}
+              {!editable && (
+                <span className="badge">
+                  <Eye size={12} /> {t.wiki.readOnly}
+                </span>
+              )}
+              <span>{t.wiki.edited(ago(page.updatedAt), page.updatedBy)}</span>
+              {status.s !== 'connected' && !status.synced && (
+                <span className="muted">{t.wiki.connecting}</span>
+              )}
+            </div>
+          </div>
+          <PageEditor
+            ref={editorRef}
+            ctx={ctx}
+            editable={editable}
+            user={{ name: me?.user.name ?? '', color: userColor }}
+            onStatus={(s, synced) => setStatus({ s, synced })}
+            onPeers={setPeers}
+          />
+        </article>
+        {history && (
+          <HistoryPanel
+            page={page}
+            canRestore={editable}
+            onClose={() => setHistory(false)}
+            onRestore={(v) => {
+              editorRef.current?.setContent(v.content);
+              if (v.title !== title) changeTitle(v.title);
+              toast(t.history.restored);
+              void qc.invalidateQueries({ queryKey: keys.versions(page.id) });
+            }}
+          />
+        )}
+      </div>
+      {share && <ShareDialog page={page} onClose={() => setShare(false)} />}
+    </>
+  );
+}

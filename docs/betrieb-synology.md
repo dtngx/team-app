@@ -13,6 +13,10 @@ x86-Prozessor; die Images laufen ohne Anpassung.
      (z. B. per SSH `openssl rand -base64 32`)
    - `BOOTSTRAP_ADMIN_EMAIL`: deine E-Mail-Adresse
    - Microsoft-Werte nach Abschnitt 3
+4. Ordner für hochgeladene Dateien anlegen und dem App-Benutzer (ID 1000) geben, per SSH:
+   ```sh
+   cd /volume1/docker/team-app && sudo mkdir -p data/files && sudo chown 1000:1000 data/files
+   ```
 
 ## 2. Image bereitstellen
 
@@ -70,7 +74,7 @@ DSM → _Systemsteuerung_ → _Anmeldeportal_ → _Erweitert_ → _Reverse Proxy
 | Quelle | HTTPS     | team.keks-architekten.de | 443                    |
 | Ziel   | HTTP      | localhost                | 3000 (bzw. `APP_PORT`) |
 
-Unter _Benutzerdefinierte Kopfzeile_ → _Erstellen_ → **WebSocket** hinzufügen (für die Echtzeit-Bearbeitung ab Phase 1).
+Unter _Benutzerdefinierte Kopfzeile_ → _Erstellen_ → **WebSocket** hinzufügen (nötig für die Echtzeit-Bearbeitung von Seiten).
 Zertifikat: _Systemsteuerung_ → _Sicherheit_ → _Zertifikat_ → Let's-Encrypt-Zertifikat für die Adresse
 anlegen und unter _Einstellungen_ dem Reverse-Proxy-Eintrag zuweisen.
 
@@ -78,7 +82,7 @@ anlegen und unter _Einstellungen_ dem Reverse-Proxy-Eintrag zuweisen.
 
 - Der Dienst `backup` sichert die Datenbank **täglich** nach `docker/team-app/backups`
   (30 Tage, 8 Wochen, 12 Monate).
-- **Hyper Backup**: Aufgabe für den Ordner `docker/team-app` (enthält `backups`, `.env` und später Dateianhänge)
+- **Hyper Backup**: Aufgabe für den Ordner `docker/team-app` (enthält `backups`, `.env` und die hochgeladenen Dateien in `data/files`)
   auf ein externes Ziel (USB-Platte oder Cloud) anlegen, täglich nachts.
 - Sofort-Sicherung: `sudo docker compose exec backup /backup.sh`
 

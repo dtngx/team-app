@@ -1,0 +1,430 @@
+/* ================================================================== */
+/* Editor (Tiptap / ProseMirror) im Macro-Stil                        */
+/* ================================================================== */
+
+.editor {
+  position: relative;
+}
+.prose {
+  outline: 0;
+  font-size: 15.5px;
+  line-height: 1.65;
+  color: var(--c1);
+  caret-color: var(--c0);
+  padding-bottom: 20px;
+  word-wrap: break-word;
+}
+.prose > * + * {
+  margin-top: 0.45em;
+}
+.prose p {
+  margin: 0;
+}
+.prose h1,
+.prose h2,
+.prose h3 {
+  color: var(--c0);
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  margin: 1.4em 0 0.2em;
+}
+.prose h1 {
+  font-size: 25px;
+  font-weight: 650;
+}
+.prose h2 {
+  font-size: 20px;
+  font-weight: 600;
+}
+.prose h3 {
+  font-size: 16.5px;
+  font-weight: 600;
+}
+.prose > :first-child {
+  margin-top: 0;
+}
+.prose a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklch, var(--accent) 40%, transparent);
+  text-underline-offset: 3px;
+}
+.prose strong {
+  color: var(--c0);
+  font-weight: 600;
+}
+.prose mark {
+  background: color-mix(in oklch, var(--amber) 32%, transparent);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+.prose code {
+  font: 0.86em var(--mono);
+  background: var(--s0);
+  border: 1px solid var(--edge2);
+  border-radius: var(--r-sm);
+  padding: 1px 4px;
+}
+.prose pre {
+  background: var(--s0);
+  border: 1px solid var(--edge2);
+  border-radius: var(--r-md);
+  padding: 12px 14px;
+  overflow-x: auto;
+  font: 13px/1.55 var(--mono);
+}
+.prose pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: inherit;
+}
+.prose blockquote {
+  margin-left: 0;
+  margin-right: 0;
+  padding-left: 14px;
+  border-left: 3px solid var(--edge);
+  color: var(--c2);
+}
+.prose hr {
+  border: 0;
+  border-top: 1px solid var(--edge);
+  margin: 1.4em 0;
+}
+.prose hr.ProseMirror-selectednode {
+  border-top-color: var(--accent);
+}
+.prose ul,
+.prose ol {
+  padding-left: 1.5em;
+  margin-top: 0.25em;
+  margin-bottom: 0;
+}
+.prose li > p {
+  margin: 0;
+}
+.prose li + li {
+  margin-top: 0.15em;
+}
+.prose ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0.2em;
+}
+.prose ul[data-type='taskList'] li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.prose ul[data-type='taskList'] li > label {
+  flex: none;
+  margin-top: 0.3em;
+}
+.prose ul[data-type='taskList'] li > div {
+  flex: 1;
+  min-width: 0;
+}
+.prose ul[data-type='taskList'] input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.prose ul[data-type='taskList'] li[data-checked='true'] > div {
+  color: var(--c3);
+  text-decoration: line-through;
+}
+.prose img:not(.ProseMirror-separator) {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--r-md);
+  display: block;
+  margin: 0.6em 0;
+}
+.prose img.ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+}
+
+/* Platzhalter */
+.prose p.is-empty::before,
+.prose h1.is-empty::before,
+.prose h2.is-empty::before,
+.prose h3.is-empty::before {
+  content: attr(data-placeholder);
+  color: var(--c4);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+.prose:not(:focus) p.is-empty:not(:only-child)::before {
+  content: none;
+}
+
+/* Tabellen */
+.prose .tableWrapper {
+  overflow-x: auto;
+  margin: 0.8em 0;
+}
+.prose table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  margin: 0;
+}
+.prose td,
+.prose th {
+  border: 1px solid var(--edge);
+  padding: 6px 9px;
+  vertical-align: top;
+  position: relative;
+  min-width: 60px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.prose th {
+  background: var(--s0);
+  font-weight: 600;
+  color: var(--c0);
+  text-align: left;
+}
+.prose tbody tr:hover {
+  background: none;
+}
+.prose .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--selected);
+  pointer-events: none;
+}
+.prose .column-resize-handle {
+  position: absolute;
+  right: -2px;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.prose.resize-cursor {
+  cursor: col-resize;
+}
+
+/* Hinweis-Block */
+.callout-block {
+  display: flex;
+  gap: 10px;
+  background: var(--s0);
+  border: 1px solid var(--edge2);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  margin: 0.6em 0;
+}
+.callout-icon {
+  color: var(--accent);
+  margin-top: 0.25em;
+  flex: none;
+  display: inline-grid;
+}
+.callout-body {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Seitenlink */
+.page-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--c0) !important;
+  text-decoration: none !important;
+  border-bottom: 1px solid var(--edge);
+  font-weight: 500;
+  padding: 0 1px;
+  border-radius: 2px;
+}
+.page-link:hover {
+  background: var(--hover);
+}
+.page-link svg {
+  color: var(--c3);
+}
+.page-link.missing {
+  color: var(--c3) !important;
+  font-weight: 400;
+}
+.ProseMirror-selectednode .page-link {
+  background: var(--selected);
+}
+
+/* Datei */
+.file-block {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-md);
+  padding: 8px 12px;
+  background: var(--s2);
+  margin: 0.5em 0;
+}
+.file-block svg {
+  color: var(--c3);
+}
+.file-block a {
+  color: var(--c0);
+  text-decoration: none;
+  font-weight: 500;
+}
+.file-block small {
+  margin-left: auto;
+  color: var(--c3);
+}
+.ProseMirror-selectednode.file-block {
+  outline: 2px solid var(--accent);
+}
+
+/* Andere Personen im Dokument */
+.collaboration-carets__caret {
+  border-left: 1.5px solid;
+  border-right: 1.5px solid;
+  margin-left: -1.5px;
+  margin-right: -1.5px;
+  pointer-events: none;
+  position: relative;
+  word-break: normal;
+}
+.collaboration-carets__label {
+  position: absolute;
+  top: -1.45em;
+  left: -1.5px;
+  font: 600 11px/1 var(--sans);
+  color: #fff;
+  padding: 3px 5px;
+  border-radius: 4px 4px 4px 0;
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* Ziehgriff */
+.drag-handle {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 24px;
+  color: var(--c4);
+  border-radius: var(--r-sm);
+  cursor: grab;
+}
+.drag-handle:hover {
+  background: var(--hover);
+  color: var(--c2);
+}
+.ProseMirror-selectednode:not(img):not(.file-block):not(.page-link-wrap) {
+  background: var(--selected);
+  border-radius: var(--r-sm);
+}
+
+/* Formatleiste */
+.bubble {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  background: var(--s2);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-lg);
+  box-shadow: 0 12px 32px -12px rgb(0 0 0 / 0.3);
+  padding: 3px;
+  z-index: 20;
+}
+.bubble button {
+  height: 28px;
+  min-width: 28px;
+  padding: 0 6px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--r-md);
+  color: var(--c1);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.bubble button svg {
+  width: 15px;
+  height: 15px;
+}
+.bubble button:hover {
+  background: var(--active);
+}
+.bubble button.on {
+  color: var(--accent);
+  background: var(--selected);
+}
+.bubble .sep {
+  width: 1px;
+  height: 18px;
+  background: var(--edge);
+  margin: 0 3px;
+}
+
+/* Slash-Menü und Seitensuche */
+.suggest-host {
+  z-index: 50;
+}
+.suggest {
+  width: 280px;
+  max-height: 340px;
+  overflow: auto;
+  background: var(--s2);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-lg);
+  box-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.3);
+  padding: 4px;
+}
+.suggest-group {
+  font-size: 11.5px;
+  color: var(--c3);
+  padding: 8px 8px 4px;
+  font-weight: 500;
+}
+.suggest-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: var(--r-md);
+  text-align: left;
+}
+.suggest-item.on {
+  background: var(--active);
+}
+.suggest-icon {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-md);
+  display: grid;
+  place-items: center;
+  color: var(--c2);
+  background: var(--s1);
+  flex: none;
+}
+.suggest-icon svg {
+  width: 15px;
+  height: 15px;
+}
+.suggest-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.suggest-hint {
+  font: 11px var(--mono);
+  color: var(--c4);
+}
+.suggest-empty {
+  padding: 10px;
+  color: var(--c3);
+}

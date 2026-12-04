@@ -6,7 +6,7 @@ export default defineConfig({
   server: {
     port: 5173,
     // In der Entwicklung leitet Vite alle API-Aufrufe an den Server weiter.
-    proxy: { '/api': 'http://localhost:3000' },
+    proxy: { '/api': { target: 'http://localhost:3000', ws: true } },
   },
   build: { outDir: 'dist', sourcemap: true, chunkSizeWarningLimit: 800 },
 });
