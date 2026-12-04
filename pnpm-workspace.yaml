@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Nur Pakete installieren, die seit mindestens 14 Tagen veröffentlicht sind
+# (Schutz vor kompromittierten Neuveröffentlichungen).
+minimumReleaseAge: 20160
+
+onlyBuiltDependencies:
+  - esbuild

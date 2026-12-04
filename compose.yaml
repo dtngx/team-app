@@ -1,0 +1,52 @@
+# Team-App: App, Datenbank und tägliche Sicherung.
+# Start: `docker compose up -d` (Werte in .env, Vorlage: .env.example)
+name: team-app
+
+services:
+  app:
+    image: ${APP_IMAGE:-ghcr.io/dtngx/team-app:latest}
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://teamapp:${POSTGRES_PASSWORD}@db:5432/teamapp
+    ports:
+      - '${APP_PORT:-3000}:3000'
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: teamapp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: teamapp
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U teamapp -d teamapp']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Tägliche Datenbank-Sicherung nach ./backups (30 Tage, 8 Wochen, 12 Monate).
+  backup:
+    image: prodrigestivill/postgres-backup-local:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: teamapp
+      POSTGRES_USER: teamapp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      SCHEDULE: '@daily'
+      BACKUP_KEEP_DAYS: 30
+      BACKUP_KEEP_WEEKS: 8
+      BACKUP_KEEP_MONTHS: 12
+      TZ: Europe/Berlin
+    volumes:
+      - ./backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy

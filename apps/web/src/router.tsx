@@ -1,0 +1,114 @@
+import { QueryClient } from '@tanstack/react-query';
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  redirect,
+} from '@tanstack/react-router';
+import { Shell } from './components/Shell';
+import { ApiError } from './lib/api';
+import { meQuery } from './lib/queries';
+import { AccountPage } from './pages/Account';
+import { AdminPage } from './pages/Admin';
+import { InvitationPage } from './pages/Invitation';
+import { MembersPage } from './pages/Members';
+import { SignInPage } from './pages/SignIn';
+import { StartPage } from './pages/Start';
+import { TwoFactorSetupPage } from './pages/TwoFactorSetup';
+import { TwoFactorVerifyPage } from './pages/TwoFactorVerify';
+import { WorkspaceSettingsPage } from './pages/WorkspaceSettings';
+
+export const queryClient = new QueryClient({
+  defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false } },
+});
+
+/** Angemeldete Person laden; ohne Sitzung zur Anmeldung. */
+async function loadMe() {
+  try {
+    return await queryClient.ensureQueryData(meQuery);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) throw redirect({ to: '/anmelden' });
+    throw e;
+  }
+}
+
+const rootRoute = createRootRoute({ component: Outlet });
+
+const signInRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/anmelden',
+  validateSearch: (s: Record<string, unknown>): { error?: string } =>
+    typeof s.error === 'string' ? { error: s.error } : {},
+  component: SignInPage,
+});
+const verifyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/anmelden/code',
+  component: TwoFactorVerifyPage,
+});
+const invitationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/einladung/$token',
+  component: InvitationPage,
+});
+const twoFactorSetupRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/konto/2fa',
+  beforeLoad: loadMe,
+  component: TwoFactorSetupPage,
+});
+
+const appRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: 'app',
+  beforeLoad: async () => {
+    const me = await loadMe();
+    if (me.needsTwoFactorSetup) throw redirect({ to: '/konto/2fa' });
+    return { me };
+  },
+  component: Shell,
+});
+
+const startRoute = createRoute({ getParentRoute: () => appRoute, path: '/', component: StartPage });
+const membersRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/w/$id/mitglieder',
+  component: MembersPage,
+});
+const wsSettingsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/w/$id/einstellungen',
+  component: WorkspaceSettingsPage,
+});
+const adminRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/verwaltung',
+  beforeLoad: ({ context }) => {
+    if ((context as { me?: { instanceRole: string } }).me?.instanceRole !== 'admin') {
+      throw redirect({ to: '/' });
+    }
+  },
+  component: AdminPage,
+});
+const accountRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/konto',
+  component: AccountPage,
+});
+
+const routeTree = rootRoute.addChildren([
+  signInRoute,
+  verifyRoute,
+  invitationRoute,
+  twoFactorSetupRoute,
+  appRoute.addChildren([startRoute, membersRoute, wsSettingsRoute, adminRoute, accountRoute]),
+]);
+
+export const router = createRouter({ routeTree, defaultPreload: 'intent' });
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: typeof router;
+  }
+}
