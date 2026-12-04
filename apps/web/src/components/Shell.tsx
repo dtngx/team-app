@@ -1,0 +1,292 @@
+import type { MembershipDto } from '@team-app/shared';
+import { useQueryClient } from '@tanstack/react-query';
+import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
+import {
+  Calendar,
+  CheckSquare,
+  ChevronsUpDown,
+  Clock,
+  DoorOpen,
+  FileText,
+  Folder,
+  Home,
+  LogOut,
+  Menu,
+  Moon,
+  PenTool,
+  Receipt,
+  Search,
+  Settings,
+  Shield,
+  Sun,
+  User,
+  Users,
+} from 'lucide-react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { t } from '../i18n';
+import { authClient } from '../lib/auth-client';
+import { useMe } from '../lib/queries';
+import { applyTheme, isDark } from '../lib/theme';
+import { avatarColor, initials, pickWorkspace, rememberWorkspace } from '../lib/workspace';
+import { Palette, type PaletteItem } from './Palette';
+
+type WorkspaceCtx = { current?: MembershipDto; select: (id: string) => void };
+const WorkspaceContext = createContext<WorkspaceCtx>({ select: () => {} });
+export const useWorkspace = () => useContext(WorkspaceContext);
+
+/** Module, die in späteren Phasen kommen (in der Leiste schon sichtbar). */
+const SOON = [
+  { label: t.nav.pages, icon: FileText, phase: 1 },
+  { label: t.nav.tasks, icon: CheckSquare, phase: 2 },
+  { label: t.nav.projects, icon: Folder, phase: 2 },
+  { label: t.nav.contacts, icon: User, phase: 2 },
+  { label: t.nav.calendar, icon: Calendar, phase: 3 },
+  { label: t.nav.times, icon: Clock, phase: 3 },
+  { label: t.nav.costs, icon: Receipt, phase: 3 },
+  { label: t.nav.rooms, icon: DoorOpen, phase: 3 },
+  { label: t.nav.canvas, icon: PenTool, phase: 4 },
+];
+
+export function Shell() {
+  const { data: me } = useMe();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const [selected, setSelected] = useState<string | undefined>();
+  const [sideOpen, setSideOpen] = useState(false);
+  const [wsMenu, setWsMenu] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [dark, setDark] = useState(isDark);
+
+  const workspaces = me?.workspaces ?? [];
+  const routeWs = pathname.match(/^\/w\/([^/]+)/)?.[1];
+  const current =
+    workspaces.find((w) => w.id === (routeWs ?? selected)) ?? pickWorkspace(workspaces);
+
+  const select = (id: string) => {
+    setSelected(id);
+    rememberWorkspace(id);
+    setWsMenu(false);
+    if (routeWs) void navigate({ to: pathname.replace(routeWs, id) as '/' });
+  };
+
+  useEffect(() => setSideOpen(false), [pathname]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  const signOut = async () => {
+    await authClient.signOut();
+    queryClient.clear();
+    await navigate({ to: '/anmelden' });
+  };
+
+  const toggleTheme = () => {
+    applyTheme(dark ? 'light' : 'dark');
+    setDark(!dark);
+  };
+
+  const paletteItems = useMemo<PaletteItem[]>(() => {
+    const items: PaletteItem[] = [
+      { kind: t.palette.kindArea, label: t.nav.start, run: () => navigate({ to: '/' }) },
+      { kind: t.palette.kindArea, label: t.nav.account, run: () => navigate({ to: '/konto' }) },
+    ];
+    if (current) {
+      items.push({
+        kind: t.palette.kindArea,
+        label: `${t.nav.members} · ${current.name}`,
+        run: () => navigate({ to: '/w/$id/mitglieder', params: { id: current.id } }),
+      });
+    }
+    for (const w of workspaces) {
+      items.push({ kind: t.palette.kindWorkspace, label: w.name, run: () => select(w.id) });
+    }
+    if (me?.instanceRole === 'admin') {
+      items.push({
+        kind: t.palette.kindArea,
+        label: t.nav.admin,
+        run: () => navigate({ to: '/verwaltung' }),
+      });
+    }
+    items.push(
+      {
+        kind: t.palette.kindCommand,
+        label: dark ? t.nav.themeLight : t.nav.themeDark,
+        run: toggleTheme,
+      },
+      { kind: t.palette.kindCommand, label: t.nav.signOut, run: signOut },
+    );
+    return items;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspaces, current, me, dark]);
+
+  const crumb = crumbFor(pathname);
+
+  if (!me) return null;
+  return (
+    <WorkspaceContext.Provider value={{ current, select }}>
+      <div className="app">
+        <aside className={`side${sideOpen ? ' open' : ''}`} aria-label={t.nav.menu}>
+          <div style={{ position: 'relative' }}>
+            <button
+              className="ws-switch"
+              onClick={() => setWsMenu((o) => !o)}
+              aria-expanded={wsMenu}
+            >
+              <span className="logo">{current ? initials(current.name).slice(0, 1) : '–'}</span>
+              <span className="crumb" style={{ color: 'var(--c0)' }}>
+                {current?.name ?? t.nav.noWorkspace}
+              </span>
+              <ChevronsUpDown className="chev" size={14} />
+            </button>
+            {wsMenu && (
+              <WorkspaceMenu
+                list={workspaces}
+                currentId={current?.id}
+                onSelect={select}
+                onClose={() => setWsMenu(false)}
+              />
+            )}
+          </div>
+          <button className="search" onClick={() => setPaletteOpen(true)}>
+            <Search size={14} />
+            {t.nav.search}
+            <kbd>Strg K</kbd>
+          </button>
+
+          <Link to="/" className="nav" activeOptions={{ exact: true }}>
+            <Home />
+            {t.nav.start}
+          </Link>
+
+          <div className="grp">{t.nav.modules}</div>
+          {SOON.map(({ label, icon: Icon, phase }) => (
+            <span key={label} className="nav soon" title={t.nav.phase(phase)}>
+              <Icon />
+              {label}
+              <span className="tag">{t.nav.phase(phase)}</span>
+            </span>
+          ))}
+
+          {current && (
+            <>
+              <div className="grp">{t.nav.workspace}</div>
+              <Link to="/w/$id/mitglieder" params={{ id: current.id }} className="nav">
+                <Users />
+                {t.nav.members}
+              </Link>
+              {current.role === 'admin' && (
+                <Link to="/w/$id/einstellungen" params={{ id: current.id }} className="nav">
+                  <Settings />
+                  {t.nav.settings}
+                </Link>
+              )}
+            </>
+          )}
+
+          {me.instanceRole === 'admin' && (
+            <>
+              <div className="grp">{t.nav.system}</div>
+              <Link to="/verwaltung" className="nav">
+                <Shield />
+                {t.nav.admin}
+              </Link>
+            </>
+          )}
+
+          <div className="side-foot">
+            <Link to="/konto" className="nav" style={{ padding: 0, flex: 1 }} title={t.nav.account}>
+              <span className="av" style={{ background: avatarColor(me.user.id) }}>
+                {initials(me.user.name)}
+              </span>
+              <span className="name">{me.user.name}</span>
+            </Link>
+            <button
+              className="icon-btn"
+              onClick={toggleTheme}
+              title={dark ? t.nav.themeLight : t.nav.themeDark}
+            >
+              {dark ? <Sun /> : <Moon />}
+            </button>
+            <button className="icon-btn" onClick={signOut} title={t.nav.signOut}>
+              <LogOut />
+            </button>
+          </div>
+        </aside>
+
+        <main className="main">
+          <header className="top">
+            <button
+              className="icon-btn menu-btn"
+              onClick={() => setSideOpen((o) => !o)}
+              aria-label={t.nav.menu}
+            >
+              <Menu />
+            </button>
+            <div className="crumb">
+              {current && crumb.inWorkspace ? `${current.name} / ` : ''}
+              <b>{crumb.title}</b>
+            </div>
+          </header>
+          <div className="content">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+      {paletteOpen && <Palette items={paletteItems} onClose={() => setPaletteOpen(false)} />}
+    </WorkspaceContext.Provider>
+  );
+}
+
+function crumbFor(pathname: string): { title: string; inWorkspace: boolean } {
+  if (pathname.endsWith('/mitglieder')) return { title: t.nav.members, inWorkspace: true };
+  if (pathname.endsWith('/einstellungen')) return { title: t.nav.settings, inWorkspace: true };
+  if (pathname.startsWith('/verwaltung')) return { title: t.nav.admin, inWorkspace: false };
+  if (pathname.startsWith('/konto')) return { title: t.nav.account, inWorkspace: false };
+  return { title: t.nav.start, inWorkspace: true };
+}
+
+function WorkspaceMenu(props: {
+  list: MembershipDto[];
+  currentId?: string;
+  onSelect: (id: string) => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) props.onClose();
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && props.onClose();
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [props]);
+  return (
+    <div className="popover" ref={ref} style={{ top: 36, left: 0 }} role="menu">
+      {props.list.map((w) => (
+        <button
+          key={w.id}
+          className="item"
+          role="menuitem"
+          onClick={() => props.onSelect(w.id)}
+          style={w.id === props.currentId ? { fontWeight: 600 } : undefined}
+        >
+          <span className="logo">{initials(w.name).slice(0, 1)}</span>
+          {w.name}
+          <small>{t.kinds[w.kind]}</small>
+        </button>
+      ))}
+    </div>
+  );
+}
