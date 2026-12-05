@@ -1,0 +1,381 @@
+/* ================================================================== */
+/* Kosten: Saldo je Partei, Posten, Auswertung, Kostenarten           */
+/* ================================================================== */
+
+.costs .db-bar {
+  margin-bottom: 4px;
+  justify-content: space-between;
+}
+/* Farbe je Partei (Reihenfolge nach Name) */
+.p0 {
+  --tone: var(--accent);
+}
+.p1 {
+  --tone: light-dark(oklch(0.62 0.12 165), oklch(0.72 0.12 165));
+}
+.p2 {
+  --tone: light-dark(oklch(0.64 0.15 35), oklch(0.74 0.14 35));
+}
+.p3 {
+  --tone: light-dark(oklch(0.6 0.12 300), oklch(0.72 0.1 300));
+}
+.ct-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--tone);
+  flex: none;
+}
+
+/* Saldo-Karten */
+.ct-balances {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 4px 0 20px;
+}
+.ct-card {
+  border: 1px solid var(--edge);
+  border-radius: var(--r-lg);
+  background: var(--s2);
+  padding: 14px 16px 12px;
+  box-shadow: inset 0 2px 0 var(--tone);
+}
+.ct-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 13.5px;
+  margin-bottom: 10px;
+}
+.ct-card dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+.ct-card dt {
+  color: var(--c3);
+}
+.ct-card dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--c1);
+}
+.ct-balance {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--edge2);
+}
+.ct-balance span {
+  font-size: 13px;
+  color: var(--c2);
+}
+.ct-balance b {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.ct-balance small {
+  grid-column: 2;
+  text-align: right;
+  font-size: 11.5px;
+  color: var(--c3);
+}
+.ct-balance.plus b {
+  color: var(--green);
+}
+.ct-balance.minus b {
+  color: var(--red);
+}
+
+/* Tabellen */
+.ct-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-lg);
+  background: var(--s2);
+}
+.ct-table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.ct-table th {
+  height: 36px;
+  padding: 0 12px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--c3);
+  border-bottom: 1px solid var(--edge);
+  white-space: nowrap;
+}
+.ct-table td {
+  height: 42px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--edge2);
+  white-space: nowrap;
+}
+.ct-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.ct-table tbody tr.can {
+  cursor: pointer;
+}
+.ct-table tbody tr.can:hover td {
+  background: var(--hover);
+}
+.ct-table tfoot td {
+  border-top: 1px solid var(--edge);
+  border-bottom: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ct-c-date {
+  width: 64px;
+  font-variant-numeric: tabular-nums;
+  color: var(--c2);
+}
+.ct-note {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+.ct-c-cat {
+  color: var(--c2);
+}
+.ct-c-amount {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+.ct-strong {
+  font-weight: 500;
+}
+.ct-c-receipt {
+  width: 40px;
+  padding: 0 6px !important;
+}
+.ct-party {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.ct-split {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ct-split-bar {
+  display: flex;
+  width: 72px;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  gap: 1px;
+  background: var(--s2);
+}
+.ct-split-bar span {
+  background: var(--tone);
+  flex-basis: 0;
+}
+.ct-split small {
+  font-size: 11px;
+  color: var(--c3);
+}
+
+/* Kostenarten */
+.ct-keys td:first-child {
+  min-width: 220px;
+}
+.ct-keys tr.off .acts-name {
+  color: var(--c3);
+  text-decoration: line-through;
+}
+.ct-keys .acts-name {
+  width: 100%;
+}
+.ct-c-key {
+  width: 140px;
+}
+.ct-c-active {
+  width: 60px;
+  text-align: center !important;
+}
+.ct-pct {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--c3);
+  font-size: 13px;
+}
+.ct-pct input {
+  width: 64px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-md);
+  background: var(--s2);
+  color: var(--c0);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.ct-pct input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.ct-pct.bad input {
+  border-color: var(--red);
+}
+.ct-bad {
+  display: block;
+  font-size: 11.5px;
+  color: var(--red);
+  padding-left: 0;
+}
+.ct-cats .acts-add {
+  margin-top: 4px;
+}
+
+/* Dialog */
+.ct-amount-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding-bottom: 6px;
+}
+.ct-amount-input {
+  width: 100%;
+  border: 0;
+  background: none;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--c0);
+  outline: none;
+}
+.ct-amount-input::placeholder {
+  color: var(--c4);
+}
+.ct-eur {
+  font-size: 22px;
+  color: var(--c3);
+}
+.ct-parties {
+  flex-wrap: wrap;
+}
+.ct-parties button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ct-splitbox {
+  display: grid;
+  gap: 10px;
+}
+.ct-splitlist {
+  border: 1px solid var(--edge);
+  border-radius: var(--r-md);
+}
+.ct-splitline {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) 90px 100px;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.ct-splitline + .ct-splitline {
+  border-top: 1px solid var(--edge2);
+}
+.ct-sname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ct-spct {
+  text-align: right;
+  color: var(--c2);
+  font-variant-numeric: tabular-nums;
+}
+.ct-splitline .ct-pct {
+  justify-content: flex-end;
+}
+.ct-samount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--c1);
+}
+.ct-receipt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ct-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--c1);
+}
+.ct-file span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 220px;
+}
+
+@media (max-width: 760px) {
+  .ct-balances {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .ct-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 12px 14px;
+  }
+  .ct-card-head {
+    margin: 0;
+  }
+  .ct-card dl {
+    display: none;
+  }
+  .ct-balance {
+    padding: 0;
+    border: 0;
+  }
+  .ct-balance span {
+    display: none;
+  }
+  .ct-balance b {
+    font-size: 16px;
+  }
+  .ct-splitline {
+    grid-template-columns: 8px minmax(0, 1fr) 80px;
+  }
+  .ct-samount {
+    display: none;
+  }
+}
+.ct-cats .tt-hint {
+  margin: 14px 0 12px;
+  max-width: 640px;
+}

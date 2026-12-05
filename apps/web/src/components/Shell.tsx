@@ -52,10 +52,7 @@ const TopBarContext = createContext<TopBarCtx>({ crumb: null, tools: null });
 export const useTopBar = () => useContext(TopBarContext);
 
 /** Module, die in späteren Phasen kommen (in der Leiste schon sichtbar). */
-const SOON = [
-  { label: t.nav.costs, icon: Receipt, phase: 3 },
-  { label: t.nav.canvas, icon: PenTool, phase: 4 },
-];
+const SOON = [{ label: t.nav.canvas, icon: PenTool, phase: 4 }];
 
 export function Shell() {
   const { data: me } = useMe();
@@ -236,6 +233,10 @@ export function Shell() {
                 <DoorOpen />
                 {t.nav.rooms}
               </Link>
+              <Link to="/w/$id/kosten" params={{ id: current.id }} className="nav">
+                <Receipt />
+                {t.nav.costs}
+              </Link>
             </>
           )}
           {SOON.map(({ label, icon: Icon, phase }) => (
@@ -336,6 +337,7 @@ function crumbFor(pathname: string): { title: string; inWorkspace: boolean } | n
   if (pathname.endsWith('/zeiten')) return { title: t.nav.times, inWorkspace: true };
   if (pathname.endsWith('/kalender')) return { title: t.nav.calendar, inWorkspace: true };
   if (pathname.endsWith('/raeume')) return { title: t.nav.rooms, inWorkspace: true };
+  if (pathname.endsWith('/kosten')) return { title: t.nav.costs, inWorkspace: true };
   if (pathname.endsWith('/papierkorb')) return { title: t.nav.trash, inWorkspace: true };
   if (pathname.endsWith('/mitglieder')) return { title: t.nav.members, inWorkspace: true };
   if (pathname.endsWith('/einstellungen')) return { title: t.nav.settings, inWorkspace: true };

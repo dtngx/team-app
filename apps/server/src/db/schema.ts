@@ -553,3 +553,51 @@ export const booking = pgTable(
   },
   (t) => [index().on(t.resourceId, t.startsAt), index().on(t.userId, t.startsAt)],
 );
+
+/* ------------------------------------------------------------------ */
+/* Kosten (gemeinsamer Workspace)                                     */
+/* ------------------------------------------------------------------ */
+
+/** Kostenart mit Verteilschlüssel (Prozent je Partei), pflegen nur Admins (D5). */
+export const costCategory = pgTable(
+  'cost_category',
+  {
+    id: text().primaryKey(),
+    workspaceId: text()
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    /** { [Partei-Workspace-ID]: Prozent }, Summe 100. */
+    shares: jsonb().$type<Record<string, number>>().notNull(),
+    active: boolean().notNull().default(true),
+    position: doublePrecision().notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.workspaceId)],
+);
+
+/** Kostenposten; Anteile nach Kostenart oder abweichend. */
+export const costItem = pgTable(
+  'cost_item',
+  {
+    id: text().primaryKey(),
+    workspaceId: text()
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    /** JJJJ-MM-TT */
+    day: text().notNull(),
+    /** Betrag in Cent (brutto). */
+    amount: integer().notNull(),
+    categoryId: text().references(() => costCategory.id, { onDelete: 'set null' }),
+    /** Partei, die bezahlt hat. */
+    paidBy: text().references(() => workspace.id, { onDelete: 'set null' }),
+    /** Abweichender Schlüssel; null = Schlüssel der Kostenart. */
+    shares: jsonb().$type<Record<string, number>>(),
+    receiptId: text().references(() => file.id, { onDelete: 'set null' }),
+    note: text().notNull().default(''),
+    createdBy: text().references(() => user.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.workspaceId, t.day)],
+);

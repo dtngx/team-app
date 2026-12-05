@@ -5,8 +5,8 @@ import { createReadStream } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { AppContext } from '../app.js';
-import { file } from '../db/schema.js';
-import { HttpError } from '../lib/access.js';
+import { costItem, file } from '../db/schema.js';
+import { getRole, HttpError } from '../lib/access.js';
 import { filePath, INLINE_TYPES, MAX_FILE_BYTES } from '../lib/files.js';
 import { newId } from '../lib/ids.js';
 import { requirePage } from '../lib/pages.js';
@@ -56,8 +56,20 @@ export const fileRoutes =
     app.get<{ Params: { id: string } }>('/files/:id', async (request, reply) => {
       const me = current(request);
       const [row] = await db.select().from(file).where(eq(file.id, request.params.id));
-      if (!row?.pageId) throw new HttpError(404, 'not_found', 'Datei nicht gefunden.');
-      await requirePage(db, me, row.pageId, 'read');
+      if (!row) throw new HttpError(404, 'not_found', 'Datei nicht gefunden.');
+      // Seitendateien nach Seitenrecht. Ohne Seite nur Belege von Kostenposten (für
+      // Mitglieder des Workspaces) oder eigene, noch nicht zugeordnete Uploads.
+      if (row.pageId) await requirePage(db, me, row.pageId, 'read');
+      else {
+        const [receipt] = await db
+          .select({ id: costItem.id })
+          .from(costItem)
+          .where(eq(costItem.receiptId, row.id))
+          .limit(1);
+        const allowed =
+          (await getRole(db, row.workspaceId, me.id)) && (receipt || row.createdById === me.id);
+        if (!allowed) throw new HttpError(404, 'not_found', 'Datei nicht gefunden.');
+      }
       const inline = INLINE_TYPES.has(row.mime);
       reply
         .header('Content-Type', inline ? row.mime : 'application/octet-stream')

@@ -110,6 +110,14 @@ Instanz-Admins sehen Inhalte fremder Workspaces nur, wenn sie dort Mitglied sind
 - Sichtbar und buchbar für alle Mitglieder des Workspaces der Ressource; ändern und stornieren eigene, Admins alle.
 - Oberfläche `/raeume`: Tagesplan (7–21 Uhr), Meine Buchungen, Verwalten.
 
+## Kosten
+
+- Nur im gemeinsamen Workspace (Büro E2). Parteien sind alle Büro-Workspaces (`kind = partei`).
+- `cost_category`: Kostenart mit Schlüssel `{ Partei: Prozent }` (Summe 100). Vorgaben beim ersten Aufruf, gleich verteilt. Ändern nur Admins (D5); benutzte werden deaktiviert.
+- `cost_item`: Posten (Datum, Betrag in Cent, Kostenart, bezahlt von, Beleg, Beschreibung). Abweichender Schlüssel je Posten nur durch Admins. Aufteilung in Cent nach größtem Rest (`splitCents`), die Summe der Anteile ist immer der Betrag.
+- Belege sind Dateien ohne Seite (`file.page_id` leer); lesen dürfen sie Mitglieder des Workspaces, sobald ein Posten sie nutzt, vorher nur, wer sie hochgeladen hat.
+- Saldo je Partei = bezahlt − Anteil. Oberfläche `/kosten`: Posten, Auswertung (Monat/Jahr, nach Kostenart), Kostenarten; CSV-Export mit Posten und Saldo.
+
 ## Rechte
 
 - Instanz-Admins sehen und verwalten alle Workspaces und Personen.

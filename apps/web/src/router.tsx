@@ -22,6 +22,7 @@ import { TwoFactorSetupPage } from './pages/TwoFactorSetup';
 import { TimesPage } from './pages/Times';
 import { CalendarPage } from './pages/Calendar';
 import { RoomsPage } from './pages/Rooms';
+import { CostsPage } from './pages/Costs';
 import { TrashPage } from './pages/Trash';
 import { TwoFactorVerifyPage } from './pages/TwoFactorVerify';
 import { WorkspaceSettingsPage } from './pages/WorkspaceSettings';
@@ -91,6 +92,11 @@ const roomsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/w/$id/raeume',
   component: RoomsPage,
+});
+const costsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/w/$id/kosten',
+  component: CostsPage,
 });
 const inboxRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -165,6 +171,7 @@ const routeTree = rootRoute.addChildren([
     timesRoute,
     calendarRoute,
     roomsRoute,
+    costsRoute,
     trashRoute,
     membersRoute,
     wsSettingsRoute,
