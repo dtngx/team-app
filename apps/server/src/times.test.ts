@@ -40,10 +40,6 @@ afterAll(async () => {
   await t.close();
 });
 
-afterAll(async () => {
-  await t.close();
-});
-
 const meId = async (cookie: string) =>
   ((await get('/api/me', cookie)).json() as { user: { id: string } }).user.id;
 

@@ -96,6 +96,13 @@ Instanz-Admins sehen Inhalte fremder Workspaces nur, wenn sie dort Mitglied sind
 - Rechte: eigene Einträge bearbeiten, Admins alle. Auswertung: Mitglieder sehen Summen je Projekt, Admins zusätzlich je Person. Zeiten anderer Büros auf eigenen Projekten erscheinen nur als Summe „Andere Büros“.
 - Oberfläche `/zeiten`: Wochenraster (KW), Auswertung Monat/Jahr mit CSV-Export, Tätigkeiten (Admins).
 
+## Kalender
+
+- `calendar_event`: Termin je Workspace (Beginn/Ende mit Zeitzone, ganztägig, Ort, Projekt, Notiz); `event_attendee` für Teilnehmende (nur Mitglieder). `outlook_tenant`/`outlook_id` sind für den Outlook-Abgleich vorbereitet (ein Tenant je Büro).
+- `absence`: Abwesenheit (Urlaub, Krank, Sonstiges) von–bis, nur eintragen. Der Workspace, in dem sie eingetragen wurde, bestimmt, wer die Art sieht (D6); alle anderen sehen „abwesend“.
+- Rechte: alle Mitglieder sehen den Kalender; Termine ändern Ersteller und Admins; Abwesenheiten die Person selbst und Admins des Workspace.
+- Oberfläche `/kalender`: Monat (mit KW), Woche (Stundenraster), Abwesenheiten im Team (Monatsübersicht mit Arbeitstagen).
+
 ## Rechte
 
 - Instanz-Admins sehen und verwalten alle Workspaces und Personen.

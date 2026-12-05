@@ -437,3 +437,74 @@ export const timeEntry = pgTable(
   },
   (t) => [index().on(t.workspaceId, t.day), index().on(t.userId, t.day), index().on(t.projectId)],
 );
+
+/* ------------------------------------------------------------------ */
+/* Kalender                                                           */
+/* ------------------------------------------------------------------ */
+
+/** Termin im Kalender eines Workspaces. */
+export const calendarEvent = pgTable(
+  'calendar_event',
+  {
+    id: text().primaryKey(),
+    workspaceId: text()
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    title: text().notNull(),
+    startsAt: timestamp({ withTimezone: true }).notNull(),
+    /** Ende (exklusiv; bei ganztägig Mitternacht nach dem letzten Tag). */
+    endsAt: timestamp({ withTimezone: true }).notNull(),
+    allDay: boolean().notNull().default(false),
+    location: text().notNull().default(''),
+    note: text().notNull().default(''),
+    projectId: text().references(() => page.id, { onDelete: 'set null' }),
+    createdBy: text().references(() => user.id, { onDelete: 'set null' }),
+    /** Für den Outlook-Abgleich (Phase 3e): Tenant und Termin-ID in Microsoft Graph. */
+    outlookTenant: text(),
+    outlookId: text(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.workspaceId, t.startsAt), uniqueIndex().on(t.outlookTenant, t.outlookId)],
+);
+
+/** Teilnehmende eines Termins. */
+export const eventAttendee = pgTable(
+  'event_attendee',
+  {
+    eventId: text()
+      .notNull()
+      .references(() => calendarEvent.id, { onDelete: 'cascade' }),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.eventId, t.userId] }), index().on(t.userId)],
+);
+
+/**
+ * Abwesenheit einer Person (nur eintragen, keine Genehmigung).
+ * Die Art sehen nur Mitglieder des Workspaces, in dem sie eingetragen wurde (D6).
+ */
+export const absence = pgTable(
+  'absence',
+  {
+    id: text().primaryKey(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    workspaceId: text()
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    /** urlaub | krank | sonstiges */
+    kind: text().notNull(),
+    /** Erster und letzter Tag (JJJJ-MM-TT, einschließlich). */
+    fromDay: text().notNull(),
+    toDay: text().notNull(),
+    note: text().notNull().default(''),
+    createdBy: text().references(() => user.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.userId, t.fromDay), index().on(t.workspaceId)],
+);
