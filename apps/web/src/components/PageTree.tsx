@@ -1,6 +1,15 @@
 import { atLeast, type PageNodeDto } from '@team-app/shared';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
-import { ChevronRight, FileText, Lock, MoreHorizontal, Plus, Trash2, Users } from 'lucide-react';
+import {
+  ChevronRight,
+  FileText,
+  Lock,
+  MoreHorizontal,
+  Plus,
+  Table2,
+  Trash2,
+  Users,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { t } from '../i18n';
 import { childrenOf, usePageActions, usePageTree } from '../lib/pages';
@@ -57,8 +66,8 @@ export function PageTree({ workspaceId }: { workspaceId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId, byId]);
 
-  const add = async (parentId: string | null, priv = false) => {
-    const node = await actions.create.mutateAsync({ parentId, private: priv });
+  const add = async (parentId: string | null, priv = false, kind: 'page' | 'database' = 'page') => {
+    const node = await actions.create.mutateAsync({ parentId, private: priv, kind });
     if (parentId) setOpenPersist((s) => s.add(parentId));
     await navigate({ to: '/w/$id/seite/$pageId', params: { id: workspaceId, pageId: node.id } });
   };
@@ -77,6 +86,8 @@ export function PageTree({ workspaceId }: { workspaceId: string }) {
     setDrag(null);
     setDrop(null);
     if (!source || !dest || source.id === dest.id || isAncestor(byId, source.id, dest.id)) return;
+    // In Datenbanken liegen nur Einträge.
+    if (target.zone === 'inside' && dest.kind === 'database') target = { ...target, zone: 'after' };
     if (target.zone === 'inside') {
       const kids = childrenOf(pages, dest.id);
       setOpenPersist((s) => s.add(dest.id));
@@ -118,6 +129,7 @@ export function PageTree({ workspaceId }: { workspaceId: string }) {
         drop={drop?.id === p.id ? drop.zone : null}
         onToggle={() => setOpenPersist((s) => (s.has(p.id) ? s.delete(p.id) : s.add(p.id), s))}
         onAdd={() => void add(p.id)}
+        onAddDatabase={() => void add(p.id, false, 'database')}
         onTrash={() => void trash(p)}
         onDragStart={() => setDrag(p.id)}
         onDragEnd={() => (setDrag(null), setDrop(null))}
@@ -134,9 +146,18 @@ export function PageTree({ workspaceId }: { workspaceId: string }) {
     <>
       <div className="grp grp-row">
         {t.wiki.pages}
-        <button className="icon-btn sm" title={t.wiki.newPage} onClick={() => void add(null)}>
-          <Plus />
-        </button>
+        <span className="grp-actions">
+          <button
+            className="icon-btn sm"
+            title={t.db.newDatabase}
+            onClick={() => void add(null, false, 'database')}
+          >
+            <Table2 />
+          </button>
+          <button className="icon-btn sm" title={t.wiki.newPage} onClick={() => void add(null)}>
+            <Plus />
+          </button>
+        </span>
       </div>
       {data && childrenOf(pages, null, false).length === 0 && (
         <button className="nav muted-nav" onClick={() => void add(null)}>
@@ -184,11 +205,21 @@ function isAncestor(byId: Map<string, PageNodeDto>, ancestor: string, id?: strin
   return false;
 }
 
-export function PageIcon({ icon, size = 16 }: { icon: string | null; size?: number }) {
+export function PageIcon({
+  icon,
+  kind,
+  size = 16,
+}: {
+  icon: string | null;
+  kind?: string;
+  size?: number;
+}) {
   return icon ? (
     <span className="emoji" style={{ fontSize: size - 2, width: size }}>
       {icon}
     </span>
+  ) : kind === 'database' ? (
+    <Table2 size={size} />
   ) : (
     <FileText size={size} />
   );
@@ -205,6 +236,7 @@ function TreeItem(props: {
   drop: Drop['zone'] | null;
   onToggle: () => void;
   onAdd: () => void;
+  onAddDatabase: () => void;
   onTrash: () => void;
   onDragStart: () => void;
   onDragEnd: () => void;
@@ -219,7 +251,7 @@ function TreeItem(props: {
     const y = (e.clientY - r.top) / r.height;
     return y < 0.28 ? 'before' : y > 0.72 ? 'after' : 'inside';
   };
-  const canEdit = atLeast(page.level, 'edit');
+  const canEdit = atLeast(page.level, 'edit') && page.kind !== 'database';
 
   return (
     <>
@@ -257,7 +289,7 @@ function TreeItem(props: {
           className="tree-link"
           draggable={false}
         >
-          <PageIcon icon={page.icon} />
+          <PageIcon icon={page.icon} kind={page.kind} />
           <span className="tree-title">{page.title || t.wiki.untitled}</span>
           {page.restricted && (
             <Lock size={12} className="tree-flag" aria-label={t.wiki.restrictedHint} />
@@ -278,10 +310,18 @@ function TreeItem(props: {
         </span>
         {menu && (
           <Menu onClose={() => setMenu(false)}>
-            <button className="item" onClick={() => (setMenu(false), props.onAdd())}>
-              <Plus size={14} />
-              {t.wiki.addSub}
-            </button>
+            {page.kind !== 'database' && (
+              <>
+                <button className="item" onClick={() => (setMenu(false), props.onAdd())}>
+                  <Plus size={14} />
+                  {t.wiki.addSub}
+                </button>
+                <button className="item" onClick={() => (setMenu(false), props.onAddDatabase())}>
+                  <Table2 size={14} />
+                  {t.db.addDatabase}
+                </button>
+              </>
+            )}
             <button className="item danger" onClick={() => (setMenu(false), props.onTrash())}>
               <Trash2 size={14} />
               {t.wiki.toTrash}
@@ -323,7 +363,7 @@ function SharedItem(props: {
           className="tree-link"
           title={props.page.workspaceName}
         >
-          <PageIcon icon={props.page.icon} />
+          <PageIcon icon={props.page.icon} kind={props.page.kind} />
           <span className="tree-title">{props.page.title || t.wiki.untitled}</span>
           {props.depth === 0 && <small className="tree-ws">{props.page.workspaceName}</small>}
         </Link>

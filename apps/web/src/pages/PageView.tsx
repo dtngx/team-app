@@ -5,6 +5,8 @@ import { Clock, Eye, Link2, Lock, MoreHorizontal, Trash2, Users, WifiOff } from 
 import { useEffect, useRef, useState } from 'react';
 import '../styles/editor.css';
 import { createPortal } from 'react-dom';
+import { DatabaseView } from '../components/database/DatabaseView';
+import { RowProperties } from '../components/database/RowProperties';
 import { HistoryPanel } from '../components/HistoryPanel';
 import { Menu, PageIcon } from '../components/PageTree';
 import { ShareDialog } from '../components/ShareDialog';
@@ -96,13 +98,20 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
   const [share, setShare] = useState(false);
   const [history, setHistory] = useState(false);
   const editable = atLeast(page.level, 'edit');
+  const isDatabase = page.kind === 'database';
+  const isRow = page.kind === 'row';
 
   // Titel verzögert speichern
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const changeTitle = (value: string) => {
     setTitle(value);
     clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => actions.update.mutate({ id: page.id, title: value }), 400);
+    saveTimer.current = setTimeout(() => {
+      actions.update.mutate({ id: page.id, title: value });
+      // Datenbank-Eintrag: Titel auch in der Tabelle sofort zeigen
+      if (isRow && page.parentId)
+        void qc.invalidateQueries({ queryKey: ['database', page.parentId], exact: true });
+    }, 400);
   };
   useEffect(() => () => clearTimeout(saveTimer.current), []);
   useEffect(() => {
@@ -114,8 +123,8 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
     pageId: page.id,
     workspaceId: page.workspaceId,
     upload: (f: File) => uploadFile(page.id, f),
-    createSubpage: async () => {
-      const node = await actions.create.mutateAsync({ parentId: page.id });
+    createSubpage: async (kind: 'page' | 'database' = 'page') => {
+      const node = await actions.create.mutateAsync({ parentId: page.id, kind });
       return { id: node.id, workspaceId: node.workspaceId };
     },
   };
@@ -184,13 +193,15 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
               ) : null}
               {t.wiki.share}
             </button>
-            <button
-              className="icon-btn"
-              title={t.wiki.history}
-              onClick={() => setHistory((h) => !h)}
-            >
-              <Clock />
-            </button>
+            {!isDatabase && (
+              <button
+                className="icon-btn"
+                title={t.wiki.history}
+                onClick={() => setHistory((h) => !h)}
+              >
+                <Clock />
+              </button>
+            )}
             <span style={{ position: 'relative' }}>
               <button className="icon-btn" title={t.wiki.more} onClick={() => setMore((m) => !m)}>
                 <MoreHorizontal />
@@ -201,7 +212,7 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
                     <Link2 size={14} />
                     {t.wiki.copyLink}
                   </button>
-                  {atLeast(page.level, 'full') && (
+                  {atLeast(page.level, isRow ? 'edit' : 'full') && (
                     <button className="item danger" onClick={() => (setMore(false), void trash())}>
                       <Trash2 size={14} />
                       {t.wiki.toTrash}
@@ -215,7 +226,7 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
         )}
 
       <div className={`page-layout${history ? ' with-panel' : ''}`}>
-        <article className="page">
+        <article className={`page${isDatabase ? ' page-db' : ''}`}>
           <div className="page-head">
             <div style={{ position: 'relative' }}>
               {page.icon ? (
@@ -311,19 +322,31 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
                 </span>
               )}
               <span>{t.wiki.edited(ago(page.updatedAt), page.updatedBy)}</span>
-              {status.s !== 'connected' && !status.synced && (
+              {!isDatabase && status.s !== 'connected' && !status.synced && (
                 <span className="muted">{t.wiki.connecting}</span>
               )}
             </div>
           </div>
-          <PageEditor
-            ref={editorRef}
-            ctx={ctx}
-            editable={editable}
-            user={{ name: me?.user.name ?? '', color: userColor }}
-            onStatus={(s, synced) => setStatus({ s, synced })}
-            onPeers={setPeers}
-          />
+          {isRow && page.parentId && (
+            <RowProperties
+              databaseId={page.parentId}
+              rowId={page.id}
+              wsId={wsId}
+              editable={editable}
+            />
+          )}
+          {isDatabase ? (
+            <DatabaseView id={page.id} wsId={wsId} editable={editable} />
+          ) : (
+            <PageEditor
+              ref={editorRef}
+              ctx={ctx}
+              editable={editable}
+              user={{ name: me?.user.name ?? '', color: userColor }}
+              onStatus={(s, synced) => setStatus({ s, synced })}
+              onPeers={setPeers}
+            />
+          )}
         </article>
         {history && (
           <HistoryPanel

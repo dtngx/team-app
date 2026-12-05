@@ -1,0 +1,361 @@
+import type { DatabaseDto, RefOptionDto, TrashItemDto } from '@team-app/shared';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { bootstrap } from './bootstrap.js';
+import { PUBLIC_URL, registerWithTwoFactor, setupTestApp, type TestApp } from './test/helpers.js';
+
+let t: TestApp;
+const ws: Record<string, string> = {};
+const users = { kevin: '', anna: '', bob: '' };
+
+const get = (url: string, cookie: string) =>
+  t.app.inject({ method: 'GET', url, headers: { cookie } });
+const send = (
+  method: 'POST' | 'PATCH' | 'PUT' | 'DELETE',
+  url: string,
+  cookie: string,
+  payload?: object,
+) => t.app.inject({ method, url, headers: { cookie, origin: PUBLIC_URL }, payload });
+const ok = async (p: ReturnType<typeof send>, status = 200) => {
+  const res = await p;
+  expect(res.statusCode, res.body).toBe(status);
+  return res.json() as { id: string };
+};
+const load = async (id: string, cookie = users.kevin) => {
+  const res = await get(`/api/databases/${id}`, cookie);
+  expect(res.statusCode, res.body).toBe(200);
+  return res.json() as DatabaseDto;
+};
+const field = (d: DatabaseDto, name: string) => d.fields.find((f) => f.name === name)!;
+const row = (d: DatabaseDto, title: string) => d.rows.find((r) => r.title === title)!;
+const cell = (d: DatabaseDto, title: string, fieldName: string) =>
+  row(d, title).cells[field(d, fieldName).id];
+
+beforeAll(async () => {
+  t = await setupTestApp({ DATA_DIR: `/tmp/team-app-test-db-${process.pid}` });
+  const link = (await bootstrap(t.db, t.env))!;
+  users.kevin = (await registerWithTwoFactor(t, link, 'Kevin')).cookie;
+  const list = (await get('/api/workspaces', users.kevin)).json() as { id: string; name: string }[];
+  for (const w of list) ws[w.name] = w.id;
+  const invite = async (wsName: string, email: string, name: string) => {
+    const res = await send('POST', `/api/workspaces/${ws[wsName]}/members`, users.kevin, {
+      email,
+      role: 'member',
+    });
+    return (await registerWithTwoFactor(t, (res.json() as { link: string }).link, name)).cookie;
+  };
+  users.anna = await invite('KEKS ARCHITEKTEN', 'anna@keks.test', 'Anna');
+  users.bob = await invite('Invention Architekten', 'bob@invention.test', 'Bob');
+});
+afterAll(async () => {
+  await t.close();
+});
+
+describe('Datenbanken', () => {
+  let projekte = '';
+  let stunden = '';
+
+  it('legt eine Datenbank mit Namensfeld und Tabelle an; Einträge nicht im Baum', async () => {
+    projekte = (
+      await ok(
+        send('POST', '/api/pages', users.kevin, {
+          workspaceId: ws['KEKS ARCHITEKTEN'],
+          title: 'Projekte',
+          kind: 'database',
+        }),
+        201,
+      )
+    ).id;
+    const d = await load(projekte);
+    expect(d.fields.map((f) => f.type)).toEqual(['title']);
+    expect(d.views.map((v) => v.type)).toEqual(['table']);
+
+    await ok(
+      send('POST', `/api/databases/${projekte}/rows`, users.anna, { title: 'Haus am See' }),
+      201,
+    );
+    const tree = (
+      await get(`/api/workspaces/${ws['KEKS ARCHITEKTEN']}/pages`, users.kevin)
+    ).json() as {
+      pages: { title: string }[];
+    };
+    expect(tree.pages.map((p) => p.title)).toEqual(['Projekte']);
+    // Unterseiten in Datenbanken gibt es nicht.
+    const res = await send('POST', '/api/pages', users.kevin, {
+      workspaceId: ws['KEKS ARCHITEKTEN'],
+      parentId: projekte,
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('prüft und speichert Werte je Feldtyp', async () => {
+    const add = (name: string, type: string, options: object = {}) =>
+      ok(
+        send('POST', `/api/databases/${projekte}/fields`, users.kevin, { name, type, options }),
+        201,
+      );
+    await add('Honorar', 'number', { format: 'euro' });
+    await add('Start', 'date');
+    await add('Phase', 'select', {
+      choices: [
+        { id: 'lp1', name: 'LP 1', color: 'grau' },
+        { id: 'lp5', name: 'LP 5', color: 'blau' },
+      ],
+    });
+    await add('Fertig', 'checkbox');
+    const dup = await send('POST', `/api/databases/${projekte}/fields`, users.kevin, {
+      name: 'honorar',
+      type: 'text',
+    });
+    expect(dup.statusCode).toBe(400);
+
+    let d = await load(projekte);
+    const r = row(d, 'Haus am See');
+    await ok(
+      send('PATCH', `/api/databases/${projekte}/rows/${r.id}`, users.anna, {
+        values: {
+          [field(d, 'Honorar').id]: '12.500,50',
+          [field(d, 'Start').id]: '2026-03-01',
+          [field(d, 'Phase').id]: 'lp5',
+          [field(d, 'Fertig').id]: true,
+        },
+      }),
+    );
+    d = await load(projekte);
+    expect(cell(d, 'Haus am See', 'Honorar')).toEqual({ t: 'number', v: 12500.5 });
+    expect(cell(d, 'Haus am See', 'Start')).toEqual({ t: 'date', v: '2026-03-01' });
+    expect(cell(d, 'Haus am See', 'Phase')).toEqual({ t: 'select', v: ['lp5'] });
+    expect(cell(d, 'Haus am See', 'Fertig')).toEqual({ t: 'bool', v: true });
+
+    const bad = await send('PATCH', `/api/databases/${projekte}/rows/${r.id}`, users.anna, {
+      values: { [field(d, 'Phase').id]: 'lp9' },
+    });
+    expect(bad.statusCode).toBe(400);
+    const computed = await send('PATCH', `/api/databases/${projekte}/rows/${r.id}`, users.anna, {
+      values: { [field(d, 'Name').id]: 'x' },
+    });
+    expect(computed.statusCode).toBe(400);
+
+    // Leeren
+    await ok(
+      send('PATCH', `/api/databases/${projekte}/rows/${r.id}`, users.anna, {
+        values: { [field(d, 'Fertig').id]: false },
+      }),
+    );
+    d = await load(projekte);
+    expect(cell(d, 'Haus am See', 'Fertig')).toEqual({ t: 'bool', v: false });
+  });
+
+  it('rechnet Formeln und zieht Feldnamen beim Umbenennen nach', async () => {
+    await ok(
+      send('POST', `/api/databases/${projekte}/fields`, users.kevin, {
+        name: 'Brutto',
+        type: 'formula',
+        options: { expr: 'RUNDEN([Honorar] * 1,19; 2)' },
+      }),
+      201,
+    );
+    let d = await load(projekte);
+    expect(cell(d, 'Haus am See', 'Brutto')).toEqual({ t: 'number', v: 14875.6 });
+
+    const broken = await send('POST', `/api/databases/${projekte}/fields`, users.kevin, {
+      name: 'Kaputt',
+      type: 'formula',
+      options: { expr: 'WENN([Honorar] >' },
+    });
+    expect(broken.statusCode).toBe(400);
+
+    await ok(
+      send('PATCH', `/api/databases/${projekte}/fields/${field(d, 'Honorar').id}`, users.kevin, {
+        name: 'Honorar netto',
+      }),
+    );
+    d = await load(projekte);
+    expect(field(d, 'Brutto').options.expr).toBe('RUNDEN([Honorar netto] * 1,19; 2)');
+    expect(cell(d, 'Haus am See', 'Brutto')).toEqual({ t: 'number', v: 14875.6 });
+  });
+
+  it('verknüpft Datenbanken beidseitig und rechnet Rollups', async () => {
+    stunden = (
+      await ok(
+        send('POST', '/api/pages', users.kevin, {
+          workspaceId: ws['KEKS ARCHITEKTEN'],
+          title: 'Stunden',
+          kind: 'database',
+        }),
+        201,
+      )
+    ).id;
+    await ok(
+      send('POST', `/api/databases/${stunden}/fields`, users.kevin, {
+        name: 'Dauer',
+        type: 'number',
+        options: { format: 'stunden' },
+      }),
+      201,
+    );
+    await ok(
+      send('POST', `/api/databases/${stunden}/fields`, users.kevin, {
+        name: 'Projekt',
+        type: 'relation',
+        options: { databaseId: projekte },
+      }),
+      201,
+    );
+    let s = await load(stunden);
+    let p = await load(projekte);
+    // Gegenfeld heißt wie die Datenbank
+    const reverse = field(p, 'Stunden');
+    expect(reverse.type).toBe('relation');
+    expect(reverse.options.reverseFieldId).toBe(field(s, 'Projekt').id);
+
+    const haus = row(p, 'Haus am See').id;
+    for (const [title, dauer] of [
+      ['Entwurf', 4],
+      ['Termin', 2.5],
+    ] as const) {
+      await ok(
+        send('POST', `/api/databases/${stunden}/rows`, users.anna, {
+          title,
+          values: { [field(s, 'Dauer').id]: dauer, [field(s, 'Projekt').id]: [haus] },
+        }),
+        201,
+      );
+    }
+    p = await load(projekte);
+    const refs = cell(p, 'Haus am See', 'Stunden');
+    expect(refs?.t === 'refs' && refs.v.map((r) => r.name).sort()).toEqual(['Entwurf', 'Termin']);
+
+    await ok(
+      send('POST', `/api/databases/${projekte}/fields`, users.kevin, {
+        name: 'Summe Stunden',
+        type: 'rollup',
+        options: { relationFieldId: reverse.id, targetFieldId: field(s, 'Dauer').id, fn: 'summe' },
+      }),
+      201,
+    );
+    await ok(
+      send('POST', `/api/databases/${projekte}/fields`, users.kevin, {
+        name: 'Einträge',
+        type: 'rollup',
+        options: { relationFieldId: reverse.id, fn: 'anzahl' },
+      }),
+      201,
+    );
+    p = await load(projekte);
+    expect(cell(p, 'Haus am See', 'Summe Stunden')).toEqual({ t: 'number', v: 6.5 });
+    expect(cell(p, 'Haus am See', 'Einträge')).toEqual({ t: 'number', v: 2 });
+    expect(p.databases[stunden]?.title).toBe('Stunden');
+
+    // Verknüpfung von der anderen Seite lösen
+    s = await load(stunden);
+    await ok(
+      send('PATCH', `/api/databases/${stunden}/rows/${row(s, 'Termin').id}`, users.anna, {
+        values: { [field(s, 'Projekt').id]: [] },
+      }),
+    );
+    p = await load(projekte);
+    expect(cell(p, 'Haus am See', 'Summe Stunden')).toEqual({ t: 'number', v: 4 });
+
+    // Gelöschte Einträge zählen nicht mehr
+    await ok(send('DELETE', `/api/databases/${stunden}/rows/${row(s, 'Entwurf').id}`, users.anna));
+    p = await load(projekte);
+    expect(cell(p, 'Haus am See', 'Einträge')).toEqual({ t: 'number', v: 0 });
+
+    // Auswahl für Relationen
+    const titles = (
+      await get(`/api/databases/${stunden}/titles`, users.kevin)
+    ).json() as RefOptionDto[];
+    expect(titles.map((x) => x.name)).toEqual(['Termin']);
+    const dbs = (
+      await get(`/api/workspaces/${ws['KEKS ARCHITEKTEN']}/databases`, users.kevin)
+    ).json() as RefOptionDto[];
+    expect(dbs.map((x) => x.name).sort()).toEqual(['Projekte', 'Stunden']);
+  });
+
+  it('Mitglieder löschen Einträge und holen sie aus dem Papierkorb', async () => {
+    const s = await load(stunden);
+    const trash = (
+      await get(`/api/workspaces/${ws['KEKS ARCHITEKTEN']}/trash`, users.anna)
+    ).json() as TrashItemDto[];
+    expect(trash.map((x) => x.title)).toContain('Entwurf');
+    const entwurf = trash.find((x) => x.title === 'Entwurf')!;
+    await ok(send('POST', `/api/pages/${entwurf.id}/restore`, users.anna));
+    const after = await load(stunden);
+    expect(after.rows.length).toBe(s.rows.length + 1);
+    // Datenbank selbst löschen braucht Vollzugriff
+    const res = await send('DELETE', `/api/pages/${stunden}`, users.anna);
+    expect(res.statusCode).toBe(403);
+  });
+
+  it('entfernt Relationen samt Gegenfeld und räumt Werte auf', async () => {
+    const p = await load(projekte);
+    await ok(
+      send('DELETE', `/api/databases/${projekte}/fields/${field(p, 'Stunden').id}`, users.kevin),
+    );
+    const s = await load(stunden);
+    expect(s.fields.find((f) => f.name === 'Projekt')).toBeUndefined();
+    const p2 = await load(projekte);
+    expect(cell(p2, 'Haus am See', 'Einträge')).toEqual({ t: 'error', v: 'Relation fehlt' });
+    const title = await send(
+      'DELETE',
+      `/api/databases/${projekte}/fields/${field(p, 'Name').id}`,
+      users.kevin,
+    );
+    expect(title.statusCode).toBe(400);
+  });
+
+  it('Ansichten anlegen, ändern, die letzte bleibt', async () => {
+    const v = await ok(
+      send('POST', `/api/databases/${projekte}/views`, users.anna, {
+        name: 'Board',
+        type: 'board',
+      }),
+      201,
+    );
+    let d = await load(projekte);
+    const board = d.views.find((x) => x.id === v.id)!;
+    expect(board.config.groupBy).toBe(field(d, 'Phase').id);
+    await ok(
+      send('PATCH', `/api/databases/${projekte}/views/${v.id}`, users.anna, {
+        config: { ...board.config, sorts: [{ fieldId: field(d, 'Start').id, dir: 'desc' }] },
+      }),
+    );
+    d = await load(projekte);
+    expect(d.views.find((x) => x.id === v.id)!.config.sorts).toHaveLength(1);
+    await ok(send('DELETE', `/api/databases/${projekte}/views/${v.id}`, users.anna));
+    const last = await send(
+      'DELETE',
+      `/api/databases/${projekte}/views/${d.views[0]!.id}`,
+      users.anna,
+    );
+    expect(last.statusCode).toBe(400);
+  });
+
+  it('andere Workspaces sehen nichts', async () => {
+    expect((await get(`/api/databases/${projekte}`, users.bob)).statusCode).toBe(404);
+    const d = await load(projekte);
+    const res = await send('PATCH', `/api/databases/${projekte}/rows/${d.rows[0]!.id}`, users.bob, {
+      title: 'x',
+    });
+    expect(res.statusCode).toBe(404);
+  });
+
+  it('Relation zu einer nicht lesbaren Datenbank zeigt keinen Inhalt', async () => {
+    const fremd = (
+      await ok(
+        send('POST', '/api/pages', users.bob, {
+          workspaceId: ws['Invention Architekten'],
+          title: 'Fremd',
+          kind: 'database',
+        }),
+        201,
+      )
+    ).id;
+    const res = await send('POST', `/api/databases/${projekte}/fields`, users.anna, {
+      name: 'Fremd',
+      type: 'relation',
+      options: { databaseId: fremd },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+});

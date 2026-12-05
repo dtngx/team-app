@@ -111,7 +111,12 @@ export function usePageActions(ws?: string) {
   };
 
   const create = useMutation({
-    mutationFn: (input: { parentId?: string | null; private?: boolean; title?: string }) =>
+    mutationFn: (input: {
+      parentId?: string | null;
+      private?: boolean;
+      title?: string;
+      kind?: 'page' | 'database';
+    }) =>
       api<PageNodeDto>('/api/pages', {
         method: 'POST',
         body: {
@@ -119,6 +124,7 @@ export function usePageActions(ws?: string) {
           parentId: input.parentId ?? null,
           private: input.private ?? false,
           title: input.title ?? '',
+          kind: input.kind ?? 'page',
         },
       }),
     onSuccess: (node) => patchTree((pages) => [...pages, node]),

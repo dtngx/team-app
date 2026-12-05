@@ -23,6 +23,7 @@ import { membership, page, pagePermission, pageVersion, user, workspace } from '
 import { HttpError } from '../lib/access.js';
 import { audit } from '../lib/audit.js';
 import type { Collab } from '../lib/collab.js';
+import type { Events } from '../lib/events.js';
 import { newId } from '../lib/ids.js';
 import {
   descendantIds,
@@ -34,13 +35,14 @@ import {
   workspacesWithSharesFor,
   type Viewer,
 } from '../lib/pages.js';
+import { setupDatabase } from '../lib/database.js';
 import { TRASH_DAYS } from '../lib/trash.js';
 import { current, type Guard } from './types.js';
 
 type IdParams = { Params: { id: string } };
 
 export const pageRoutes =
-  ({ db }: AppContext, guard: Guard, collab: Collab): FastifyPluginAsync =>
+  ({ db }: AppContext, guard: Guard, collab: Collab, events: Events): FastifyPluginAsync =>
   async (app) => {
     app.addHook('preHandler', guard);
 
@@ -92,6 +94,7 @@ export const pageRoutes =
       const sharedIds = new Set(own.grants.map((g) => g.pageId));
       const toNode = (r: (typeof own.rows)[number], lv: ReturnType<typeof levels.get>) => ({
         id: r.id,
+        kind: r.kind as PageNodeDto['kind'],
         workspaceId: r.workspaceId,
         parentId: r.parentId,
         title: r.title,
@@ -103,8 +106,9 @@ export const pageRoutes =
         level: lv!.level as PageLevel,
         updatedAt: r.updatedAt.toISOString(),
       });
+      // Einträge von Datenbanken erscheinen nicht im Baum.
       const pages: PageNodeDto[] = own.rows
-        .filter((r) => atLeast(levels.get(r.id)!.level, 'read'))
+        .filter((r) => r.kind !== 'row' && atLeast(levels.get(r.id)!.level, 'read'))
         .map((r) => toNode(r, levels.get(r.id)));
 
       // Geteilt: Seiten anderer Workspaces, freigegeben für diesen Workspace oder mich.
@@ -129,7 +133,7 @@ export const pageRoutes =
       const shared = other.rows
         .filter((r) => {
           const lv = otherLevels.get(r.id)!;
-          return atLeast(lv.level, 'read') && lv.owner !== me.id;
+          return r.kind !== 'row' && atLeast(lv.level, 'read') && lv.owner !== me.id;
         })
         .map((r) => ({
           ...toNode(r, otherLevels.get(r.id)),
@@ -180,6 +184,9 @@ export const pageRoutes =
       requireMember(viewer, input.workspaceId);
       if (input.parentId) {
         const parent = await requirePage(db, me, input.parentId, 'edit');
+        if (parent.chain[0]!.kind === 'database') {
+          throw new HttpError(400, 'invalid_input', 'Einträge werden in der Datenbank angelegt.');
+        }
         if (parent.chain[0]!.workspaceId !== input.workspaceId) {
           throw new HttpError(
             400,
@@ -197,6 +204,7 @@ export const pageRoutes =
           workspaceId: input.workspaceId,
           parentId: input.parentId,
           ownerId,
+          kind: input.kind,
           title: input.title,
           icon: input.icon,
           position: await nextPosition(input.workspaceId, input.parentId, ownerId),
@@ -204,10 +212,12 @@ export const pageRoutes =
           updatedById: me.id,
         })
         .returning();
+      if (input.kind === 'database') await setupDatabase(db, id);
       const access = await requirePage(db, me, id, 'read');
       reply.status(201);
       return {
         id,
+        kind: input.kind,
         workspaceId: row!.workspaceId,
         parentId: row!.parentId,
         title: row!.title,
@@ -227,6 +237,7 @@ export const pageRoutes =
       const [row] = await db
         .select({
           id: page.id,
+          kind: page.kind,
           workspaceId: page.workspaceId,
           parentId: page.parentId,
           title: page.title,
@@ -264,6 +275,7 @@ export const pageRoutes =
 
       return {
         id: row!.id,
+        kind: row!.kind as PageDto['kind'],
         workspaceId: row!.workspaceId,
         parentId: row!.parentId,
         title: row!.title,
@@ -284,13 +296,15 @@ export const pageRoutes =
 
     app.patch<IdParams>('/pages/:id', async (request) => {
       const me = current(request);
-      await requirePage(db, me, request.params.id, 'edit');
+      const access = await requirePage(db, me, request.params.id, 'edit');
       const input = updatePageInput.parse(request.body);
       if (input.title === undefined && input.icon === undefined) return { ok: true };
       await db
         .update(page)
-        .set({ ...input, updatedById: me.id })
+        .set({ ...input, updatedById: me.id, updatedAt: new Date() })
         .where(eq(page.id, request.params.id));
+      const self = access.chain[0]!;
+      if (self.kind === 'row' && self.parentId) await events.changed(self.parentId, me.id);
       return { ok: true };
     });
 
@@ -300,12 +314,22 @@ export const pageRoutes =
       const access = await requirePage(db, me, id, 'edit');
       const self = access.chain[0]!;
       const input = movePageInput.parse(request.body);
+      if (self.kind === 'row') {
+        throw new HttpError(400, 'invalid_move', 'Einträge bleiben in ihrer Datenbank.');
+      }
       let ownerId: string | null = null;
       if (input.parentId) {
         if (input.parentId === id || (await descendantIds(db, id)).includes(input.parentId)) {
           throw new HttpError(400, 'invalid_move', 'Eine Seite kann nicht in sich selbst liegen.');
         }
         const target = await requirePage(db, me, input.parentId, 'edit');
+        if (target.chain[0]!.kind === 'database') {
+          throw new HttpError(
+            400,
+            'invalid_move',
+            'Seiten können nicht in eine Datenbank verschoben werden.',
+          );
+        }
         if (target.chain[0]!.workspaceId !== self.workspaceId) {
           throw new HttpError(400, 'invalid_move', 'Seiten bleiben in ihrem Workspace.');
         }
@@ -329,7 +353,12 @@ export const pageRoutes =
     app.delete<IdParams>('/pages/:id', async (request) => {
       const me = current(request);
       const id = request.params.id;
-      const access = await requirePage(db, me, id, 'full');
+      const access = await requirePage(db, me, id, 'edit');
+      const self = access.chain[0]!;
+      // Einträge einer Datenbank darf löschen, wer sie bearbeiten darf.
+      if (self.kind !== 'row' && !atLeast(access.level, 'full')) {
+        throw new HttpError(403, 'forbidden', 'Löschen braucht Vollzugriff auf die Seite.');
+      }
       const ids = [id, ...(await descendantIds(db, id))];
       await db
         .update(page)
@@ -343,6 +372,7 @@ export const pageRoutes =
         targetId: id,
         details: { titel: access.chain[0]!.title, unterseiten: ids.length - 1 },
       });
+      if (self.kind === 'row' && self.parentId) await events.changed(self.parentId, me.id);
       return { ok: true };
     });
 
@@ -360,6 +390,7 @@ export const pageRoutes =
           ownerId: page.ownerId,
           restricted: page.restricted,
           createdById: page.createdById,
+          kind: page.kind,
           title: page.title,
           icon: page.icon,
           deletedAt: page.deletedAt,
@@ -379,7 +410,8 @@ export const pageRoutes =
       );
       const byId = new Map(rows.map((r) => [r.id, r]));
       const items = rows.filter((r) => {
-        if (!r.deletedAt || !atLeast(levels.get(r.id)!.level, 'full')) return false;
+        if (!r.deletedAt) return false;
+        if (!atLeast(levels.get(r.id)!.level, r.kind === 'row' ? 'edit' : 'full')) return false;
         const parent = r.parentId ? byId.get(r.parentId) : undefined;
         // Nur die Seite anzeigen, die gelöscht wurde, nicht ihre Unterseiten.
         return !parent?.deletedAt || parent.deletedAt.getTime() !== r.deletedAt.getTime();
@@ -400,8 +432,11 @@ export const pageRoutes =
     app.post<IdParams>('/pages/:id/restore', async (request) => {
       const me = current(request);
       const id = request.params.id;
-      const access = await requirePage(db, me, id, 'full', { allowDeleted: true });
+      const access = await requirePage(db, me, id, 'edit', { allowDeleted: true });
       const self = access.chain[0]!;
+      if (self.kind !== 'row' && !atLeast(access.level, 'full')) {
+        throw new HttpError(403, 'forbidden', 'Wiederherstellen braucht Vollzugriff.');
+      }
       if (!self.deletedAt) return { ok: true };
       const deletedAt = new Date(self.deletedAt);
       const ids = [id, ...(await descendantIds(db, id))];
@@ -409,8 +444,15 @@ export const pageRoutes =
         .update(page)
         .set({ deletedAt: null, deletedById: null })
         .where(and(inArray(page.id, ids), eq(page.deletedAt, deletedAt)));
-      // Liegt die übergeordnete Seite noch im Papierkorb, kommt die Seite nach oben.
       const parent = access.chain[1];
+      if (self.kind === 'row') {
+        if (parent?.deletedAt) {
+          throw new HttpError(409, 'parent_deleted', 'Die Datenbank liegt selbst im Papierkorb.');
+        }
+        await events.changed(self.parentId!, me.id);
+        return { ok: true };
+      }
+      // Liegt die übergeordnete Seite noch im Papierkorb, kommt die Seite nach oben.
       if (parent?.deletedAt) {
         await db
           .update(page)

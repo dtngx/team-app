@@ -8,7 +8,9 @@ import type { Db } from './db/client.js';
 import type { Env } from './env.js';
 import { HttpError, loadCurrentUser, toHeaders, type CurrentUser } from './lib/access.js';
 import { createCollab } from './lib/collab.js';
+import { createEvents } from './lib/events.js';
 import { adminRoutes } from './routes/admin.js';
+import { databaseRoutes } from './routes/databases.js';
 import { fileRoutes } from './routes/files.js';
 import { invitationRoutes } from './routes/invitations.js';
 import { meRoutes } from './routes/me.js';
@@ -108,20 +110,31 @@ export async function buildApp(ctx: AppContext) {
   const collab = createCollab(db, (msg, err) => app.log.error({ err }, msg));
   await app.register(fastifyMultipart);
   await app.register(fastifyWebsocket, { options: { maxPayload: 16 * 1024 * 1024 } });
-  await app.register(pageRoutes(ctx, requireUser(), collab), { prefix: '/api' });
+  const events = createEvents(db);
+  await app.register(pageRoutes(ctx, requireUser(), collab, events), { prefix: '/api' });
   await app.register(fileRoutes(ctx, requireUser()), { prefix: '/api' });
+  await app.register(databaseRoutes(ctx, requireUser(), events), { prefix: '/api' });
+
+  /** Schutz vor fremden Seiten, die eine Verbindung im Namen der Person öffnen. */
+  const wsGuard = async (request: FastifyRequest) => {
+    if (request.headers.origin !== publicOrigin) {
+      throw new HttpError(403, 'forbidden', 'Ungültige Herkunft.');
+    }
+    await requireUser()(request);
+  };
+
+  /* Live-Aktualisierung (Datenbanken) */
+  app.get('/api/events', { websocket: true, preValidation: wsGuard }, (socket, request) => {
+    const client = events.connect(socket, request.currentUser!);
+    socket.on('message', (data: Buffer) => void client.message(data.toString().slice(0, 1000)));
+    socket.on('close', () => client.close());
+  });
 
   app.get(
     '/api/collab',
     {
       websocket: true,
-      preValidation: async (request) => {
-        // Schutz vor fremden Seiten, die eine Verbindung im Namen der Person öffnen.
-        if (request.headers.origin !== publicOrigin) {
-          throw new HttpError(403, 'forbidden', 'Ungültige Herkunft.');
-        }
-        await requireUser()(request);
-      },
+      preValidation: wsGuard,
     },
     (socket, request) => {
       const fetchRequest = new Request(new URL(request.url, publicOrigin), {
@@ -142,6 +155,7 @@ export async function buildApp(ctx: AppContext) {
   app.addHook('onClose', async () => {
     collab.flushPendingStores();
     collab.closeConnections();
+    events.close();
   });
 
   /* Gebaute Web-Oberfläche ausliefern; unbekannte Pfade landen in der App. */

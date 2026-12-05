@@ -49,6 +49,16 @@ Ein Container mit der App (API und Oberfläche), PostgreSQL und ein Sicherungsdi
 Ohne Leserecht antwortet die API mit 404, damit nicht erkennbar ist, ob es eine Seite gibt.
 Instanz-Admins sehen Inhalte fremder Workspaces nur, wenn sie dort Mitglied sind oder etwas geteilt wurde.
 
+## Datenbanken
+
+- Eine Datenbank ist eine Seite (`kind = database`), ihre Einträge sind Unterseiten (`kind = row`). Einträge erben die Rechte der Datenbank, haben eigenen Inhalt (Editor) und erscheinen nicht im Seitenbaum.
+- Felder (`db_field`) und Ansichten (`db_view`, Tabelle oder Board) gehören zur Datenbank. Werte stehen in `page.props` (JSON, Schlüssel = Feld-ID).
+- Der Server rechnet alle Zellen: Relationen (beidseitig über `reverseFieldId`), Rollups und Formeln. Verknüpfte Datenbanken werden bis Tiefe 2 geladen; ohne Leserecht zeigt die Zelle „Kein Zugriff“.
+- Formeln in deutscher Excel-Schreibweise: `WENN([Honorar] > 10000; "groß"; "klein")`, Dezimalkomma, Felder in eckigen Klammern. Umbenannte Felder werden in Formeln nachgezogen.
+- Filter, Sortierung und Gruppen rechnet die Oberfläche (schnell, auch offline bei geladenen Daten).
+- Live: WebSocket `/api/events`. Die Oberfläche abonniert Datenbanken (mit Leserecht); bei Änderungen kommt nur „geändert“, danach lädt sie neu. Betroffen sind auch Datenbanken, die per Relation darauf zeigen.
+- Einträge löschen und wiederherstellen darf, wer die Datenbank bearbeiten darf; die Datenbank selbst braucht Vollzugriff.
+
 ## Rechte
 
 - Instanz-Admins sehen und verwalten alle Workspaces und Personen.

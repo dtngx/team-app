@@ -1,0 +1,626 @@
+import {
+  atLeast,
+  createFieldInput,
+  createRowInput,
+  createViewInput,
+  FormulaError,
+  parseFormula,
+  renameRef,
+  updateFieldInput,
+  updateRowInput,
+  updateViewInput,
+  type DatabaseDto,
+  type FieldDto,
+  type FieldOptions,
+  type RefOptionDto,
+  type RowDto,
+  type ViewConfig,
+  type ViewDto,
+  type ViewType,
+} from '@team-app/shared';
+import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import type { FastifyPluginAsync } from 'fastify';
+import type { AppContext } from '../app.js';
+import type { Db } from '../db/client.js';
+import { dbField, dbView, membership, page, user } from '../db/schema.js';
+import { HttpError, type CurrentUser } from '../lib/access.js';
+import {
+  createComputer,
+  loadFields,
+  loadGraph,
+  loadUserNames,
+  normalizeValue,
+} from '../lib/database.js';
+import type { Events } from '../lib/events.js';
+import { newId } from '../lib/ids.js';
+import { loadViewer, loadWorkspacePages, requirePage, resolveLevels } from '../lib/pages.js';
+import { current, type Guard } from './types.js';
+
+type DbParams = { Params: { id: string } };
+type RowParams = { Params: { id: string; rowId: string } };
+type FieldParams = { Params: { id: string; fieldId: string } };
+type ViewParams = { Params: { id: string; viewId: string } };
+
+const notFound = () => new HttpError(404, 'not_found', 'Datenbank nicht gefunden.');
+const invalid = (msg: string) => new HttpError(400, 'invalid_input', msg);
+
+/** Datenbank laden und Recht prüfen. */
+async function requireDatabase(db: Db, me: CurrentUser, id: string, min: 'read' | 'edit') {
+  const access = await requirePage(db, me, id, min);
+  if (access.chain[0]!.kind !== 'database') throw notFound();
+  return access;
+}
+
+async function canRead(db: Db, me: CurrentUser, id: string) {
+  try {
+    await requireDatabase(db, me, id, 'read');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Einträge einer Datenbank, die es (noch) gibt. */
+async function existingRows(db: Db, databaseId: string, ids: string[]) {
+  if (!ids.length) return new Set<string>();
+  const rows = await db
+    .select({ id: page.id })
+    .from(page)
+    .where(
+      and(
+        inArray(page.id, ids),
+        eq(page.parentId, databaseId),
+        eq(page.kind, 'row'),
+        isNull(page.deletedAt),
+      ),
+    );
+  return new Set(rows.map((r) => r.id));
+}
+
+const asIds = (v: unknown) =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+
+export const databaseRoutes =
+  ({ db }: AppContext, guard: Guard, events: Events): FastifyPluginAsync =>
+  async (app) => {
+    app.addHook('preHandler', guard);
+
+    /* --------------------------- Lesen --------------------------- */
+
+    const buildDto = async (me: CurrentUser, id: string): Promise<DatabaseDto> => {
+      const access = await requireDatabase(db, me, id, 'read');
+      const graph = await loadGraph(db, id, (target) => canRead(db, me, target));
+      const data = graph.get(id)!;
+      const names = await loadUserNames(db, graph);
+      const computer = createComputer(graph, names);
+      const views = await db
+        .select()
+        .from(dbView)
+        .where(eq(dbView.databaseId, id))
+        .orderBy(asc(dbView.position), asc(dbView.createdAt));
+      const rows: RowDto[] = data.rows.map((r) => ({
+        id: r.id,
+        title: r.title,
+        icon: r.icon,
+        position: r.position,
+        cells: Object.fromEntries(data.fields.map((f) => [f.id, computer.cell(data, r, f)])),
+      }));
+      const databases: DatabaseDto['databases'] = {};
+      for (const [dbId, d] of graph) {
+        if (!d || dbId === id) continue;
+        databases[dbId] = {
+          title: d.title,
+          fields: d.fields.map((f) => ({ id: f.id, name: f.name, type: f.type })),
+        };
+      }
+      return {
+        id,
+        workspaceId: access.chain[0]!.workspaceId,
+        title: data.title,
+        fields: data.fields,
+        views: views.map((v) => ({
+          id: v.id,
+          name: v.name,
+          type: v.type as ViewType,
+          config: v.config as ViewConfig,
+          position: v.position,
+        })),
+        rows,
+        databases,
+      };
+    };
+
+    app.get<DbParams>('/databases/:id', async (request) =>
+      buildDto(current(request), request.params.id),
+    );
+
+    /** Einträge einer Datenbank zur Auswahl (Relationen). */
+    app.get<DbParams>('/databases/:id/titles', async (request): Promise<RefOptionDto[]> => {
+      await requireDatabase(db, current(request), request.params.id, 'read');
+      const rows = await db
+        .select({ id: page.id, title: page.title, icon: page.icon })
+        .from(page)
+        .where(
+          and(eq(page.parentId, request.params.id), eq(page.kind, 'row'), isNull(page.deletedAt)),
+        )
+        .orderBy(asc(page.position), asc(page.createdAt));
+      return rows.map((r) => ({ id: r.id, name: r.title, detail: r.icon ?? undefined }));
+    });
+
+    /** Personen zur Auswahl: Mitglieder des Workspaces der Datenbank. */
+    app.get<DbParams>('/databases/:id/people', async (request): Promise<RefOptionDto[]> => {
+      const access = await requireDatabase(db, current(request), request.params.id, 'read');
+      const rows = await db
+        .select({ id: user.id, name: user.name, email: user.email })
+        .from(membership)
+        .innerJoin(user, eq(user.id, membership.userId))
+        .where(
+          and(eq(membership.workspaceId, access.chain[0]!.workspaceId), isNull(user.disabledAt)),
+        )
+        .orderBy(user.name);
+      return rows.map((r) => ({ id: r.id, name: r.name, detail: r.email }));
+    });
+
+    /** Datenbanken, auf die eine Relation zeigen kann (lesbar, eigene Workspaces). */
+    app.get<DbParams>('/workspaces/:id/databases', async (request): Promise<RefOptionDto[]> => {
+      const me = current(request);
+      const viewer = await loadViewer(db, me);
+      if (!viewer.roles.has(request.params.id)) throw notFound();
+      const wsIds = [...viewer.roles.keys()];
+      const { rows, grants } = await loadWorkspacePages(db, wsIds);
+      const levels = resolveLevels(rows, grants, viewer);
+      return rows
+        .filter((r) => r.kind === 'database' && atLeast(levels.get(r.id)!.level, 'read'))
+        .sort(
+          (a, b) =>
+            Number(b.workspaceId === request.params.id) -
+              Number(a.workspaceId === request.params.id) || a.title.localeCompare(b.title, 'de'),
+        )
+        .map((r) => ({ id: r.id, name: r.title, detail: r.icon ?? undefined }));
+    });
+
+    /* -------------------------- Einträge -------------------------- */
+
+    /** Werte prüfen; gibt zu setzende und zu entfernende Schlüssel zurück. */
+    const prepareValues = async (fields: FieldDto[], values: Record<string, unknown>) => {
+      const set: Record<string, unknown> = {};
+      const unset: string[] = [];
+      for (const [fieldId, input] of Object.entries(values)) {
+        const field = fields.find((f) => f.id === fieldId);
+        if (!field) throw invalid('Unbekanntes Feld.');
+        if (field.type === 'title') throw invalid('Der Titel wird direkt gesetzt.');
+        let v = normalizeValue(field, input);
+        if (field.type === 'relation' && v !== undefined) {
+          const ids = v as string[];
+          const ok = await existingRows(db, field.options.databaseId ?? '', ids);
+          v = ids.filter((x) => ok.has(x));
+          if (!(v as string[]).length) v = undefined;
+        }
+        if (field.type === 'person' && v !== undefined) {
+          const ids = v as string[];
+          const ok = await db.select({ id: user.id }).from(user).where(inArray(user.id, ids));
+          const known = new Set(ok.map((u) => u.id));
+          v = ids.filter((x) => known.has(x));
+          if (!(v as string[]).length) v = undefined;
+        }
+        if (v === undefined) unset.push(fieldId);
+        else set[fieldId] = v;
+      }
+      return { set, unset };
+    };
+
+    /** Gegenseite beidseitiger Relationen nachziehen. */
+    const syncReverse = async (
+      fields: FieldDto[],
+      rowId: string,
+      before: Record<string, unknown>,
+      after: Record<string, unknown>,
+    ) => {
+      const touched = new Set<string>();
+      for (const f of fields) {
+        const reverse = f.options.reverseFieldId;
+        if (f.type !== 'relation' || !reverse || !f.options.databaseId) continue;
+        const old = new Set(asIds(before[f.id]));
+        const now = new Set(asIds(after[f.id]));
+        const added = [...now].filter((x) => !old.has(x));
+        const removed = [...old].filter((x) => !now.has(x));
+        if (!added.length && !removed.length) continue;
+        const r = sql`${reverse}::text`;
+        if (added.length) {
+          await db.execute(sql`
+            update page set props = jsonb_set(props, array[${r}],
+              coalesce(props->${r}, '[]'::jsonb) || jsonb_build_array(${rowId}::text))
+            where ${inArray(page.id, added)}
+              and not coalesce(props->${r}, '[]'::jsonb) @> jsonb_build_array(${rowId}::text)`);
+        }
+        if (removed.length) {
+          await db.execute(sql`
+            update page set props = case
+              when jsonb_array_length(coalesce(props->${r}, '[]'::jsonb) - ${rowId}::text) = 0
+                then props - ${r}
+              else jsonb_set(props, array[${r}], (props->${r}) - ${rowId}::text) end
+            where ${inArray(page.id, removed)} and props ? ${r}`);
+        }
+        touched.add(f.options.databaseId);
+      }
+      return touched;
+    };
+
+    const publish = async (ids: Iterable<string>, by: string) => {
+      for (const id of new Set(ids)) await events.changed(id, by);
+    };
+
+    app.post<DbParams>('/databases/:id/rows', async (request, reply) => {
+      const me = current(request);
+      const id = request.params.id;
+      const access = await requireDatabase(db, me, id, 'edit');
+      const input = createRowInput.parse(request.body);
+      const fields = await loadFields(db, id);
+      const { set } = await prepareValues(fields, input.values);
+      let position = input.position;
+      if (position === undefined) {
+        const [row] = await db
+          .select({ max: sql<number | null>`max(${page.position})` })
+          .from(page)
+          .where(and(eq(page.parentId, id), eq(page.kind, 'row')));
+        position = (row?.max ?? 0) + 1;
+      }
+      const rowId = newId();
+      await db.insert(page).values({
+        id: rowId,
+        workspaceId: access.chain[0]!.workspaceId,
+        parentId: id,
+        kind: 'row',
+        title: input.title.trim(),
+        position,
+        props: set,
+        createdById: me.id,
+        updatedById: me.id,
+      });
+      const touched = await syncReverse(fields, rowId, {}, set);
+      await publish([id, ...touched], me.id);
+      reply.status(201);
+      return { id: rowId };
+    });
+
+    const requireRow = async (me: CurrentUser, id: string, rowId: string) => {
+      const access = await requirePage(db, me, rowId, 'edit');
+      const row = access.chain[0]!;
+      if (row.kind !== 'row' || row.parentId !== id) throw notFound();
+      return access;
+    };
+
+    app.patch<RowParams>('/databases/:id/rows/:rowId', async (request) => {
+      const me = current(request);
+      const { id, rowId } = request.params;
+      await requireRow(me, id, rowId);
+      const input = updateRowInput.parse(request.body);
+      const fields = await loadFields(db, id);
+      const { set, unset } = await prepareValues(fields, input.values ?? {});
+      const [before] = await db.select({ props: page.props }).from(page).where(eq(page.id, rowId));
+      const keys = sql`array[${sql.join(
+        unset.map((k) => sql`${k}`),
+        sql`, `,
+      )}]::text[]`;
+      await db
+        .update(page)
+        .set({
+          ...(input.title !== undefined ? { title: input.title.trim() } : {}),
+          ...(input.icon !== undefined ? { icon: input.icon } : {}),
+          ...(input.position !== undefined ? { position: input.position } : {}),
+          props: unset.length
+            ? sql`(${page.props} || ${JSON.stringify(set)}::jsonb) - ${keys}`
+            : sql`${page.props} || ${JSON.stringify(set)}::jsonb`,
+          updatedAt: new Date(),
+          updatedById: me.id,
+        })
+        .where(eq(page.id, rowId));
+      const prev = before?.props ?? {};
+      const next = { ...prev, ...set };
+      for (const k of unset) delete next[k];
+      const touched = await syncReverse(fields, rowId, prev, next);
+      // Titeländerung betrifft Relationen in anderen Datenbanken.
+      await publish([id, ...touched], me.id);
+      return { ok: true };
+    });
+
+    app.delete<RowParams>('/databases/:id/rows/:rowId', async (request) => {
+      const me = current(request);
+      const { id, rowId } = request.params;
+      await requireRow(me, id, rowId);
+      await db
+        .update(page)
+        .set({ deletedAt: new Date(), deletedById: me.id })
+        .where(and(eq(page.id, rowId), isNull(page.deletedAt)));
+      await publish([id], me.id);
+      return { ok: true };
+    });
+
+    /* --------------------------- Felder --------------------------- */
+
+    const assertUniqueName = (fields: FieldDto[], name: string, except?: string) => {
+      if (fields.some((f) => f.id !== except && f.name.toLowerCase() === name.toLowerCase())) {
+        throw invalid('Ein Feld mit diesem Namen gibt es schon.');
+      }
+    };
+
+    const uniqueName = (fields: { name: string }[], base: string) => {
+      const taken = new Set(fields.map((f) => f.name.toLowerCase()));
+      if (!taken.has(base.toLowerCase())) return base;
+      for (let i = 2; ; i++) if (!taken.has(`${base} ${i}`.toLowerCase())) return `${base} ${i}`;
+    };
+
+    /** Optionen je Typ prüfen und auf das Nötige beschränken. */
+    const cleanOptions = async (
+      me: CurrentUser,
+      fields: FieldDto[],
+      type: FieldDto['type'],
+      options: FieldOptions,
+      prev?: FieldOptions,
+    ): Promise<FieldOptions> => {
+      switch (type) {
+        case 'number':
+          return { format: options.format ?? 'zahl', decimals: options.decimals };
+        case 'date':
+          return { time: options.time ?? false };
+        case 'select':
+        case 'multiSelect': {
+          const choices = options.choices ?? [];
+          if (new Set(choices.map((c) => c.id)).size !== choices.length) {
+            throw invalid('Doppelte Auswahl.');
+          }
+          return { choices };
+        }
+        case 'relation': {
+          if (prev) return { databaseId: prev.databaseId, reverseFieldId: prev.reverseFieldId };
+          if (!options.databaseId || !(await canRead(db, me, options.databaseId))) {
+            throw invalid('Bitte eine Datenbank wählen.');
+          }
+          return { databaseId: options.databaseId, reverseFieldId: null };
+        }
+        case 'rollup': {
+          const rel = fields.find((f) => f.id === options.relationFieldId);
+          if (!rel || rel.type !== 'relation') throw invalid('Bitte eine Relation wählen.');
+          const fn = options.fn ?? 'anzahl';
+          if (fn !== 'anzahl') {
+            const target = await loadFields(db, rel.options.databaseId ?? '');
+            if (!target.some((f) => f.id === options.targetFieldId)) {
+              throw invalid('Bitte ein Feld der verknüpften Datenbank wählen.');
+            }
+          }
+          return {
+            relationFieldId: rel.id,
+            targetFieldId: fn === 'anzahl' ? undefined : options.targetFieldId,
+            fn,
+            format: options.format,
+            decimals: options.decimals,
+          };
+        }
+        case 'formula': {
+          const expr = options.expr ?? '';
+          try {
+            if (expr.trim()) parseFormula(expr);
+          } catch (e) {
+            throw invalid(e instanceof FormulaError ? e.message : 'Ungültige Formel.');
+          }
+          return { expr, format: options.format, decimals: options.decimals };
+        }
+        default:
+          return {};
+      }
+    };
+
+    app.post<DbParams>('/databases/:id/fields', async (request, reply) => {
+      const me = current(request);
+      const id = request.params.id;
+      const access = await requireDatabase(db, me, id, 'edit');
+      const input = createFieldInput.parse(request.body);
+      const fields = await loadFields(db, id);
+      assertUniqueName(fields, input.name);
+      const options = await cleanOptions(me, fields, input.type, input.options);
+      const fieldId = newId();
+      const position = Math.max(0, ...fields.map((f) => f.position)) + 1;
+      await db.insert(dbField).values({
+        id: fieldId,
+        databaseId: id,
+        name: input.name,
+        type: input.type,
+        options,
+        position,
+      });
+
+      // Beidseitige Relation: Gegenfeld in der Zieldatenbank.
+      const target = options.databaseId;
+      if (input.type === 'relation' && input.twoWay && target) {
+        await requireDatabase(db, me, target, 'edit');
+        const targetFields =
+          target === id ? [...fields, { name: input.name }] : await loadFields(db, target);
+        const reverseId = newId();
+        await db.insert(dbField).values({
+          id: reverseId,
+          databaseId: target,
+          name: uniqueName(targetFields, access.chain[0]!.title || 'Relation'),
+          type: 'relation',
+          options: { databaseId: id, reverseFieldId: fieldId },
+          position: Math.max(0, ...targetFields.map((f) => ('position' in f ? f.position : 0))) + 2,
+        });
+        await db
+          .update(dbField)
+          .set({ options: { ...options, reverseFieldId: reverseId } })
+          .where(eq(dbField.id, fieldId));
+        await events.changed(target, me.id);
+      }
+      await events.changed(id, me.id);
+      reply.status(201);
+      return { id: fieldId };
+    });
+
+    const requireField = async (me: CurrentUser, id: string, fieldId: string) => {
+      await requireDatabase(db, me, id, 'edit');
+      const fields = await loadFields(db, id);
+      const field = fields.find((f) => f.id === fieldId);
+      if (!field) throw new HttpError(404, 'not_found', 'Feld nicht gefunden.');
+      return { fields, field };
+    };
+
+    app.patch<FieldParams>('/databases/:id/fields/:fieldId', async (request) => {
+      const me = current(request);
+      const { id, fieldId } = request.params;
+      const { fields, field } = await requireField(me, id, fieldId);
+      const input = updateFieldInput.parse(request.body);
+      const patch: Partial<typeof dbField.$inferInsert> = {};
+      if (input.name !== undefined && input.name !== field.name) {
+        assertUniqueName(fields, input.name, fieldId);
+        patch.name = input.name;
+        // Formeln, die das Feld beim Namen nennen, mitziehen.
+        for (const f of fields) {
+          if (f.type !== 'formula' || !f.options.expr) continue;
+          const expr = renameRef(f.options.expr, field.name, input.name);
+          if (expr !== f.options.expr) {
+            await db
+              .update(dbField)
+              .set({ options: { ...f.options, expr } })
+              .where(eq(dbField.id, f.id));
+          }
+        }
+      }
+      if (input.options !== undefined) {
+        patch.options = await cleanOptions(
+          me,
+          fields,
+          field.type,
+          { ...field.options, ...input.options },
+          field.type === 'relation' ? field.options : undefined,
+        );
+      }
+      if (input.position !== undefined) patch.position = input.position;
+      if (Object.keys(patch).length)
+        await db.update(dbField).set(patch).where(eq(dbField.id, fieldId));
+      await events.changed(id, me.id);
+      return { ok: true };
+    });
+
+    app.delete<FieldParams>('/databases/:id/fields/:fieldId', async (request) => {
+      const me = current(request);
+      const { id, fieldId } = request.params;
+      const { field } = await requireField(me, id, fieldId);
+      if (field.type === 'title') throw invalid('Das Namensfeld bleibt.');
+      const remove = [{ db: id, field: fieldId }];
+      if (field.type === 'relation' && field.options.reverseFieldId && field.options.databaseId) {
+        remove.push({ db: field.options.databaseId, field: field.options.reverseFieldId });
+      }
+      await db.transaction(async (tx) => {
+        for (const r of remove) {
+          await tx
+            .delete(dbField)
+            .where(and(eq(dbField.id, r.field), eq(dbField.databaseId, r.db)));
+          await tx.execute(sql`
+            update page set props = props - ${r.field}::text
+            where parent_id = ${r.db} and kind = 'row' and props ? ${r.field}::text`);
+          // Ansichten aufräumen
+          const views = await tx.select().from(dbView).where(eq(dbView.databaseId, r.db));
+          for (const v of views) {
+            const c = v.config as ViewConfig;
+            const config: ViewConfig = {
+              ...c,
+              filters: c.filters.filter((f) => f.fieldId !== r.field),
+              sorts: c.sorts.filter((s) => s.fieldId !== r.field),
+              groupBy: c.groupBy === r.field ? null : c.groupBy,
+              hidden: c.hidden.filter((h) => h !== r.field),
+              order: c.order.filter((o) => o !== r.field),
+            };
+            await tx.update(dbView).set({ config }).where(eq(dbView.id, v.id));
+          }
+        }
+      });
+      await publish(
+        remove.map((r) => r.db),
+        me.id,
+      );
+      return { ok: true };
+    });
+
+    /* -------------------------- Ansichten -------------------------- */
+
+    app.post<DbParams>('/databases/:id/views', async (request, reply) => {
+      const me = current(request);
+      const id = request.params.id;
+      await requireDatabase(db, me, id, 'edit');
+      const input = createViewInput.parse(request.body);
+      const [row] = await db
+        .select({ max: sql<number | null>`max(${dbView.position})` })
+        .from(dbView)
+        .where(eq(dbView.databaseId, id));
+      const viewId = newId();
+      let config = input.config;
+      if (input.type === 'board') {
+        const fields = await loadFields(db, id);
+        // Karten ruhig halten: berechnete und lange Felder zunächst ausblenden.
+        const quiet = [
+          'text',
+          'url',
+          'email',
+          'phone',
+          'relation',
+          'rollup',
+          'formula',
+          'createdTime',
+          'createdBy',
+          'updatedTime',
+          'updatedBy',
+        ];
+        config = {
+          ...config,
+          groupBy: config.groupBy ?? fields.find((f) => f.type === 'select')?.id ?? null,
+          hidden: config.hidden.length
+            ? config.hidden
+            : fields.filter((f) => quiet.includes(f.type)).map((f) => f.id),
+        };
+      }
+      await db.insert(dbView).values({
+        id: viewId,
+        databaseId: id,
+        name: input.name,
+        type: input.type,
+        config,
+        position: (row?.max ?? 0) + 1,
+      });
+      await events.changed(id, me.id);
+      reply.status(201);
+      return { id: viewId } satisfies Pick<ViewDto, 'id'>;
+    });
+
+    const requireView = async (me: CurrentUser, id: string, viewId: string) => {
+      await requireDatabase(db, me, id, 'edit');
+      const [v] = await db
+        .select()
+        .from(dbView)
+        .where(and(eq(dbView.id, viewId), eq(dbView.databaseId, id)));
+      if (!v) throw new HttpError(404, 'not_found', 'Ansicht nicht gefunden.');
+      return v;
+    };
+
+    app.patch<ViewParams>('/databases/:id/views/:viewId', async (request) => {
+      const me = current(request);
+      const { id, viewId } = request.params;
+      await requireView(me, id, viewId);
+      const input = updateViewInput.parse(request.body);
+      await db.update(dbView).set(input).where(eq(dbView.id, viewId));
+      await events.changed(id, me.id);
+      return { ok: true };
+    });
+
+    app.delete<ViewParams>('/databases/:id/views/:viewId', async (request) => {
+      const me = current(request);
+      const { id, viewId } = request.params;
+      await requireView(me, id, viewId);
+      const others = await db
+        .select({ id: dbView.id })
+        .from(dbView)
+        .where(and(eq(dbView.databaseId, id), ne(dbView.id, viewId)));
+      if (!others.length) throw invalid('Die letzte Ansicht bleibt.');
+      await db.delete(dbView).where(eq(dbView.id, viewId));
+      await events.changed(id, me.id);
+      return { ok: true };
+    });
+  };
