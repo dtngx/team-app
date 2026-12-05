@@ -64,6 +64,13 @@
       "when": 1796456878611,
       "tag": "0008_kosten",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796457306292,
+      "tag": "0009_kalender_abo",
+      "breakpoints": true
     }
   ]
 }

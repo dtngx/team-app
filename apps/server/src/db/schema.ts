@@ -601,3 +601,13 @@ export const costItem = pgTable(
   },
   (t) => [index().on(t.workspaceId, t.day)],
 );
+
+/** Kalender-Abo (iCal) je Person: geheimer Link, jederzeit neu erzeugbar. */
+export const calendarFeed = pgTable('calendar_feed', {
+  userId: text()
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  /** Nur der SHA-256-Hash wird gespeichert. */
+  tokenHash: text().notNull().unique(),
+  createdAt: createdAt(),
+});

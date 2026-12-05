@@ -395,6 +395,23 @@ export const de = {
     workdays: (n: number) => (n === 1 ? '1 Arbeitstag' : `${n} Arbeitstage`),
     noAbsences: 'In diesem Monat ist niemand abwesend.',
     teamHint: 'Klick in eine Zeile trägt eine Abwesenheit ab diesem Tag ein.',
+    subscribe: 'In Outlook abonnieren',
+    feedIntro:
+      'Deine Termine, Buchungen und Abwesenheiten als Kalender-Abo. Outlook aktualisiert es selbst, etwa alle 30 Minuten bis einige Stunden. Ändern lassen sich die Termine dort nicht.',
+    feedCreate: 'Link erzeugen',
+    feedNew: 'Neuen Link erzeugen',
+    feedStop: 'Abo beenden',
+    feedCopy: 'Kopieren',
+    feedCopied: 'Link kopiert.',
+    feedActive:
+      'Ein Abo ist eingerichtet. Der Link wird aus Sicherheitsgründen nur einmal angezeigt; ein neuer Link macht den alten ungültig.',
+    feedSecret: 'Der Link ist geheim: Wer ihn kennt, sieht deine Termine. Nicht weitergeben.',
+    feedSteps: [
+      'Outlook öffnen, Kalender',
+      'Kalender hinzufügen, Aus dem Internet abonnieren',
+      'Link einfügen und einen Namen vergeben, z. B. Team-App',
+    ],
+    feedStopped: 'Abo beendet. Der Link funktioniert nicht mehr.',
   },
   rooms: {
     title: 'Räume und Geräte',

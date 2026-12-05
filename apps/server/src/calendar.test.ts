@@ -157,3 +157,47 @@ describe('Kalender', () => {
     expect((await calendar(E2, users.kevin, '2027-02-01', '2027-02-28')).absences).toHaveLength(0);
   });
 });
+
+describe('Kalender-Abo', () => {
+  it('liefert eigene Termine und Abwesenheiten per geheimem Link', async () => {
+    const W = ws['KEKS ARCHITEKTEN']!;
+    await created(
+      send('POST', `/api/workspaces/${W}/events`, users.kevin, {
+        title: 'Abo, Test; mit Sonderzeichen',
+        start: '2026-12-15T09:00:00+01:00',
+        end: '2026-12-15T10:00:00+01:00',
+        attendees: [ids.anna],
+      }),
+    );
+    await created(
+      send('POST', `/api/workspaces/${W}/events`, users.kevin, {
+        title: 'Nicht für Anna',
+        start: '2026-12-16T09:00:00+01:00',
+        end: '2026-12-16T10:00:00+01:00',
+      }),
+    );
+    expect(
+      ((await get('/api/calendar-feed', users.anna)).json() as { active: boolean }).active,
+    ).toBe(false);
+    const { url } = (await send('POST', '/api/calendar-feed', users.anna)).json() as {
+      url: string;
+    };
+    const path = new URL(url).pathname;
+    const res = await t.app.inject({ method: 'GET', url: path });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('text/calendar');
+    expect(res.body).toContain('SUMMARY:Abo\\, Test\; mit Sonderzeichen');
+    expect(res.body).toContain('DTSTART:20261215T080000Z');
+    expect(res.body).not.toContain('Nicht für Anna');
+    expect(res.body).toContain('SUMMARY:Urlaub');
+    expect(res.body).toContain('DTSTART;VALUE=DATE:20261221');
+    expect(res.body).toContain('DTEND;VALUE=DATE:20270101');
+    // Neuer Link macht den alten ungültig.
+    await send('POST', '/api/calendar-feed', users.anna);
+    expect((await t.app.inject({ method: 'GET', url: path })).statusCode).toBe(404);
+    expect(
+      (await t.app.inject({ method: 'GET', url: '/api/ical/xxxxxxxxxxxxxxxxxxxxxxxx.ics' }))
+        .statusCode,
+    ).toBe(404);
+  });
+});
