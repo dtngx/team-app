@@ -1,0 +1,270 @@
+/* ================================================================== */
+/* Räume und Geräte: Tagesplan, eigene Buchungen, Verwalten           */
+/* ================================================================== */
+
+.rooms .db-bar {
+  margin-bottom: 4px;
+  justify-content: space-between;
+}
+.rm-date {
+  width: 160px;
+}
+.rm-empty {
+  padding: 32px 0;
+}
+
+/* Tagesplan */
+.rm-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-lg);
+  background: var(--s2);
+}
+.rm-plan {
+  min-width: 820px;
+}
+.rm-row {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  min-height: 56px;
+  border-bottom: 1px solid var(--edge2);
+}
+.rm-group:last-child .rm-row:last-child {
+  border-bottom: 0;
+}
+.rm-head {
+  min-height: 34px;
+  border-bottom-color: var(--edge);
+}
+.rm-glabel {
+  padding: 10px 14px 4px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c4);
+  border-bottom: 1px solid var(--edge2);
+  background: var(--s1);
+}
+.rm-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0 14px;
+  border-right: 1px solid var(--edge2);
+  color: var(--c3);
+}
+.rm-name svg {
+  flex: none;
+}
+.rm-name > span {
+  display: grid;
+  min-width: 0;
+}
+.rm-name b {
+  font-weight: 500;
+  color: var(--c0);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rm-name small {
+  font-size: 12px;
+  color: var(--c3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rm-track {
+  position: relative;
+  margin: 0 18px 0 14px;
+}
+.rm-row:not(.rm-head) .rm-track {
+  cursor: pointer;
+}
+.rm-row:not(.rm-head):hover {
+  background: color-mix(in oklch, var(--hover) 60%, transparent);
+}
+.rm-hour {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font: 500 10.5px var(--mono);
+  color: var(--c4);
+}
+.rm-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--edge2);
+}
+.rm-now {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--red);
+  pointer-events: none;
+  z-index: 2;
+}
+.rm-booking {
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  padding: 0 8px 0 10px;
+  border-radius: var(--r-md);
+  background: color-mix(in oklch, var(--c4) 16%, var(--s2));
+  box-shadow:
+    inset 2px 0 0 var(--c3),
+    0 0 0 1px var(--s2);
+  text-align: left;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.rm-booking:hover {
+  background: color-mix(in oklch, var(--c4) 24%, var(--s2));
+}
+.rm-booking.mine {
+  background: color-mix(in oklch, var(--accent) 14%, var(--s2));
+  box-shadow:
+    inset 2px 0 0 var(--accent),
+    0 0 0 1px var(--s2);
+}
+.rm-booking.mine:hover {
+  background: color-mix(in oklch, var(--accent) 22%, var(--s2));
+}
+.rm-b-time {
+  font-variant-numeric: tabular-nums;
+  color: var(--c2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rm-b-who {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.rm-booking.compact {
+  padding: 0 4px 0 7px;
+}
+.rm-booking.compact .rm-b-name {
+  font-weight: 400;
+  color: var(--c2);
+  font-variant-numeric: tabular-nums;
+}
+.rm-b-name {
+  font-weight: 500;
+  color: var(--c0);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Meine Buchungen */
+.rm-mine section + section {
+  margin-top: 18px;
+}
+.rm-mine ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--edge);
+}
+.rm-mine li {
+  border-bottom: 1px solid var(--edge2);
+}
+.rm-mine-day {
+  margin: 14px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c1);
+}
+.rm-mine-row {
+  display: grid;
+  grid-template-columns: 110px minmax(160px, 240px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 8px;
+  text-align: left;
+}
+.rm-mine-row:hover {
+  background: var(--hover);
+}
+.rm-mine-row time {
+  font-variant-numeric: tabular-nums;
+  color: var(--c1);
+}
+.rm-mine-res {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+.rm-mine-res svg {
+  color: var(--c3);
+}
+.rm-mine-purpose {
+  color: var(--c2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rm-mine-party {
+  font-size: 12px;
+  color: var(--c3);
+}
+
+/* Verwalten */
+.rm-ws + .rm-ws {
+  margin-top: 24px;
+}
+.rm-kind {
+  width: auto;
+  flex: none;
+}
+.rm-manage .acts-name {
+  flex: 1 1 260px;
+}
+.rm-manage .acts-name.rm-loc {
+  flex: 0 1 180px;
+  color: var(--c2);
+}
+
+@media (max-width: 760px) {
+  .rm-row {
+    grid-template-columns: 150px minmax(0, 1fr);
+  }
+  .rm-name b {
+    white-space: normal;
+    line-height: 1.25;
+  }
+  .rm-plan {
+    min-width: 720px;
+  }
+  .rm-mine-row {
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: 2px 12px;
+    padding: 8px;
+  }
+  .rm-mine-purpose,
+  .rm-mine-party {
+    grid-column: 2;
+  }
+  .rm-date {
+    display: none;
+  }
+}

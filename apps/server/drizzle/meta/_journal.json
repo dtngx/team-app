@@ -50,6 +50,13 @@
       "when": 1796455545471,
       "tag": "0006_kalender",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796456341969,
+      "tag": "0007_raeume",
+      "breakpoints": true
     }
   ]
 }

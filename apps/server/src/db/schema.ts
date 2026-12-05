@@ -508,3 +508,48 @@ export const absence = pgTable(
   },
   (t) => [index().on(t.userId, t.fromDay), index().on(t.workspaceId)],
 );
+
+/* ------------------------------------------------------------------ */
+/* Räume und Geräte                                                   */
+/* ------------------------------------------------------------------ */
+
+/** Buchbare Ressource (Raum oder Gerät), gepflegt von Admins ihres Workspaces. */
+export const resource = pgTable(
+  'resource',
+  {
+    id: text().primaryKey(),
+    workspaceId: text()
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    /** raum | geraet */
+    kind: text().notNull(),
+    location: text().notNull().default(''),
+    active: boolean().notNull().default(true),
+    position: doublePrecision().notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.workspaceId)],
+);
+
+/** Buchung einer Ressource; Überschneidungen werden abgewiesen. */
+export const booking = pgTable(
+  'booking',
+  {
+    id: text().primaryKey(),
+    resourceId: text()
+      .notNull()
+      .references(() => resource.id, { onDelete: 'cascade' }),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    /** Büro (Partei), für das gebucht wurde. */
+    partyId: text().references(() => workspace.id, { onDelete: 'set null' }),
+    startsAt: timestamp({ withTimezone: true }).notNull(),
+    endsAt: timestamp({ withTimezone: true }).notNull(),
+    purpose: text().notNull().default(''),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.resourceId, t.startsAt), index().on(t.userId, t.startsAt)],
+);

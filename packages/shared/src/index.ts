@@ -252,3 +252,4 @@ export * from './database';
 export * from './formula';
 export * from './times';
 export * from './calendar';
+export * from './rooms';
