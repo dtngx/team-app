@@ -1,6 +1,7 @@
 import { atLeast, type PageNodeDto } from '@team-app/shared';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import {
+  PenTool,
   ChevronRight,
   FileText,
   Lock,
@@ -67,7 +68,11 @@ export function PageTree({ workspaceId }: { workspaceId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId, byId]);
 
-  const add = async (parentId: string | null, priv = false, kind: 'page' | 'database' = 'page') => {
+  const add = async (
+    parentId: string | null,
+    priv = false,
+    kind: 'page' | 'database' | 'canvas' = 'page',
+  ) => {
     const node = await actions.create.mutateAsync({ parentId, private: priv, kind });
     if (parentId) setOpenPersist((s) => s.add(parentId));
     await navigate({ to: '/w/$id/seite/$pageId', params: { id: workspaceId, pageId: node.id } });
@@ -131,6 +136,7 @@ export function PageTree({ workspaceId }: { workspaceId: string }) {
         onToggle={() => setOpenPersist((s) => (s.has(p.id) ? s.delete(p.id) : s.add(p.id), s))}
         onAdd={() => void add(p.id)}
         onAddDatabase={() => void add(p.id, false, 'database')}
+        onAddCanvas={() => void add(p.id, false, 'canvas')}
         onTrash={() => void trash(p)}
         onDragStart={() => setDrag(p.id)}
         onDragEnd={() => (setDrag(null), setDrop(null))}
@@ -148,6 +154,13 @@ export function PageTree({ workspaceId }: { workspaceId: string }) {
       <div className="grp grp-row">
         {t.wiki.pages}
         <span className="grp-actions">
+          <button
+            className="icon-btn sm"
+            title={t.canvas.new}
+            onClick={() => void add(null, false, 'canvas')}
+          >
+            <PenTool />
+          </button>
           <button
             className="icon-btn sm"
             title={t.db.newDatabase}
@@ -220,6 +233,7 @@ function TreeItem(props: {
   onToggle: () => void;
   onAdd: () => void;
   onAddDatabase: () => void;
+  onAddCanvas: () => void;
   onTrash: () => void;
   onDragStart: () => void;
   onDragEnd: () => void;
@@ -234,7 +248,7 @@ function TreeItem(props: {
     const y = (e.clientY - r.top) / r.height;
     return y < 0.28 ? 'before' : y > 0.72 ? 'after' : 'inside';
   };
-  const canEdit = atLeast(page.level, 'edit') && page.kind !== 'database';
+  const canEdit = atLeast(page.level, 'edit') && page.kind !== 'database' && page.kind !== 'canvas';
 
   return (
     <>
@@ -293,7 +307,7 @@ function TreeItem(props: {
         </span>
         {menu && (
           <Menu onClose={() => setMenu(false)}>
-            {page.kind !== 'database' && (
+            {page.kind !== 'database' && page.kind !== 'canvas' && (
               <>
                 <button className="item" onClick={() => (setMenu(false), props.onAdd())}>
                   <Plus size={14} />
@@ -302,6 +316,10 @@ function TreeItem(props: {
                 <button className="item" onClick={() => (setMenu(false), props.onAddDatabase())}>
                   <Table2 size={14} />
                   {t.db.addDatabase}
+                </button>
+                <button className="item" onClick={() => (setMenu(false), props.onAddCanvas())}>
+                  <PenTool size={14} />
+                  {t.canvas.add}
                 </button>
               </>
             )}

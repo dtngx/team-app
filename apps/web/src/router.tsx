@@ -98,6 +98,11 @@ const costsRoute = createRoute({
   path: '/w/$id/kosten',
   component: CostsPage,
 });
+const canvasListRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/w/$id/canvas',
+  component: lazyRouteComponent(() => import('./pages/CanvasList'), 'CanvasListPage'),
+});
 const inboxRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/eingang',
@@ -172,6 +177,7 @@ const routeTree = rootRoute.addChildren([
     calendarRoute,
     roomsRoute,
     costsRoute,
+    canvasListRoute,
     trashRoute,
     membersRoute,
     wsSettingsRoute,

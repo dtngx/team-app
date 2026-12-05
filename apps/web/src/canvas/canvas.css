@@ -1,0 +1,221 @@
+/* ---------- Canvas (Excalidraw) im Macro-Stil ---------- */
+.page-layout:has(.page-canvas) {
+  height: 100%;
+  min-height: 0;
+}
+.page.page-canvas {
+  max-width: none;
+  height: 100%;
+  padding: 14px 0 0;
+  display: flex;
+  flex-direction: column;
+}
+.page-canvas .page-head {
+  display: flex;
+  align-items: center;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0 20px 12px;
+  border-bottom: 1px solid var(--edge);
+}
+.page-canvas .page-head > div:first-child {
+  flex: none;
+}
+.page-canvas .page-icon {
+  font-size: 22px;
+  padding: 4px;
+}
+.page-canvas .add-icon {
+  display: none;
+}
+.page-canvas .page-title {
+  flex: 1;
+  min-width: 200px;
+  width: auto;
+  font-size: 18px;
+  letter-spacing: -0.012em;
+  padding: 2px 0;
+  height: auto !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.page-canvas .page-meta {
+  flex: none;
+}
+
+.canvas-board {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--s1);
+}
+.canvas-loading {
+  background:
+    radial-gradient(circle, var(--edge) 1px, transparent 1px) 0 0 / 20px 20px,
+    var(--s1);
+}
+
+/* Excalidraw an die App anpassen: Schrift, Flächen, Linien, Akzentfarbe */
+.canvas-board .excalidraw {
+  --ui-font: 'Inter Variable', sans-serif;
+  --color-primary: var(--accent);
+  --color-primary-darker: color-mix(in oklch, var(--accent) 85%, black);
+  --color-primary-darkest: color-mix(in oklch, var(--accent) 70%, black);
+  --color-primary-light: color-mix(in oklch, var(--accent) 14%, transparent);
+  --color-primary-hover: color-mix(in oklch, var(--accent) 85%, black);
+  --island-bg-color: var(--s2);
+  --default-bg-color: var(--s1);
+  --popup-bg-color: var(--s2);
+  --input-bg-color: var(--s2);
+  --input-border-color: var(--edge);
+  --dialog-border-color: var(--edge);
+  --default-border-color: var(--edge);
+  --button-bg: var(--s2);
+  --button-hover-bg: var(--hover);
+  --button-active-bg: var(--active);
+  --text-primary-color: var(--c1);
+  --icon-fill-color: var(--c1);
+  --radius: 6px;
+  --shadow-island: 0 0 0 1px var(--edge), 0 2px 8px rgb(0 0 0 / 0.05);
+  --space-factor: 0.25rem;
+  font-family: var(--ui-font);
+}
+.canvas-board .excalidraw .Island {
+  border-radius: 8px;
+}
+.canvas-board .excalidraw .App-toolbar {
+  box-shadow: var(--shadow-island);
+}
+
+/* Bibliothek ausblenden: Platz für Anwesende, Bild und PDF */
+.canvas-board .excalidraw .default-sidebar-trigger {
+  display: none;
+}
+
+/* Eigene Werkzeuge oben rechts: Bild, PDF */
+.canvas-tools {
+  display: flex;
+  gap: 6px;
+  pointer-events: all;
+}
+.canvas-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  min-width: 36px;
+  justify-content: center;
+  padding: 0;
+  border-radius: 8px;
+  background: var(--s2);
+  color: var(--c1);
+  font: 500 13px var(--sans);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 2px 8px rgb(0 0 0 / 0.05);
+}
+.canvas-tool:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--c0) 4%, var(--s2));
+}
+.canvas-tool:disabled {
+  opacity: 0.5;
+}
+.canvas-busy {
+  position: absolute;
+  left: 50%;
+  bottom: 72px;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--c0);
+  color: var(--s2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  z-index: 10;
+}
+
+@media (max-width: 760px) {
+  /* Auf dem Telefon reicht das eingebaute Bild-Werkzeug. */
+  .canvas-tools,
+  .page-canvas .page-meta {
+    display: none;
+  }
+  .page.page-canvas {
+    padding-top: 8px;
+  }
+  .page-canvas .page-head {
+    padding: 0 12px 8px;
+  }
+}
+
+/* Übersicht */
+.canvas-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+.canvas-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-lg);
+  background: var(--s2);
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.12s;
+}
+.canvas-card:hover {
+  border-color: color-mix(in oklch, var(--c0) 22%, var(--edge));
+}
+.canvas-thumb {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  display: grid;
+  place-items: center;
+  border-bottom: 1px solid var(--edge);
+  background:
+    radial-gradient(circle, var(--edge) 1px, transparent 1px) 0 0 / 16px 16px,
+    var(--s1);
+  color: var(--c4);
+}
+.canvas-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 12px;
+  background: #fff;
+}
+.canvas-meta {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px 12px;
+}
+.canvas-meta b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 550;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.canvas-meta small {
+  font-size: 12px;
+  color: var(--c3);
+}
+.canvas-empty {
+  margin-top: 24px;
+  padding: 40px 20px;
+  border: 1px dashed var(--edge);
+  border-radius: var(--r-lg);
+  text-align: center;
+  color: var(--c3);
+  font-size: 13.5px;
+}

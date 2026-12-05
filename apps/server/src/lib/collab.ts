@@ -7,7 +7,7 @@ import { page, pageVersion } from '../db/schema.js';
 import type { CurrentUser } from './access.js';
 import { newId } from './ids.js';
 import { requirePage } from './pages.js';
-import { jsonToText, ydocToJson } from './ydoc.js';
+import { canvasText, jsonToText, ydocToJson } from './ydoc.js';
 
 /** Abstand, in dem beim Bearbeiten automatisch eine Version entsteht. */
 export const VERSION_INTERVAL_MS = 10 * 60 * 1000;
@@ -56,6 +56,11 @@ export function createCollab(db: Db, log: (msg: string, err?: unknown) => void) 
 
     async onStoreDocument({ document, documentName, lastContext, clientsCount }) {
       try {
+        const [meta] = await db
+          .select({ kind: page.kind })
+          .from(page)
+          .where(eq(page.id, documentName));
+        const canvas = meta?.kind === 'canvas';
         const json = ydocToJson(document);
         const set = authors.get(documentName);
         const lastAuthor = set ? [...set].at(-1) : lastContext?.user?.id;
@@ -63,12 +68,17 @@ export function createCollab(db: Db, log: (msg: string, err?: unknown) => void) 
           .update(page)
           .set({
             ydoc: Y.encodeStateAsUpdate(document),
-            contentText: jsonToText(json),
+            contentText: canvas ? canvasText(document) : jsonToText(json),
             updatedAt: new Date(),
             ...(lastAuthor ? { updatedById: lastAuthor } : {}),
           })
           .where(eq(page.id, documentName));
 
+        // Canvas: keine Versionen (die Versionsansicht kennt nur Seiteninhalt).
+        if (canvas) {
+          authors.delete(documentName);
+          return;
+        }
         if (!set?.size) return;
         const [last] = await db
           .select({ createdAt: pageVersion.createdAt })

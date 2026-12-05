@@ -115,8 +115,8 @@ export const createPageInput = z.object({
   private: z.boolean().default(false),
   title: pageTitle.default(''),
   icon: pageIcon.default(null),
-  /** 'database' legt eine Datenbank mit Namensfeld und Tabellenansicht an. */
-  kind: z.enum(['page', 'database']).default('page'),
+  /** 'database' legt eine Datenbank mit Namensfeld und Tabellenansicht an; 'canvas' eine Zeichenfläche. */
+  kind: z.enum(['page', 'database', 'canvas']).default('page'),
 });
 export const updatePageInput = z.object({ title: pageTitle.optional(), icon: pageIcon.optional() });
 export const movePageInput = z.object({
@@ -135,7 +135,7 @@ export const updateAccessInput = z.object({
   grants: z.array(pageGrantInput).max(100),
 });
 
-export type PageKind = 'page' | 'database' | 'row';
+export type PageKind = 'page' | 'database' | 'row' | 'canvas';
 export type PageNodeDto = {
   id: string;
   kind: PageKind;
