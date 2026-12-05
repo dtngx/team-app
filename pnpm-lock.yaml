@@ -6,7 +6,7 @@ settings:
 
 patchedDependencies:
   '@excalidraw/excalidraw@0.18.1':
-    hash: 46e02c95d1a5292fe0fb36238731b3d265f0229cdd56001867dfafce34e0941a
+    hash: 9d9793e2a6cd308402634755cbb9108f41d47a280e14740a6042116df58c426c
     path: patches/@excalidraw__excalidraw@0.18.1.patch
 
 importers:
@@ -76,7 +76,7 @@ importers:
     dependencies:
       '@excalidraw/excalidraw':
         specifier: 0.18.1
-        version: 0.18.1(patch_hash=46e02c95d1a5292fe0fb36238731b3d265f0229cdd56001867dfafce34e0941a)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 0.18.1(patch_hash=9d9793e2a6cd308402634755cbb9108f41d47a280e14740a6042116df58c426c)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@fontsource-variable/inter':
         specifier: ^5.2.0
         version: 5.3.0
@@ -4119,7 +4119,7 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@excalidraw/excalidraw@0.18.1(patch_hash=46e02c95d1a5292fe0fb36238731b3d265f0229cdd56001867dfafce34e0941a)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@excalidraw/excalidraw@0.18.1(patch_hash=9d9793e2a6cd308402634755cbb9108f41d47a280e14740a6042116df58c426c)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@braintree/sanitize-url': 6.0.2
       '@excalidraw/laser-pointer': 1.3.1
