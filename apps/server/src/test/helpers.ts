@@ -10,7 +10,10 @@ import { loadEnv } from '../env.js';
 export const PUBLIC_URL = 'http://localhost:5173';
 
 /** Frische Test-Datenbank und App. TEST_DATABASE_URL zeigt auf eine leere Datenbank. */
-export async function setupTestApp(overrides: Record<string, string> = {}) {
+export async function setupTestApp(
+  overrides: Record<string, string> = {},
+  extra: { graphFetch?: typeof fetch } = {},
+) {
   const env = loadEnv({
     NODE_ENV: 'test',
     DATABASE_URL:
@@ -28,7 +31,7 @@ export async function setupTestApp(overrides: Record<string, string> = {}) {
   await db.execute(rawSql`create schema public`);
   await runMigrations(db);
   const auth = createAuth(env, db);
-  const app = await buildApp({ env, db, auth });
+  const app = await buildApp({ env, db, auth, ...extra });
   return { env, db, sql, auth, app, close: async () => (await app.close(), await sql.end()) };
 }
 

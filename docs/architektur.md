@@ -98,11 +98,19 @@ Instanz-Admins sehen Inhalte fremder Workspaces nur, wenn sie dort Mitglied sind
 
 ## Kalender
 
-- `calendar_event`: Termin je Workspace (Beginn/Ende mit Zeitzone, ganztägig, Ort, Projekt, Notiz); `event_attendee` für Teilnehmende (nur Mitglieder). `outlook_tenant`/`outlook_id` sind für den Outlook-Abgleich vorbereitet (ein Tenant je Büro).
+- `calendar_event`: Termin je Workspace (Beginn/Ende mit Zeitzone, ganztägig, Ort, Projekt, Notiz); `event_attendee` für Teilnehmende (nur Mitglieder).
 - `absence`: Abwesenheit (Urlaub, Krank, Sonstiges) von–bis, nur eintragen. Der Workspace, in dem sie eingetragen wurde, bestimmt, wer die Art sieht (D6); alle anderen sehen „abwesend“.
 - Rechte: alle Mitglieder sehen den Kalender; Termine ändern Ersteller und Admins; Abwesenheiten die Person selbst und Admins des Workspace.
 - Oberfläche `/kalender`: Monat (mit KW), Woche (Stundenraster), Abwesenheiten im Team (Monatsübersicht mit Arbeitstagen).
-- Kalender-Abo (`/api/ical/<token>.ics`, öffentlich mit geheimem Link): eigene Termine (Teilnahme oder angelegt), Buchungen und Abwesenheiten, 90 Tage zurück bis ein Jahr voraus. Gespeichert wird nur der SHA-256-Hash des Links (`calendar_feed`); ein neuer Link macht den alten ungültig. Funktioniert ohne Microsoft-Einrichtung für alle Tenants; der Abgleich über Microsoft Graph folgt.
+- Kalender-Abo (`/api/ical/<token>.ics`, öffentlich mit geheimem Link): eigene Termine (Teilnahme oder angelegt), Buchungen und Abwesenheiten, 90 Tage zurück bis ein Jahr voraus. Gespeichert wird nur der SHA-256-Hash des Links (`calendar_feed`); ein neuer Link macht den alten ungültig. Funktioniert ohne Microsoft-Einrichtung für alle Tenants.
+
+### Outlook-Abgleich (Microsoft Graph)
+
+- Eine mehrinstanzenfähige Entra-App (dieselbe wie für die Anmeldung), Anwendungsberechtigung `Calendars.ReadWrite`. Je Büro erteilt eine globale Administration einmal die Zustimmung (Verwaltung im Workspace des Büros, Einstellungen); `outlook_tenant` verbindet Tenant und Workspace. Ohne Zustimmung bleibt es beim Kalender-Abo.
+- `outlook_mailbox`: Postfach je Person (gefunden über die E-Mail-Adresse der App im Tenant), Delta-Stand, Fehler, Pause durch die Person selbst.
+- Outlook → App: alle 5 Minuten Delta-Abfrage der Kalenderansicht (30 Tage zurück, ein Jahr voraus). Neue Termine landen im Workspace des Büros. Privat markierte erscheinen nur als „Privat“; private Termine und Einladungen anderer sind in der App nur lesbar (`read_only`). Gleiche `iCalUId` in mehreren Postfächern ergibt einen Termin mit Teilnehmenden.
+- App → Outlook: Anlegen, Ändern, Löschen schreibt sofort Kopien in die Postfächer von Ersteller und Teilnehmenden, ohne Einladungs-Mails (`outlook_link`). Änderungen in Outlook übernimmt die App nur aus der Kopie des Erstellers.
+- Trennen löst nur die Verknüpfungen; Termine bleiben in App und Outlook.
 
 ## Räume und Geräte
 

@@ -1057,7 +1057,9 @@ function EventDialog({
       {e?.createdBy && (
         <p className="note cal-meta">
           {t.calendar.createdBy(e.createdBy.name)}
-          {readOnly && ` · ${t.calendar.readOnly}`}
+          {e.readOnly
+            ? ` · ${t.calendar.outlookReadOnly}`
+            : `${e.outlook ? ` · ${t.calendar.outlookSynced}` : ''}${readOnly ? ` · ${t.calendar.readOnly}` : ''}`}
         </p>
       )}
       {error && <p className="error">{error}</p>}

@@ -459,13 +459,14 @@ export const calendarEvent = pgTable(
     note: text().notNull().default(''),
     projectId: text().references(() => page.id, { onDelete: 'set null' }),
     createdBy: text().references(() => user.id, { onDelete: 'set null' }),
-    /** Für den Outlook-Abgleich (Phase 3e): Tenant und Termin-ID in Microsoft Graph. */
-    outlookTenant: text(),
-    outlookId: text(),
+    /** Aus Outlook: dort als privat markiert; die App zeigt nur „Privat“. */
+    private: boolean().notNull().default(false),
+    /** Aus Outlook, aber nicht von der Person organisiert (Einladung) oder privat: nur dort ändern. */
+    readOnly: boolean().notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index().on(t.workspaceId, t.startsAt), uniqueIndex().on(t.outlookTenant, t.outlookId)],
+  (t) => [index().on(t.workspaceId, t.startsAt)],
 );
 
 /** Teilnehmende eines Termins. */
@@ -611,3 +612,59 @@ export const calendarFeed = pgTable('calendar_feed', {
   tokenHash: text().notNull().unique(),
   createdAt: createdAt(),
 });
+
+/* ------------------------------------------------------------------ */
+/* Outlook-Abgleich (Microsoft Graph, App-Berechtigung je Tenant)       */
+/* ------------------------------------------------------------------ */
+
+/** Ein M365-Tenant, verbunden mit dem Workspace seines Büros (Admin-Zustimmung erteilt). */
+export const outlookTenant = pgTable('outlook_tenant', {
+  tenantId: text().primaryKey(),
+  /** Workspace, in den Termine aus Outlook übernommen werden. */
+  workspaceId: text()
+    .notNull()
+    .unique()
+    .references(() => workspace.id, { onDelete: 'cascade' }),
+  connectedBy: text().references(() => user.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+});
+
+/** Outlook-Postfach einer Person und Stand des Abgleichs. */
+export const outlookMailbox = pgTable('outlook_mailbox', {
+  userId: text()
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  tenantId: text()
+    .notNull()
+    .references(() => outlookTenant.tenantId, { onDelete: 'cascade' }),
+  /** Adresse des Postfachs (UPN oder E-Mail). */
+  address: text().notNull(),
+  /** Person hat den Abgleich für sich angehalten. */
+  paused: boolean().notNull().default(false),
+  /** Delta-Link von Microsoft Graph für den nächsten Abruf. */
+  deltaLink: text(),
+  deltaSince: timestamp({ withTimezone: true }),
+  lastSyncAt: timestamp({ withTimezone: true }),
+  error: text(),
+});
+
+/** Kopie eines Termins in einem Outlook-Postfach (Ersteller und Teilnehmende). */
+export const outlookLink = pgTable(
+  'outlook_link',
+  {
+    eventId: text()
+      .notNull()
+      .references(() => calendarEvent.id, { onDelete: 'cascade' }),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    outlookId: text().notNull(),
+    /** Gleich für alle Kopien einer Besprechung; verhindert doppelte Termine. */
+    iCalUId: text(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.eventId, t.userId] }),
+    uniqueIndex().on(t.userId, t.outlookId),
+    index().on(t.iCalUId),
+  ],
+);

@@ -52,6 +52,17 @@ Danach:
 
 Anmelden kann sich nur, wer eingeladen ist; die E-Mail des Microsoft-Kontos muss zur Einladung passen.
 
+### Outlook-Abgleich (optional, je Büro)
+
+In derselben App-Registrierung:
+
+- _API-Berechtigungen_ → _Berechtigung hinzufügen_ → _Microsoft Graph_ → **Anwendungsberechtigungen** → `Calendars.ReadWrite`
+- _Authentifizierung_ → weitere Umleitungs-URI (Web): `https://<deine Adresse>/api/outlook/callback`
+
+Danach in der App im Workspace des Büros → _Einstellungen_ → **Mit Microsoft 365 verbinden**. Die Zustimmung erteilt eine globale Administration des jeweiligen Tenants (KEKS, Invention, studio T je einmal). Postfächer werden über die E-Mail-Adresse der Personen in der App gefunden; sie muss dem Anmeldenamen in Microsoft 365 entsprechen.
+
+`Calendars.ReadWrite` als Anwendungsberechtigung gilt für alle Postfächer des Tenants; die App greift nur auf Postfächer eingeladener Personen zu. Zusätzlich technisch begrenzen lässt sich das in Exchange Online mit [RBAC for Applications](https://learn.microsoft.com/exchange/permissions-exo/application-rbac) (Rolle _Application Calendars.ReadWrite_ auf eine Gruppe der Team-App-Nutzer beschränken; dann die Berechtigung in Entra wieder entfernen).
+
 ## 4. Starten
 
 Container Manager → _Projekt_ → _Erstellen_ → Pfad `docker/team-app` → vorhandene `compose.yaml` verwenden → _Weiter_ → _Fertig_.
