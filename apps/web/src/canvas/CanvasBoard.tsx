@@ -34,6 +34,7 @@ import { uploadFile } from '../lib/pages';
 import { toast } from '../lib/toast';
 import { openPdf, type OpenPdf } from './pdf';
 import { PdfDialog } from './PdfDialog';
+import { openSnippetDialog, titleFrom } from '../lib/snippets';
 import { Pins, type BoundsOf, type View } from './Pins';
 import { SmoothingControl, Toolbar, type ToolId } from './Toolbar';
 import './canvas.css';
@@ -646,6 +647,24 @@ export function CanvasBoard({
   const selected = api ? api.getSceneElements().filter((el) => selection.includes(el.id)) : [];
   const freehandSelected = selected.length > 0 && selected.every((el) => el.type === 'freedraw');
   const shownGlatt = freehandSelected ? (extra(selected[0]!).glatt ?? glatt) : glatt;
+  // Text der Auswahl (Textfelder und Text in Formen) für „Als Snippet speichern“.
+  const selectedText = (() => {
+    if (!api || !selection.length) return '';
+    const ids = new Set(selection);
+    return api
+      .getSceneElements()
+      .filter(
+        (el) =>
+          el.type === 'text' && (ids.has(el.id) || (el.containerId && ids.has(el.containerId))),
+      )
+      .sort((a, b) => a.y - b.y || a.x - b.x)
+      .map(
+        (el) =>
+          (el as { originalText?: string; text: string }).originalText ??
+          (el as { text: string }).text,
+      )
+      .join('\n\n');
+  })();
   const pdfSelected = (() => {
     const pages = selected.filter((el) => extra(el).pdf);
     if (!pages.length) return null;
@@ -802,6 +821,11 @@ export function CanvasBoard({
           onPlaced={() => setPlacing(false)}
           selection={tool === 'selection' ? selection : []}
           pdf={pdfSelected}
+          onSnippet={
+            selectedText.trim()
+              ? () => openSnippetDialog({ text: selectedText, title: titleFrom(selectedText) })
+              : undefined
+          }
           draft={draft}
           setDraft={setDraft}
           open={openPin}

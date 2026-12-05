@@ -117,7 +117,7 @@ export const createPageInput = z.object({
   title: pageTitle.default(''),
   icon: pageIcon.default(null),
   /** 'database' legt eine Datenbank mit Namensfeld und Tabellenansicht an; 'canvas' eine Zeichenfläche. */
-  kind: z.enum(['page', 'database', 'canvas']).default('page'),
+  kind: z.enum(['page', 'database', 'canvas', 'snippet']).default('page'),
 });
 export const updatePageInput = z.object({ title: pageTitle.optional(), icon: pageIcon.optional() });
 export const movePageInput = z.object({
@@ -136,7 +136,7 @@ export const updateAccessInput = z.object({
   grants: z.array(pageGrantInput).max(100),
 });
 
-export type PageKind = 'page' | 'database' | 'row' | 'canvas';
+export type PageKind = 'page' | 'database' | 'row' | 'canvas' | 'snippet';
 export type PageNodeDto = {
   id: string;
   kind: PageKind;
@@ -277,3 +277,30 @@ export * from './times';
 export * from './calendar';
 export * from './rooms';
 export * from './costs';
+
+/* ------------------------- Snippets ------------------------- */
+
+/** Wiederverwendbarer Baustein (Seite der Art „snippet“): privat oder mit dem Team geteilt. */
+export type SnippetDto = {
+  id: string;
+  title: string;
+  workspaceId: string;
+  /** Mit dem Workspace geteilt (sonst nur für die Person, die es angelegt hat). */
+  shared: boolean;
+  owner: { id: string; name: string } | null;
+  /** Klartext (Anfang), für Vorschau und Einfügen in einfache Felder. */
+  text: string;
+  updatedAt: string;
+  canEdit: boolean;
+};
+
+export const snippetCreateInput = z.object({
+  workspaceId: z.string().min(1).max(64),
+  title: z.string().trim().min(1).max(200),
+  /** Inhalt als ProseMirror-JSON (aus dem Editor) oder als Klartext. */
+  content: z.record(z.string(), z.unknown()).optional(),
+  text: z.string().max(20000).optional(),
+  shared: z.boolean().default(false),
+});
+
+export const snippetShareInput = z.object({ shared: z.boolean() });

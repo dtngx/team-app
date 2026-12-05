@@ -139,6 +139,13 @@ Instanz-Admins sehen Inhalte fremder Workspaces nur, wenn sie dort Mitglied sind
 - PDF-Seiten tragen `customData.pdf` und `customData.page`; Doppelklick öffnet das Original an der Seite.
 - Erwähnungen im Canvas sind Kommentare mit Ort (`page_comment.anchor`: Punkt, Bereich oder Element-IDs) und Antworten (`parent_id`). Benachrichtigung wie bei Seitenkommentaren; der Eingang springt per `#c-<id>` an die Stelle.
 
+## Snippets
+
+- Seitenart `snippet`: gleicher Editor und Yjs-Inhalt wie Wiki-Seiten, aber nicht im Seitenbaum und ohne Unterseiten. Privat (`owner_id` = Person) oder mit dem Workspace geteilt (`owner_id` leer, alle Mitglieder nutzen und bearbeiten).
+- API: `GET /api/snippets` (alle nutzbaren), `GET /api/snippets/:id/content` (ProseMirror-JSON und Klartext), `POST /api/snippets` (aus JSON einer Markierung oder aus Text), `PATCH /api/snippets/:id/share` (wer es angelegt hat oder Vollzugriff hat).
+- Einfügen mit „;“ (am Zeilenanfang oder nach Leerzeichen): im Editor mit Formatierung, in Kommentaren, Textzellen und Canvas-Text als Klartext (Textfelder mit `data-snippets` bzw. Excalidraw-Textfeld).
+- Anlegen: Markierung im Editor („Als Snippet speichern“), Canvas-Auswahl mit Text, „Neues Snippet“ im „;“-Menü, Übersicht _Snippets_, Befehlspalette.
+
 ## Rechte
 
 - Instanz-Admins sehen und verwalten alle Workspaces und Personen.

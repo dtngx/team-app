@@ -1,5 +1,5 @@
 import type { CanvasAnchor, CommentDto } from '@team-app/shared';
-import { AtSign, ExternalLink, Trash2, X } from 'lucide-react';
+import { AtSign, ExternalLink, TextQuote, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { Avatar, Composer } from '../components/Comments';
 import { MentionText } from '../components/Mention';
@@ -71,6 +71,8 @@ type Props = {
   selection: string[];
   /** Ausgewählte PDF-Seite (Link aufs Original). */
   pdf: { url: string; page: number } | null;
+  /** Text der Auswahl als Snippet speichern. */
+  onSnippet?: () => void;
   draft: CanvasAnchor | null;
   setDraft: (a: CanvasAnchor | null) => void;
   open: string | null;
@@ -184,50 +186,63 @@ export function Pins(props: Props) {
       )}
 
       {/* Aktionen zur Auswahl: erwähnen, PDF öffnen */}
-      {selRect && !draft && !props.placing && (props.canComment || props.pdf) && (
-        <div
-          className="sel-bar"
-          style={(() => {
-            const a = toScreen(v, selRect.x, selRect.y + selRect.h);
-            return {
-              // Rechts neben den Eigenschaften (links) bleiben.
-              left: Math.max(240, Math.min(a.x, v.width - 260)),
-              top: Math.min(a.y + 14, v.height - 52),
-            };
-          })()}
-        >
-          {props.pdf && (
-            <a
-              className="sel-btn"
-              href={`${props.pdf.url}#page=${props.pdf.page}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <ExternalLink size={14} />
-              {t.canvas.pdfOpenPage(props.pdf.page)}
-            </a>
-          )}
-          {props.canComment && (
-            <button
-              className={`sel-btn${props.pdf ? '' : ' icon'}`}
-              title={t.canvas.mentionSelection}
-              aria-label={t.canvas.mentionSelection}
-              onClick={() =>
-                setDraft({
-                  x: selRect.x,
-                  y: selRect.y,
-                  w: selRect.w,
-                  h: selRect.h,
-                  elements: props.selection,
-                })
-              }
-            >
-              <AtSign size={14} />
-              {props.pdf && t.canvas.mentionSelection}
-            </button>
-          )}
-        </div>
-      )}
+      {selRect &&
+        !draft &&
+        !props.placing &&
+        (props.canComment || props.pdf || props.onSnippet) && (
+          <div
+            className="sel-bar"
+            style={(() => {
+              const a = toScreen(v, selRect.x, selRect.y + selRect.h);
+              return {
+                // Rechts neben den Eigenschaften (links) bleiben.
+                left: Math.max(240, Math.min(a.x, v.width - 260)),
+                top: Math.min(a.y + 14, v.height - 52),
+              };
+            })()}
+          >
+            {props.pdf && (
+              <a
+                className="sel-btn"
+                href={`${props.pdf.url}#page=${props.pdf.page}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <ExternalLink size={14} />
+                {t.canvas.pdfOpenPage(props.pdf.page)}
+              </a>
+            )}
+            {props.canComment && (
+              <button
+                className={`sel-btn${props.pdf ? '' : ' icon'}`}
+                title={t.canvas.mentionSelection}
+                aria-label={t.canvas.mentionSelection}
+                onClick={() =>
+                  setDraft({
+                    x: selRect.x,
+                    y: selRect.y,
+                    w: selRect.w,
+                    h: selRect.h,
+                    elements: props.selection,
+                  })
+                }
+              >
+                <AtSign size={14} />
+                {props.pdf && t.canvas.mentionSelection}
+              </button>
+            )}
+            {props.onSnippet && (
+              <button
+                className="sel-btn icon"
+                title={t.wiki.format.snippet}
+                aria-label={t.wiki.format.snippet}
+                onClick={props.onSnippet}
+              >
+                <TextQuote size={14} />
+              </button>
+            )}
+          </div>
+        )}
 
       {draft && props.me && (
         <>

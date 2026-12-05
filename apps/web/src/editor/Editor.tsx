@@ -19,6 +19,7 @@ import {
   Italic,
   Link as LinkIcon,
   Strikethrough,
+  TextQuote,
   Underline as UnderlineIcon,
 } from 'lucide-react';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react';
@@ -33,7 +34,9 @@ import {
   SlashCommand,
   type EditorCtx,
 } from './extensions';
+import { openSnippetDialog } from '../lib/snippets';
 import { Mention, MentionSuggest } from './mention';
+import { SnippetSuggest } from './snippet';
 
 export type Peer = { clientId: number; name: string; color: string };
 export type CollabStatus = 'connecting' | 'connected' | 'disconnected';
@@ -135,6 +138,7 @@ const CollabEditor = forwardRef<EditorHandle, Props & { doc: Y.Doc; provider: Ho
         PageLinkSuggest,
         Mention,
         MentionSuggest.configure({ pageId: ctx.pageId }),
+        SnippetSuggest.configure({ workspaceId: ctx.workspaceId }),
         Collaboration.configure({ document: doc }),
         CollaborationCaret.configure({ provider, user }),
       ],
@@ -168,7 +172,7 @@ const CollabEditor = forwardRef<EditorHandle, Props & { doc: Y.Doc; provider: Ho
             <DragHandle editor={editor} className="drag-handle">
               <GripVertical size={16} />
             </DragHandle>
-            <FormatMenu editor={editor} />
+            <FormatMenu editor={editor} workspaceId={ctx.workspaceId} />
             <TableMenu editor={editor} />
           </>
         )}
@@ -178,7 +182,7 @@ const CollabEditor = forwardRef<EditorHandle, Props & { doc: Y.Doc; provider: Ho
   },
 );
 
-function FormatMenu({ editor }: { editor: TiptapEditor }) {
+function FormatMenu({ editor, workspaceId }: { editor: TiptapEditor; workspaceId: string }) {
   const s = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -197,6 +201,16 @@ function FormatMenu({ editor }: { editor: TiptapEditor }) {
     const url = window.prompt(f.linkPrompt, 'https://');
     if (url && url !== 'https://')
       editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
+  };
+  // Markierung als Snippet: Inhalt mit Formatierung übernehmen.
+  const saveSnippet = () => {
+    const { from, to } = editor.state.selection;
+    const content = editor.state.selection.content().content.toJSON() as unknown[];
+    openSnippetDialog({
+      workspaceId,
+      content: { type: 'doc', content },
+      text: editor.state.doc.textBetween(from, to, '\n', ' '),
+    });
   };
   const btn = (on: boolean, title: string, icon: React.ReactNode, run: () => unknown) => (
     <button
@@ -236,6 +250,8 @@ function FormatMenu({ editor }: { editor: TiptapEditor }) {
       )}
       <span className="sep" />
       {btn(s.link, s.link ? f.unlink : f.link, <LinkIcon />, setLink)}
+      <span className="sep" />
+      {btn(false, f.snippet, <TextQuote />, saveSnippet)}
     </BubbleMenu>
   );
 }
