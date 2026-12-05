@@ -1,4 +1,4 @@
-import { computedTypes, type Choice, type FieldDto } from '@team-app/shared';
+import { atLeast, computedTypes, type Choice, type FieldDto } from '@team-app/shared';
 import { Link } from '@tanstack/react-router';
 import { Plus, Table2 } from 'lucide-react';
 import { useState } from 'react';
@@ -7,6 +7,7 @@ import { useDatabase, useDatabaseActions, type CellInput } from '../../lib/datab
 import { choicesOf } from '../../lib/dbview';
 import { CellEditor, CellView, CheckboxCell, FieldIcon } from './Cell';
 import { FieldMenu, NewFieldMenu } from './FieldMenu';
+import { SharedBadge } from './SharedBadge';
 
 /** Eigenschaften eines Datenbank-Eintrags oben auf seiner Seite. */
 export function RowProperties({
@@ -14,11 +15,14 @@ export function RowProperties({
   rowId,
   wsId,
   editable,
+  sharedFrom,
 }: {
   databaseId: string;
   rowId: string;
   wsId: string;
   editable: boolean;
+  /** Eintrag eines anderen Büros: dessen Name. */
+  sharedFrom?: string;
 }) {
   const { data: d, error } = useDatabase(databaseId);
   const actions = useDatabaseActions(databaseId);
@@ -31,6 +35,8 @@ export function RowProperties({
   const row = d.rows.find((r) => r.id === rowId);
   if (!row) return null;
   const fields = d.fields.filter((f) => f.type !== 'title');
+  // Felder ändern braucht Bearbeitungsrecht an der Datenbank, nicht nur am Eintrag.
+  const schema = editable && atLeast(d.level, 'edit');
 
   const setValue = (field: FieldDto, v: CellInput) =>
     actions.updateRow.mutate({ rowId, values: { [field.id]: v } });
@@ -51,6 +57,7 @@ export function RowProperties({
         <Link to="/w/$id/seite/$pageId" params={{ id: wsId, pageId: d.id }}>
           {d.title || t.db.untitled}
         </Link>
+        {sharedFrom && <SharedBadge name={sharedFrom} />}
       </div>
       {fields.map((f) => {
         const cell = row.cells[f.id];
@@ -61,7 +68,7 @@ export function RowProperties({
             <button
               className="prop-name"
               data-field={f.id}
-              disabled={!editable}
+              disabled={!schema}
               onClick={(e) => setMenu({ fieldId: f.id, el: e.currentTarget })}
             >
               <FieldIcon type={f.type} />
@@ -89,7 +96,7 @@ export function RowProperties({
           </div>
         );
       })}
-      {editable && (
+      {schema && (
         <button className="prop-add" onClick={(e) => setAdding(e.currentTarget)}>
           <Plus size={14} />
           {t.db.addField}
@@ -105,7 +112,7 @@ export function RowProperties({
           anchor={editing.el}
           onClose={() => setEditing(null)}
           onChange={(v) => setValue(editField, v)}
-          onAddChoice={addChoice}
+          onAddChoice={schema ? addChoice : undefined}
         />
       )}
       {menu && menuField && (

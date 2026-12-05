@@ -24,6 +24,7 @@ import { iconValue, PAGE_ICONS, PageIcon } from '../lib/icons';
 export function PageViewPage() {
   const { id: wsId, pageId } = useParams({ from: '/app/w/$id/seite/$pageId' });
   const { data: page, error } = usePage(pageId);
+  const { data: me } = useMe();
 
   if (error) {
     return (
@@ -35,12 +36,14 @@ export function PageViewPage() {
     );
   }
   if (!page) return null;
-  // Datenbank eines Moduls: eigene Ansicht unter Projekte/Kontakte
+  // Datenbank eines Moduls: eigene Ansicht unter Projekte/Kontakte. Geteilte Module
+  // anderer Büros erscheinen dort im eigenen Workspace unter „Geteilt“.
   if (page.module === 'projekte' || page.module === 'kontakte') {
+    const own = me?.workspaces.some((w) => w.id === page.workspaceId);
     return (
       <Navigate
         to={page.module === 'projekte' ? '/w/$id/projekte' : '/w/$id/kontakte'}
-        params={{ id: page.workspaceId }}
+        params={{ id: own ? page.workspaceId : wsId }}
         replace
       />
     );
@@ -302,6 +305,11 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
               databaseId={page.parentId}
               rowId={page.id}
               wsId={wsId}
+              sharedFrom={
+                me?.workspaces.some((w) => w.id === page.workspaceId)
+                  ? undefined
+                  : page.workspaceName
+              }
               editable={editable}
             />
           )}

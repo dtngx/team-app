@@ -19,6 +19,7 @@ import {
   Hash,
   Link as LinkIcon,
   List,
+  Lock,
   Phone,
   Plus,
   Sigma,
@@ -112,6 +113,13 @@ export function CellView({
 }) {
   if (!cell || cell.t === 'empty') return null;
   switch (cell.t) {
+    case 'locked':
+      return (
+        <span className="cell-locked" title={t.db.lockedCell}>
+          <Lock size={12} aria-hidden />
+          {t.db.lockedCell}
+        </span>
+      );
     case 'error':
       return (
         <span className="cell-error" title={cell.v}>
@@ -254,7 +262,8 @@ type EditorProps = {
   onClose: () => void;
   onChange: (v: CellInput) => void;
   /** Neue Option für Auswahlfelder anlegen. */
-  onAddChoice: (field: FieldDto, choice: Choice) => Promise<void>;
+  /** Fehlt, wenn keine neuen Optionen angelegt werden dürfen. */
+  onAddChoice?: (field: FieldDto, choice: Choice) => Promise<void>;
 };
 
 /** Text, Zahl, Link …: Eingabe über der Zelle. */
@@ -484,13 +493,16 @@ function SelectEditor({ field, row, anchor, onClose, onChange, onAddChoice }: Ed
               : [id],
         )
       }
-      onCreate={(name) => {
-        const color = nextColor(choices);
-        const choice = { id: newChoiceId(), name, color };
-        void onAddChoice(field, choice).then(() =>
-          commit(multi ? [...selected, choice.id] : [choice.id]),
-        );
-      }}
+      onCreate={
+        onAddChoice &&
+        ((name) => {
+          const color = nextColor(choices);
+          const choice = { id: newChoiceId(), name, color };
+          void onAddChoice(field, choice).then(() =>
+            commit(multi ? [...selected, choice.id] : [choice.id]),
+          );
+        })
+      }
       render={(o, onRemove) => (
         <Chip name={o.name} color={byId.get(o.id)?.color} onRemove={onRemove} />
       )}

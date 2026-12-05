@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { PageAccessLevel } from './index';
 
 /* Datenbanken: Felder, Einträge, Ansichten. Begriffe für Server und Oberfläche. */
 
@@ -215,6 +216,8 @@ export type CellDto =
   | { t: 'refs'; v: { id: string; name: string }[] }
   | { t: 'list'; v: string[] }
   | { t: 'error'; v: string }
+  /** Verknüpfte Einträge vorhanden, aber ohne Leserecht auf die Zieldatenbank. */
+  | { t: 'locked' }
   | { t: 'empty' };
 
 export type RowDto = {
@@ -228,6 +231,8 @@ export type RowDto = {
 export type DatabaseDto = {
   id: string;
   workspaceId: string;
+  /** Recht an der Datenbank; 'none', wenn nur einzelne Einträge geteilt sind. */
+  level: PageAccessLevel;
   title: string;
   fields: FieldDto[];
   views: ViewDto[];
@@ -237,6 +242,16 @@ export type DatabaseDto = {
     string,
     { title: string; fields: { id: string; name: string; type: FieldType }[] }
   >;
+};
+
+/** Modul eines anderen Workspaces, das hierher geteilt ist (ganz oder einzelne Einträge). */
+export type SharedModuleDto = {
+  databaseId: string;
+  workspaceId: string;
+  workspaceName: string;
+  level: PageAccessLevel;
+  /** Sichtbare Einträge. */
+  count: number;
 };
 
 export type RefOptionDto = { id: string; name: string; detail?: string };

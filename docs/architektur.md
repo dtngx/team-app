@@ -66,6 +66,11 @@ Instanz-Admins sehen Inhalte fremder Workspaces nur, wenn sie dort Mitglied sind
 - Projekte: Projektnummer (frei), Status, Leistungsphasen (LP 1–9), Bauherr (Relation zu Kontakten, Gegenfeld „Projekte“), Projektleitung, Team, Ort, Beginn, Ende, Honorar.
 - Kontakte: Art (Person/Firma), Kategorie, Firma, Funktion, E-Mail, Telefon, Mobil, Adresse, Website.
 - Modul-Datenbanken erscheinen nicht im Seitenbaum, sondern unter „Module“ (`/w/:id/projekte`, `/w/:id/kontakte`); sie lassen sich weder umbenennen, verschieben noch löschen.
+- Geteilte Module anderer Büros (ganz oder einzelne Einträge, Freigabe an den Workspace oder die Person) erscheinen unter
+  „Von anderen Büros geteilt“, je Büro ein Block mit Kennzeichen; der Eintrag selbst zeigt „Geteilt von …“
+  (`GET /api/workspaces/:id/modules/:module/shared`). Ist nur ein Eintrag geteilt, liefert die Datenbank nur diesen.
+  Felder der Datenbank ändern braucht Bearbeitungsrecht an der Datenbank.
+- Verknüpfungen in eine Datenbank ohne Leserecht zeigen „Kein Zugriff“ (leer, wenn nichts verknüpft ist).
 - Icons von Seiten und Einträgen sind Vektor-Icons (`i:<name>`, Lucide), keine Emojis.
 
 ## Rechte

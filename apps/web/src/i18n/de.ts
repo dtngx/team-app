@@ -273,6 +273,13 @@ export const de = {
       `Alle Projekte von ${ws}. Feste Felder plus eigene Felder nach Bedarf.`,
     contactsSub: (ws: string) => `Bauherren, Fachplaner, Behörden und Firmen von ${ws}.`,
     fixedField: 'Festes Feld des Moduls',
+    sharedFrom: (ws: string) => `Geteilt von ${ws}`,
+    sharedTitle: 'Von anderen Büros geteilt',
+    sharedProjects: (n: number) => (n === 1 ? '1 Projekt' : `${n} Projekte`),
+    sharedContacts: (n: number) => (n === 1 ? '1 Kontakt' : `${n} Kontakte`),
+    sharedRead: 'Nur lesen',
+    sharedEdit: 'Bearbeiten',
+    sharedSingle: 'Einzeln geteilt',
   },
   db: {
     newDatabase: 'Neue Datenbank',
@@ -411,6 +418,7 @@ export const de = {
     properties: 'Eigenschaften',
     inDatabase: 'Eintrag in',
     noAccess: 'Kein Zugriff auf diese Datenbank.',
+    lockedCell: 'Kein Zugriff',
   },
   access: {
     title: 'Teilen',

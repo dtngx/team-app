@@ -1144,3 +1144,69 @@ a.ref:hover {
 .locked-note {
   padding-top: 6px;
 }
+
+/* Von anderen Büros geteilte Module */
+.shared-mods {
+  margin-top: 56px;
+}
+.shared-mods-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 20px;
+  color: var(--c2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.shared-mods-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--edge);
+}
+.shared-mod + .shared-mod {
+  margin-top: 40px;
+}
+.shared-mod-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.shared-logo {
+  flex: none;
+  background: var(--accent);
+  color: #fff;
+}
+.shared-mod-name {
+  color: var(--c0);
+  font-size: 15px;
+  font-weight: 600;
+}
+.shared-mod-meta {
+  color: var(--c3);
+  font-size: 13px;
+}
+.shared-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 8px;
+  padding: 1px 8px 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--accent) 12%, transparent);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.cell-locked {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--c3);
+  font-size: 12.5px;
+  white-space: nowrap;
+}

@@ -430,4 +430,82 @@ describe('Module Projekte und Kontakte', () => {
     expect((await get(`/api/databases/${p1.id}`, users.bob)).statusCode).toBe(404);
     expect((await get(`/api/workspaces/${W}/modules/unbekannt`, users.kevin)).statusCode).toBe(404);
   });
+
+  it('zeigt geteilte Projekte anderer Büros, ganz oder einzeln', async () => {
+    const W = ws['KEKS ARCHITEKTEN'];
+    const I = ws['Invention Architekten'];
+    const inv = (await get(`/api/workspaces/${I}/modules/projekte`, users.bob)).json() as {
+      id: string;
+    };
+    const a = await ok(
+      send('POST', `/api/databases/${inv.id}/rows`, users.bob, { title: 'Turnhalle Nord' }),
+      201,
+    );
+    await ok(send('POST', `/api/databases/${inv.id}/rows`, users.bob, { title: 'Intern' }), 201);
+    const shared = async () =>
+      (await get(`/api/workspaces/${W}/modules/projekte/shared`, users.anna)).json() as {
+        databaseId: string;
+        workspaceName: string;
+        level: string;
+        count: number;
+      }[];
+    expect(await shared()).toEqual([]);
+
+    // Ein Projekt an KEKS teilen: nur dieses ist sichtbar
+    await ok(
+      send('PUT', `/api/pages/${a.id}/access`, users.bob, {
+        restricted: false,
+        grants: [{ subjectType: 'workspace', subjectId: W, level: 'edit' }],
+      }),
+    );
+    expect(await shared()).toEqual([
+      {
+        databaseId: inv.id,
+        workspaceId: I,
+        workspaceName: 'Invention Architekten',
+        level: 'none',
+        count: 1,
+      },
+    ]);
+    const only = await load(inv.id, users.anna);
+    expect(only.level).toBe('none');
+    expect(only.rows.map((r) => r.title)).toEqual(['Turnhalle Nord']);
+    const nr = field(only, 'Projektnummer');
+    await ok(
+      send('PATCH', `/api/databases/${inv.id}/rows/${a.id}`, users.anna, {
+        values: { [nr.id]: '1207' },
+      }),
+    );
+    expect(
+      (await send('POST', `/api/databases/${inv.id}/rows`, users.anna, { title: 'X' })).statusCode,
+    ).toBe(404);
+
+    // Ganze Datenbank teilen braucht Vollzugriff (Admins); hier KEKS an Invention, lesend
+    const keks = (await get(`/api/workspaces/${W}/modules/projekte`, users.kevin)).json() as {
+      id: string;
+    };
+    await ok(
+      send('PUT', `/api/pages/${keks.id}/access`, users.kevin, {
+        restricted: false,
+        grants: [{ subjectType: 'workspace', subjectId: I, level: 'read' }],
+      }),
+    );
+    const fromKeks = (
+      await get(`/api/workspaces/${I}/modules/projekte/shared`, users.bob)
+    ).json() as {
+      workspaceName: string;
+      level: string;
+      count: number;
+    }[];
+    expect(fromKeks).toEqual([
+      expect.objectContaining({ workspaceName: 'KEKS ARCHITEKTEN', level: 'read', count: 1 }),
+    ]);
+    expect((await load(keks.id, users.bob)).rows.length).toBe(1);
+
+    // Wer im anderen Büro Mitglied ist, sieht es dort und nicht als geteilt
+    const own = (await get(`/api/workspaces/${W}/modules/projekte/shared`, users.kevin)).json() as {
+      workspaceName: string;
+    }[];
+    expect(own.some((o) => o.workspaceName === 'KEKS ARCHITEKTEN')).toBe(false);
+  });
 });

@@ -256,3 +256,27 @@ export async function descendantIds(db: Db, pageId: string) {
     select id from sub`);
   return [...res].map((r) => r.id);
 }
+
+/**
+ * Zugriff auf eine Datenbank: Recht an der Datenbank selbst und an jedem Eintrag.
+ * Einträge können einzeln geteilt sein; dann ist die Datenbank auch ohne eigenes
+ * Leserecht sichtbar, aber nur mit diesen Einträgen.
+ */
+export async function databaseAccess(db: Db, viewer: Viewer, databaseId: string) {
+  const chain = await loadChain(db, databaseId);
+  const head = chain[0];
+  if (!head || head.deletedAt || head.kind !== 'database') return null;
+  const rows = await db
+    .select(rowColumns)
+    .from(page)
+    .where(and(eq(page.parentId, databaseId), eq(page.kind, 'row'), isNull(page.deletedAt)));
+  const ids = [...chain.map((c) => c.id), ...rows.map((r) => r.id)];
+  const grants = await db.select().from(pagePermission).where(inArray(pagePermission.pageId, ids));
+  const levels = resolveLevels([...chain, ...rows], grants, viewer);
+  const level = levels.get(databaseId)!.level;
+  const rowLevels = new Map(rows.map((r) => [r.id, levels.get(r.id)!.level]));
+  const readable =
+    atLeast(level, 'read') || [...rowLevels.values()].some((l) => atLeast(l, 'read'));
+  if (!readable) return null;
+  return { chain, level, rowLevels };
+}

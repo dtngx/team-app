@@ -1,4 +1,4 @@
-import { atLeast, type ModuleKey } from '@team-app/shared';
+import { atLeast, type ModuleKey, type SharedModuleDto } from '@team-app/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { Lock, Users } from 'lucide-react';
@@ -10,11 +10,17 @@ import { useTopBar } from '../components/Shell';
 import { t } from '../i18n';
 import { api, errorText } from '../lib/api';
 import { usePage } from '../lib/pages';
+import { initials } from '../lib/workspace';
 
 const TEXT: Record<ModuleKey, { title: string; sub: (ws: string) => string }> = {
   projekte: { title: t.nav.projects, sub: t.modules.projectsSub },
   kontakte: { title: t.nav.contacts, sub: t.modules.contactsSub },
 };
+
+const sharedQuery = (ws: string, module: ModuleKey) => ({
+  queryKey: ['module', ws, module, 'shared'],
+  queryFn: () => api<SharedModuleDto[]>(`/api/workspaces/${ws}/modules/${module}/shared`),
+});
 
 export const moduleQuery = (ws: string, module: ModuleKey) => ({
   queryKey: ['module', ws, module],
@@ -66,8 +72,39 @@ function ModuleBody({ id, wsId, module }: { id: string; wsId: string; module: Mo
           <p className="module-sub">{text.sub(page.workspaceName)}</p>
         </div>
         <DatabaseView id={id} wsId={wsId} editable={atLeast(page.level, 'edit')} />
+        <SharedModules wsId={wsId} module={module} />
       </article>
       {share && <ShareDialog page={page} onClose={() => setShare(false)} />}
     </>
+  );
+}
+
+/** Module anderer Büros, die hierher geteilt sind: je Büro ein eigener, gekennzeichneter Block. */
+function SharedModules({ wsId, module }: { wsId: string; module: ModuleKey }) {
+  const { data } = useQuery(sharedQuery(wsId, module));
+  if (!data?.length) return null;
+  const count = module === 'projekte' ? t.modules.sharedProjects : t.modules.sharedContacts;
+  return (
+    <section className="shared-mods" aria-label={t.modules.sharedTitle}>
+      <h2 className="shared-mods-title">{t.modules.sharedTitle}</h2>
+      {data.map((s) => (
+        <div className="shared-mod" key={s.databaseId}>
+          <div className="shared-mod-head">
+            <span className="logo shared-logo">{initials(s.workspaceName).slice(0, 1)}</span>
+            <span className="shared-mod-name">{s.workspaceName}</span>
+            <span className="shared-mod-meta">
+              {count(s.count)}
+              {' · '}
+              {atLeast(s.level, 'edit')
+                ? t.modules.sharedEdit
+                : atLeast(s.level, 'read')
+                  ? t.modules.sharedRead
+                  : t.modules.sharedSingle}
+            </span>
+          </div>
+          <DatabaseView id={s.databaseId} wsId={wsId} editable={atLeast(s.level, 'edit')} />
+        </div>
+      ))}
+    </section>
   );
 }
