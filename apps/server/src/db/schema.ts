@@ -437,3 +437,167 @@ export const timeEntry = pgTable(
   },
   (t) => [index().on(t.workspaceId, t.day), index().on(t.userId, t.day), index().on(t.projectId)],
 );
+
+/* ------------------------------------------------------------------ */
+/* Kalender                                                           */
+/* ------------------------------------------------------------------ */
+
+/** Termin im Kalender eines Workspaces. */
+export const calendarEvent = pgTable(
+  'calendar_event',
+  {
+    id: text().primaryKey(),
+    workspaceId: text()
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    title: text().notNull(),
+    startsAt: timestamp({ withTimezone: true }).notNull(),
+    /** Ende (exklusiv; bei ganztägig Mitternacht nach dem letzten Tag). */
+    endsAt: timestamp({ withTimezone: true }).notNull(),
+    allDay: boolean().notNull().default(false),
+    location: text().notNull().default(''),
+    note: text().notNull().default(''),
+    projectId: text().references(() => page.id, { onDelete: 'set null' }),
+    createdBy: text().references(() => user.id, { onDelete: 'set null' }),
+    /** Für den Outlook-Abgleich (Phase 3e): Tenant und Termin-ID in Microsoft Graph. */
+    outlookTenant: text(),
+    outlookId: text(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.workspaceId, t.startsAt), uniqueIndex().on(t.outlookTenant, t.outlookId)],
+);
+
+/** Teilnehmende eines Termins. */
+export const eventAttendee = pgTable(
+  'event_attendee',
+  {
+    eventId: text()
+      .notNull()
+      .references(() => calendarEvent.id, { onDelete: 'cascade' }),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.eventId, t.userId] }), index().on(t.userId)],
+);
+
+/**
+ * Abwesenheit einer Person (nur eintragen, keine Genehmigung).
+ * Die Art sehen nur Mitglieder des Workspaces, in dem sie eingetragen wurde (D6).
+ */
+export const absence = pgTable(
+  'absence',
+  {
+    id: text().primaryKey(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    workspaceId: text()
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    /** urlaub | krank | sonstiges */
+    kind: text().notNull(),
+    /** Erster und letzter Tag (JJJJ-MM-TT, einschließlich). */
+    fromDay: text().notNull(),
+    toDay: text().notNull(),
+    note: text().notNull().default(''),
+    createdBy: text().references(() => user.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.userId, t.fromDay), index().on(t.workspaceId)],
+);
+
+/* ------------------------------------------------------------------ */
+/* Räume und Geräte                                                   */
+/* ------------------------------------------------------------------ */
+
+/** Buchbare Ressource (Raum oder Gerät), gepflegt von Admins ihres Workspaces. */
+export const resource = pgTable(
+  'resource',
+  {
+    id: text().primaryKey(),
+    workspaceId: text()
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    /** raum | geraet */
+    kind: text().notNull(),
+    location: text().notNull().default(''),
+    active: boolean().notNull().default(true),
+    position: doublePrecision().notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.workspaceId)],
+);
+
+/** Buchung einer Ressource; Überschneidungen werden abgewiesen. */
+export const booking = pgTable(
+  'booking',
+  {
+    id: text().primaryKey(),
+    resourceId: text()
+      .notNull()
+      .references(() => resource.id, { onDelete: 'cascade' }),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    /** Büro (Partei), für das gebucht wurde. */
+    partyId: text().references(() => workspace.id, { onDelete: 'set null' }),
+    startsAt: timestamp({ withTimezone: true }).notNull(),
+    endsAt: timestamp({ withTimezone: true }).notNull(),
+    purpose: text().notNull().default(''),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.resourceId, t.startsAt), index().on(t.userId, t.startsAt)],
+);
+
+/* ------------------------------------------------------------------ */
+/* Kosten (gemeinsamer Workspace)                                     */
+/* ------------------------------------------------------------------ */
+
+/** Kostenart mit Verteilschlüssel (Prozent je Partei), pflegen nur Admins (D5). */
+export const costCategory = pgTable(
+  'cost_category',
+  {
+    id: text().primaryKey(),
+    workspaceId: text()
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    /** { [Partei-Workspace-ID]: Prozent }, Summe 100. */
+    shares: jsonb().$type<Record<string, number>>().notNull(),
+    active: boolean().notNull().default(true),
+    position: doublePrecision().notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.workspaceId)],
+);
+
+/** Kostenposten; Anteile nach Kostenart oder abweichend. */
+export const costItem = pgTable(
+  'cost_item',
+  {
+    id: text().primaryKey(),
+    workspaceId: text()
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    /** JJJJ-MM-TT */
+    day: text().notNull(),
+    /** Betrag in Cent (brutto). */
+    amount: integer().notNull(),
+    categoryId: text().references(() => costCategory.id, { onDelete: 'set null' }),
+    /** Partei, die bezahlt hat. */
+    paidBy: text().references(() => workspace.id, { onDelete: 'set null' }),
+    /** Abweichender Schlüssel; null = Schlüssel der Kostenart. */
+    shares: jsonb().$type<Record<string, number>>(),
+    receiptId: text().references(() => file.id, { onDelete: 'set null' }),
+    note: text().notNull().default(''),
+    createdBy: text().references(() => user.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.workspaceId, t.day)],
+);

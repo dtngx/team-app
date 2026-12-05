@@ -12,6 +12,9 @@ import { createEvents } from './lib/events.js';
 import { adminRoutes } from './routes/admin.js';
 import { commentRoutes } from './routes/comments.js';
 import { timeRoutes } from './routes/times.js';
+import { calendarRoutes } from './routes/calendar.js';
+import { roomRoutes } from './routes/rooms.js';
+import { costRoutes } from './routes/costs.js';
 import { databaseRoutes } from './routes/databases.js';
 import { fileRoutes } from './routes/files.js';
 import { invitationRoutes } from './routes/invitations.js';
@@ -118,6 +121,9 @@ export async function buildApp(ctx: AppContext) {
   await app.register(databaseRoutes(ctx, requireUser(), events), { prefix: '/api' });
   await app.register(commentRoutes(ctx, requireUser()), { prefix: '/api' });
   await app.register(timeRoutes(ctx, requireUser()), { prefix: '/api' });
+  await app.register(calendarRoutes(ctx, requireUser()), { prefix: '/api' });
+  await app.register(roomRoutes(ctx, requireUser()), { prefix: '/api' });
+  await app.register(costRoutes(ctx, requireUser()), { prefix: '/api' });
 
   /** Schutz vor fremden Seiten, die eine Verbindung im Namen der Person öffnen. */
   const wsGuard = async (request: FastifyRequest) => {

@@ -96,6 +96,28 @@ Instanz-Admins sehen Inhalte fremder Workspaces nur, wenn sie dort Mitglied sind
 - Rechte: eigene Einträge bearbeiten, Admins alle. Auswertung: Mitglieder sehen Summen je Projekt, Admins zusätzlich je Person. Zeiten anderer Büros auf eigenen Projekten erscheinen nur als Summe „Andere Büros“.
 - Oberfläche `/zeiten`: Wochenraster (KW), Auswertung Monat/Jahr mit CSV-Export, Tätigkeiten (Admins).
 
+## Kalender
+
+- `calendar_event`: Termin je Workspace (Beginn/Ende mit Zeitzone, ganztägig, Ort, Projekt, Notiz); `event_attendee` für Teilnehmende (nur Mitglieder). `outlook_tenant`/`outlook_id` sind für den Outlook-Abgleich vorbereitet (ein Tenant je Büro).
+- `absence`: Abwesenheit (Urlaub, Krank, Sonstiges) von–bis, nur eintragen. Der Workspace, in dem sie eingetragen wurde, bestimmt, wer die Art sieht (D6); alle anderen sehen „abwesend“.
+- Rechte: alle Mitglieder sehen den Kalender; Termine ändern Ersteller und Admins; Abwesenheiten die Person selbst und Admins des Workspace.
+- Oberfläche `/kalender`: Monat (mit KW), Woche (Stundenraster), Abwesenheiten im Team (Monatsübersicht mit Arbeitstagen).
+
+## Räume und Geräte
+
+- `resource`: Raum oder Gerät je Workspace; gemeinsame Workspaces (Büro E2) bekommen beim ersten Aufruf die Vorgaben (Besprechungsraum groß/klein, Plotter, 3D-Drucker). Pflege nur durch Admins; benutzte werden deaktiviert statt gelöscht.
+- `booking`: Buchung mit Person, Büro (Partei), Zeitraum und Zweck. Überschneidungen werden abgewiesen (409); die Prüfung sperrt die Ressource per `select … for update`, damit gleichzeitige Buchungen sich nicht überholen.
+- Sichtbar und buchbar für alle Mitglieder des Workspaces der Ressource; ändern und stornieren eigene, Admins alle.
+- Oberfläche `/raeume`: Tagesplan (7–21 Uhr), Meine Buchungen, Verwalten.
+
+## Kosten
+
+- Nur im gemeinsamen Workspace (Büro E2). Parteien sind alle Büro-Workspaces (`kind = partei`).
+- `cost_category`: Kostenart mit Schlüssel `{ Partei: Prozent }` (Summe 100). Vorgaben beim ersten Aufruf, gleich verteilt. Ändern nur Admins (D5); benutzte werden deaktiviert.
+- `cost_item`: Posten (Datum, Betrag in Cent, Kostenart, bezahlt von, Beleg, Beschreibung). Abweichender Schlüssel je Posten nur durch Admins. Aufteilung in Cent nach größtem Rest (`splitCents`), die Summe der Anteile ist immer der Betrag.
+- Belege sind Dateien ohne Seite (`file.page_id` leer); lesen dürfen sie Mitglieder des Workspaces, sobald ein Posten sie nutzt, vorher nur, wer sie hochgeladen hat.
+- Saldo je Partei = bezahlt − Anteil. Oberfläche `/kosten`: Posten, Auswertung (Monat/Jahr, nach Kostenart), Kostenarten; CSV-Export mit Posten und Saldo.
+
 ## Rechte
 
 - Instanz-Admins sehen und verwalten alle Workspaces und Personen.
