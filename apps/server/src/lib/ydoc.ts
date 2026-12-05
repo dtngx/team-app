@@ -62,6 +62,7 @@ export function jsonToText(node: PmNode): string {
   const walk = (n: PmNode) => {
     if (n.text) parts.push(n.text);
     if (n.type === 'pageLink' && typeof n.attrs?.title === 'string') parts.push(n.attrs.title);
+    if (n.type === 'mention' && typeof n.attrs?.label === 'string') parts.push(`@${n.attrs.label}`);
     for (const c of n.content ?? []) walk(c);
     if (BLOCKS.has(n.type)) parts.push('\n');
   };

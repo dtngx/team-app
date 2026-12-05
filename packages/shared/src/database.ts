@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { PageAccessLevel } from './index';
+import { mentionPattern, type MentionRef } from './mentions';
 
 /* Datenbanken: Felder, Einträge, Ansichten. Begriffe für Server und Oberfläche. */
 
@@ -8,9 +9,11 @@ export const fieldTypes = [
   'text',
   'number',
   'date',
+  'dateRange',
   'select',
   'multiSelect',
   'person',
+  'mention',
   'checkbox',
   'url',
   'email',
@@ -123,7 +126,7 @@ export const updateRowInput = z.object({
 
 /* ------------------------------ Ansichten ------------------------------ */
 
-export const viewTypes = ['table', 'board'] as const;
+export const viewTypes = ['table', 'board', 'timeline'] as const;
 export type ViewType = (typeof viewTypes)[number];
 
 export const filterOps = [
@@ -141,6 +144,10 @@ export const filterOps = [
   'nichtAngehakt',
 ] as const;
 export type FilterOp = (typeof filterOps)[number];
+
+/** Maßstab der Zeitleiste: Tage einer Woche, eines Monats oder Wochen eines Quartals. */
+export const timelineScales = ['woche', 'monat', 'quartal'] as const;
+export type TimelineScale = (typeof timelineScales)[number];
 
 const viewConfig = z.object({
   filters: z
@@ -162,20 +169,24 @@ const viewConfig = z.object({
   hidden: z.array(z.string()).default([]),
   order: z.array(z.string()).default([]),
   widths: z.record(z.string(), z.number().min(60).max(800)).default({}),
+  /** Zeitleiste: Feld für Beginn (Datum oder Zeitraum), optional Feld für Ende. */
+  dateField: z.string().nullable().default(null),
+  endField: z.string().nullable().default(null),
+  scale: z.enum(timelineScales).default('woche'),
 });
 export type ViewConfig = z.infer<typeof viewConfig>;
+
+export const defaultViewConfig = (): ViewConfig => viewConfig.parse({});
+/** Gespeicherte Einstellungen einer Ansicht mit Standardwerten ergänzen. */
+export const parseViewConfig = (raw: unknown): ViewConfig => {
+  const r = viewConfig.safeParse(raw ?? {});
+  return r.success ? r.data : defaultViewConfig();
+};
 
 export const createViewInput = z.object({
   name: z.string().trim().min(1).max(60),
   type: z.enum(viewTypes),
-  config: viewConfig.default({
-    filters: [],
-    sorts: [],
-    groupBy: null,
-    hidden: [],
-    order: [],
-    widths: {},
-  }),
+  config: viewConfig.default(defaultViewConfig),
 });
 export const updateViewInput = z.object({
   name: z.string().trim().min(1).max(60).optional(),
@@ -210,13 +221,17 @@ export type ViewDto = {
 
 /** Berechneter Zellwert für die Anzeige. */
 export type CellDto =
-  | { t: 'text'; v: string }
+  /** m: aufgelöste @Erwähnungen im Text (Schlüssel wie im Text, z. B. „p:abc“). */
+  | { t: 'text'; v: string; m?: Record<string, MentionRef> }
   | { t: 'number'; v: number }
   | { t: 'bool'; v: boolean }
-  | { t: 'date'; v: string }
+  /** end: Ende bei Zeiträumen. */
+  | { t: 'date'; v: string; end?: string }
   | { t: 'select'; v: string[] }
   /** done: Aufgabe erledigt (nur bei Verknüpfungen auf Aufgaben). */
   | { t: 'refs'; v: { id: string; name: string; done?: boolean }[] }
+  /** Erwähnungen: Personen und Seiten/Einträge gemischt. */
+  | { t: 'mentions'; v: MentionRef[] }
   | { t: 'list'; v: string[] }
   | { t: 'error'; v: string }
   /** Verknüpfte Einträge vorhanden, aber ohne Leserecht auf die Zieldatenbank. */
@@ -302,6 +317,7 @@ export function cellText(c: CellDto | undefined): string {
   if (!c) return '';
   switch (c.t) {
     case 'text':
+      return c.m ? mentionsToText(c.v, c.m) : c.v;
     case 'error':
       return c.v;
     case 'number':
@@ -309,13 +325,22 @@ export function cellText(c: CellDto | undefined): string {
     case 'bool':
       return c.v ? 'ja' : '';
     case 'date':
-      return formatDate(c.v);
+      return c.end ? `${formatDate(c.v)} – ${formatDate(c.end)}` : formatDate(c.v);
     case 'select':
     case 'list':
       return c.v.join(', ');
     case 'refs':
+    case 'mentions':
       return c.v.map((r) => r.name).join(', ');
     default:
       return '';
   }
+}
+
+/** „@[id]“ und „@[p:id]“ durch die Namen ersetzen. */
+export function mentionsToText(text: string, refs: Record<string, MentionRef>) {
+  return text.replace(mentionPattern, (all, key: string) => {
+    const r = refs[key];
+    return r ? `@${r.name}` : all;
+  });
 }

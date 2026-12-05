@@ -11,6 +11,7 @@ import { computedTypes } from '@team-app/shared';
 import { useNavigate } from '@tanstack/react-router';
 import {
   ArrowUpDown,
+  ChartNoAxesGantt,
   ChevronRight,
   Kanban,
   ListFilter,
@@ -44,6 +45,7 @@ import {
 } from './Cell';
 import { FieldMenu, NewFieldMenu } from './FieldMenu';
 import { Floating } from './Floating';
+import { TimelineView } from './Timeline';
 import { FieldsMenu, FilterMenu, GroupMenu, SortMenu } from './ViewMenus';
 
 /** Auf Karten mit Feldnamen, weil der Wert allein nicht verständlich ist. */
@@ -58,7 +60,11 @@ const LABELED = new Set([
 ]);
 
 const VIEW_KEY = (id: string) => `db-view:${id}`;
-const VIEW_ICONS: Record<ViewType, typeof Table2> = { table: Table2, board: Kanban };
+const VIEW_ICONS: Record<ViewType, typeof Table2> = {
+  table: Table2,
+  board: Kanban,
+  timeline: ChartNoAxesGantt,
+};
 const defaultWidth = (f: FieldDto) =>
   f.type === 'title' ? 280 : f.type === 'checkbox' ? 110 : 180;
 
@@ -267,12 +273,16 @@ function DatabaseBody({ d, wsId, editable }: { d: DatabaseDto; wsId: string; edi
               {sortCount > 0 && <span className="tool-count">{sortCount}</span>}
             </button>
             <button
-              className={`tool${groupField && view.type === 'table' ? ' active' : ''}`}
+              className={`tool${groupField && view.type !== 'board' ? ' active' : ''}`}
               onClick={(e) => setPop({ kind: 'group', el: e.currentTarget })}
             >
               <Rows3 size={14} />
               <span className="tool-label">
-                {view.type === 'board' ? (groupField?.name ?? t.db.columnsBy) : t.db.group}
+                {view.type === 'board'
+                  ? (groupField?.name ?? t.db.columnsBy)
+                  : view.type === 'timeline'
+                    ? t.db.colorBy
+                    : t.db.group}
               </span>
             </button>
           </>
@@ -309,6 +319,17 @@ function DatabaseBody({ d, wsId, editable }: { d: DatabaseDto; wsId: string; edi
           startEdit={startEdit}
           setValue={setValue}
           addRow={addRow}
+          openRow={openRow}
+        />
+      ) : view.type === 'timeline' ? (
+        <TimelineView
+          d={d}
+          view={view}
+          rows={result.rows}
+          editable={editable}
+          setConfig={setConfig}
+          setValue={setValue}
+          addRow={() => addRow(undefined, true)}
           openRow={openRow}
         />
       ) : (
@@ -394,24 +415,38 @@ function DatabaseBody({ d, wsId, editable }: { d: DatabaseDto; wsId: string; edi
         />
       )}
       {pop?.kind === 'addView' && (
-        <Floating anchor={pop.el} onClose={close} width={200} className="menu-pop">
-          {(['table', 'board'] as const).map((type) => {
+        <Floating anchor={pop.el} onClose={close} width={280} className="menu-pop">
+          <div className="pop-label">{t.db.addView}</div>
+          {(['table', 'board', 'timeline'] as const).map((type) => {
             const Icon = VIEW_ICONS[type];
             return (
               <button
                 key={type}
-                className="item"
+                className="item view-type"
                 onClick={async () => {
                   close();
+                  const date = d.fields.find((f) => f.type === 'dateRange' || f.type === 'date');
+                  const status = d.fields.find((f) => f.type === 'select');
                   const res = await actions.createView.mutateAsync({
                     name: t.db.views[type],
                     type,
+                    config:
+                      type === 'timeline'
+                        ? { dateField: date?.id ?? null, groupBy: status?.id ?? null }
+                        : type === 'board'
+                          ? { groupBy: status?.id ?? null }
+                          : {},
                   });
                   selectView(res.id);
                 }}
               >
-                <Icon size={14} />
-                {t.db.views[type]}
+                <span className="view-type-ic">
+                  <Icon size={15} />
+                </span>
+                <span className="view-type-text">
+                  <b>{t.db.views[type]}</b>
+                  <small>{t.db.viewHints[type]}</small>
+                </span>
               </button>
             );
           })}

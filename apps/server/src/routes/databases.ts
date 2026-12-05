@@ -10,6 +10,8 @@ import {
   updateFieldInput,
   updateRowInput,
   updateViewInput,
+  parseViewConfig,
+  parseMentionKey,
   type DatabaseDto,
   type FieldDto,
   type FieldOptions,
@@ -24,9 +26,10 @@ import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { AppContext } from '../app.js';
 import type { Db } from '../db/client.js';
-import { dbField, dbView, membership, page, user, workspace } from '../db/schema.js';
+import { dbField, dbView, membership, page, pageMention, user, workspace } from '../db/schema.js';
 import { HttpError, type CurrentUser } from '../lib/access.js';
 import {
+  collectMentionKeys,
   createComputer,
   loadFields,
   loadGraph,
@@ -34,6 +37,7 @@ import {
   normalizeValue,
 } from '../lib/database.js';
 import type { Events } from '../lib/events.js';
+import { resolveMentions, syncMentions, valueMentionKeys } from '../lib/mentions.js';
 import { newId } from '../lib/ids.js';
 import { ensureModule } from '../lib/modules.js';
 import {
@@ -104,7 +108,8 @@ export const databaseRoutes =
       const graph = await loadGraph(db, id, (target) => canRead(db, me, target));
       const data = graph.get(id)!;
       const names = await loadUserNames(db, graph);
-      const computer = createComputer(graph, names);
+      const refs = await resolveMentions(db, viewer, collectMentionKeys(graph));
+      const computer = createComputer(graph, names, refs);
       const views = await db
         .select()
         .from(dbView)
@@ -140,7 +145,7 @@ export const databaseRoutes =
           id: v.id,
           name: v.name,
           type: v.type as ViewType,
-          config: v.config as ViewConfig,
+          config: parseViewConfig(v.config),
           position: v.position,
         })),
         rows,
@@ -290,6 +295,29 @@ export const databaseRoutes =
           v = ids.filter((x) => known.has(x));
           if (!(v as string[]).length) v = undefined;
         }
+        if (field.type === 'mention' && v !== undefined) {
+          // Nur Personen und Seiten, die es gibt.
+          const keys = v as string[];
+          const parsed = keys.map(parseMentionKey);
+          const people = parsed.filter((p) => p.kind === 'person').map((p) => p.id);
+          const pages = parsed.filter((p) => p.kind === 'page').map((p) => p.id);
+          const okUsers = people.length
+            ? (await db.select({ id: user.id }).from(user).where(inArray(user.id, people))).map(
+                (u) => u.id,
+              )
+            : [];
+          const okPages = pages.length
+            ? (
+                await db
+                  .select({ id: page.id })
+                  .from(page)
+                  .where(and(inArray(page.id, pages), isNull(page.deletedAt)))
+              ).map((p) => p.id)
+            : [];
+          const ok = new Set([...okUsers, ...okPages]);
+          v = keys.filter((_, i) => ok.has(parsed[i]!.id));
+          if (!(v as string[]).length) v = undefined;
+        }
         if (v === undefined) unset.push(fieldId);
         else set[fieldId] = v;
       }
@@ -333,6 +361,21 @@ export const databaseRoutes =
       return touched;
     };
 
+    /** Erwähnungen in Text- und Erwähnungsfeldern merken, Erwähnte benachrichtigen. */
+    const syncFieldMentions = async (
+      fields: FieldDto[],
+      rowId: string,
+      changed: string[],
+      values: Record<string, unknown>,
+      actorId: string,
+    ) => {
+      for (const fieldId of new Set(changed)) {
+        const f = fields.find((x) => x.id === fieldId);
+        if (!f || (f.type !== 'text' && f.type !== 'mention')) continue;
+        await syncMentions(db, rowId, f.id, valueMentionKeys(f.type, values[f.id]), actorId);
+      }
+    };
+
     const publish = async (ids: Iterable<string>, by: string) => {
       for (const id of new Set(ids)) await events.changed(id, by);
     };
@@ -365,6 +408,7 @@ export const databaseRoutes =
         updatedById: me.id,
       });
       const touched = await syncReverse(fields, rowId, {}, set);
+      await syncFieldMentions(fields, rowId, Object.keys(set), set, me.id);
       await publish([id, ...touched], me.id);
       reply.status(201);
       return { id: rowId };
@@ -406,6 +450,7 @@ export const databaseRoutes =
       const next = { ...prev, ...set };
       for (const k of unset) delete next[k];
       const touched = await syncReverse(fields, rowId, prev, next);
+      await syncFieldMentions(fields, rowId, [...Object.keys(set), ...unset], next, me.id);
       // Titeländerung betrifft Relationen in anderen Datenbanken.
       await publish([id, ...touched], me.id);
       return { ok: true };
@@ -608,9 +653,11 @@ export const databaseRoutes =
           // Ansichten aufräumen
           const views = await tx.select().from(dbView).where(eq(dbView.databaseId, r.db));
           for (const v of views) {
-            const c = v.config as ViewConfig;
+            const c = parseViewConfig(v.config);
             const config: ViewConfig = {
               ...c,
+              dateField: c.dateField === r.field ? null : c.dateField,
+              endField: c.endField === r.field ? null : c.endField,
               filters: c.filters.filter((f) => f.fieldId !== r.field),
               sorts: c.sorts.filter((s) => s.fieldId !== r.field),
               groupBy: c.groupBy === r.field ? null : c.groupBy,
@@ -619,6 +666,7 @@ export const databaseRoutes =
             };
             await tx.update(dbView).set({ config }).where(eq(dbView.id, v.id));
           }
+          await tx.delete(pageMention).where(eq(pageMention.via, r.field));
         }
       });
       await publish(

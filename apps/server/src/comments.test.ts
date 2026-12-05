@@ -67,7 +67,7 @@ describe('Kommentare und Erwähnungen', () => {
     );
     const list = (await get(`/api/pages/${p.id}/comments`, users.anna)).json() as CommentDto[];
     expect(list).toHaveLength(1);
-    expect(list[0]!.mentions[anna]).toBe('Anna');
+    expect(list[0]!.mentions[anna]!.name).toBe('Anna');
     expect(list[0]!.canEdit).toBe(false);
 
     const inbox = (await get('/api/notifications', users.anna)).json() as NotificationDto[];

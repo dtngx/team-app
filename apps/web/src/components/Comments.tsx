@@ -1,43 +1,12 @@
-import { mentionPattern, type CommentDto, type RefOptionDto } from '@team-app/shared';
+import { type CommentDto } from '@team-app/shared';
 import { MessageSquare, Pencil, Trash2 } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { t } from '../i18n';
-import { useCommentActions, useComments, useMentionable } from '../lib/comments';
+import { useCommentActions, useComments } from '../lib/comments';
 import { useMe } from '../lib/queries';
 import { ago } from '../lib/time';
 import { avatarColor, initials } from '../lib/workspace';
-import { Floating } from './database/Floating';
-
-/** Text mit „@[id]“ als Teile: Text und Erwähnungen. */
-function renderBody(body: string, names: Record<string, string>, me?: string) {
-  const parts: React.ReactNode[] = [];
-  let last = 0;
-  for (const m of body.matchAll(mentionPattern)) {
-    if (m.index > last) parts.push(body.slice(last, m.index));
-    const id = m[1]!;
-    parts.push(
-      <span key={m.index} className={`mention${id === me ? ' me' : ''}`}>
-        @{names[id] ?? t.comments.unknown}
-      </span>,
-    );
-    last = m.index + m[0].length;
-  }
-  if (last < body.length) parts.push(body.slice(last));
-  return parts;
-}
-
-/** Gespeicherten Text zum Bearbeiten: „@[id]“ → „@Name“. */
-const toEditable = (c: CommentDto) =>
-  c.body.replace(mentionPattern, (_, id: string) => `@${c.mentions[id] ?? t.comments.unknown}`);
-
-/** „@Name“ der gewählten Personen → „@[id]“ (längste Namen zuerst). */
-function toStored(text: string, picked: Map<string, string>) {
-  let out = text;
-  for (const [name, id] of [...picked].sort((a, b) => b[0].length - a[0].length)) {
-    out = out.split(`@${name}`).join(`@[${id}]`);
-  }
-  return out.trim();
-}
+import { MentionInput, MentionText, type MentionInputHandle } from './Mention';
 
 function Avatar({ id, name }: { id: string; name: string }) {
   return (
@@ -47,113 +16,67 @@ function Avatar({ id, name }: { id: string; name: string }) {
   );
 }
 
-/** Eingabefeld mit @Erwähnung (Auswahl der Personen, die die Seite lesen dürfen). */
+/** Eingabefeld mit @Erwähnung von Personen (mit Leserecht) und Seiten. */
 function Composer({
   pageId,
-  initial = '',
-  initialPicked,
+  comment,
   submitLabel,
   onSubmit,
   onCancel,
   autoFocus,
 }: {
   pageId: string;
-  initial?: string;
-  initialPicked?: Map<string, string>;
+  /** Beim Bearbeiten: der bestehende Kommentar. */
+  comment?: CommentDto;
   submitLabel: string;
   onSubmit: (body: string) => void;
   onCancel?: () => void;
   autoFocus?: boolean;
 }) {
-  const [text, setText] = useState(initial);
+  const [stored, setStored] = useState(comment?.body ?? '');
+  const [plain, setPlain] = useState(comment?.body ?? '');
   const [focused, setFocused] = useState(false);
-  const [query, setQuery] = useState<{ start: number; q: string } | null>(null);
-  const [active, setActive] = useState(0);
-  const picked = useRef(new Map(initialPicked));
-  const ref = useRef<HTMLTextAreaElement>(null);
-  const { data: people = [] } = useMentionable(pageId, focused);
+  // Nach dem Senden neu aufbauen (leeres Feld, leere Zuordnung).
+  const [round, setRound] = useState(0);
+  const input = useRef<MentionInputHandle>(null);
 
-  const caretRef = useRef<number | null>(null);
-  // Höhe an den Inhalt anpassen; Cursor nach einer Erwähnung direkt dahinter setzen.
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = '0px';
-    el.style.height = `${el.scrollHeight}px`;
-    if (caretRef.current !== null) {
-      el.setSelectionRange(caretRef.current, caretRef.current);
-      caretRef.current = null;
-    }
-  }, [text]);
   useEffect(() => {
-    if (autoFocus) ref.current?.focus();
+    if (autoFocus) input.current?.focus();
   }, [autoFocus]);
 
-  const matches: RefOptionDto[] = query
-    ? people.filter((p) => p.name.toLowerCase().includes(query.q.toLowerCase())).slice(0, 6)
-    : [];
-
-  const detect = (value: string, caret: number) => {
-    const m = /(^|\s)@([\p{L}\p{N}._-]*)$/u.exec(value.slice(0, caret));
-    setQuery(m ? { start: caret - m[2]!.length - 1, q: m[2]! } : null);
-    setActive(0);
-  };
-
-  const pick = (p: RefOptionDto) => {
-    if (!query || !ref.current) return;
-    const caret = ref.current.selectionStart;
-    const next = `${text.slice(0, query.start)}@${p.name} ${text.slice(caret)}`;
-    picked.current.set(p.name, p.id);
-    caretRef.current = query.start + p.name.length + 2;
-    setText(next);
-    setQuery(null);
-  };
-
   const submit = () => {
-    const body = toStored(text, picked.current);
+    const body = stored.trim();
     if (!body) return;
     onSubmit(body);
-    setText('');
-    picked.current = new Map();
+    setStored('');
+    setPlain('');
+    setRound((r) => r + 1);
+    requestAnimationFrame(() => input.current?.focus());
   };
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (matches.length) {
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        e.preventDefault();
-        const d = e.key === 'ArrowDown' ? 1 : -1;
-        setActive((a) => (a + d + matches.length) % matches.length);
-        return;
-      }
-      if (e.key === 'Enter' || e.key === 'Tab') {
-        e.preventDefault();
-        pick(matches[active]!);
-        return;
-      }
-    }
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
       submit();
     }
-    if (e.key === 'Escape' && onCancel && !query) onCancel();
+    if (e.key === 'Escape' && onCancel) onCancel();
   };
 
   return (
-    <div className={`composer${focused || text ? ' open' : ''}`}>
-      <textarea
-        ref={ref}
+    <div className={`composer${focused || plain ? ' open' : ''}`}>
+      <MentionInput
+        key={round}
+        ref={input}
+        pageId={pageId}
+        initial={comment?.body}
+        refs={comment?.mentions}
         rows={1}
-        value={text}
         placeholder={t.comments.placeholder}
         onFocus={() => setFocused(true)}
-        onBlur={() => setTimeout(() => setQuery(null), 150)}
-        onChange={(e) => {
-          setText(e.target.value);
-          detect(e.target.value, e.target.selectionStart);
-        }}
-        onKeyDown={onKey}
+        onChange={(s, p) => (setStored(s), setPlain(p))}
+        onKey={onKey}
       />
-      {(focused || text) && (
+      {(focused || plain) && (
         <div className="composer-bar">
           <span className="composer-hint">{t.comments.hint}</span>
           {onCancel && (
@@ -161,34 +84,10 @@ function Composer({
               {t.comments.cancel}
             </button>
           )}
-          <button className="btn primary sm" disabled={!text.trim()} onClick={submit}>
+          <button className="btn primary sm" disabled={!plain.trim()} onClick={submit}>
             {submitLabel}
           </button>
         </div>
-      )}
-      {query && matches.length > 0 && (
-        <Floating
-          anchor={ref.current}
-          onClose={() => setQuery(null)}
-          width={280}
-          className="menu-pop"
-        >
-          <div className="pop-label">{t.comments.mention}</div>
-          {matches.map((p, i) => (
-            <button
-              key={p.id}
-              className={`item mention-item${i === active ? ' active' : ''}`}
-              onMouseDown={(e) => (e.preventDefault(), pick(p))}
-              onMouseEnter={() => setActive(i)}
-            >
-              <span className="av sm" style={{ background: avatarColor(p.id) }}>
-                {initials(p.name)}
-              </span>
-              <span className="mention-name">{p.name}</span>
-              {p.detail && <small>{p.detail}</small>}
-            </button>
-          ))}
-        </Floating>
       )}
     </div>
   );
@@ -253,8 +152,7 @@ export function Comments({ pageId, canComment }: { pageId: string; canComment: b
             {editing === c.id ? (
               <Composer
                 pageId={pageId}
-                initial={toEditable(c)}
-                initialPicked={new Map(Object.entries(c.mentions).map(([id, name]) => [name, id]))}
+                comment={c}
                 submitLabel={t.comments.save}
                 autoFocus
                 onCancel={() => setEditing(null)}
@@ -264,7 +162,9 @@ export function Comments({ pageId, canComment }: { pageId: string; canComment: b
                 }}
               />
             ) : (
-              <p className="comment-body">{renderBody(c.body, c.mentions, me?.user.id)}</p>
+              <p className="comment-body">
+                <MentionText text={c.body} refs={c.mentions} />
+              </p>
             )}
           </div>
         </article>
