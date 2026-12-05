@@ -8,6 +8,7 @@ import './styles/database.css';
 import './styles/comments.css';
 import './styles/times.css';
 import './styles/calendar.css';
+import './styles/rooms.css';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';

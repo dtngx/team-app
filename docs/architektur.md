@@ -103,6 +103,13 @@ Instanz-Admins sehen Inhalte fremder Workspaces nur, wenn sie dort Mitglied sind
 - Rechte: alle Mitglieder sehen den Kalender; Termine ändern Ersteller und Admins; Abwesenheiten die Person selbst und Admins des Workspace.
 - Oberfläche `/kalender`: Monat (mit KW), Woche (Stundenraster), Abwesenheiten im Team (Monatsübersicht mit Arbeitstagen).
 
+## Räume und Geräte
+
+- `resource`: Raum oder Gerät je Workspace; gemeinsame Workspaces (Büro E2) bekommen beim ersten Aufruf die Vorgaben (Besprechungsraum groß/klein, Plotter, 3D-Drucker). Pflege nur durch Admins; benutzte werden deaktiviert statt gelöscht.
+- `booking`: Buchung mit Person, Büro (Partei), Zeitraum und Zweck. Überschneidungen werden abgewiesen (409); die Prüfung sperrt die Ressource per `select … for update`, damit gleichzeitige Buchungen sich nicht überholen.
+- Sichtbar und buchbar für alle Mitglieder des Workspaces der Ressource; ändern und stornieren eigene, Admins alle.
+- Oberfläche `/raeume`: Tagesplan (7–21 Uhr), Meine Buchungen, Verwalten.
+
 ## Rechte
 
 - Instanz-Admins sehen und verwalten alle Workspaces und Personen.
