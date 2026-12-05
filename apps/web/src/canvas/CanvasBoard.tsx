@@ -152,6 +152,9 @@ export function CanvasBoard({
   onPreview,
 }: Props) {
   const theme = useAppTheme();
+  // Füllung hohler Pfeilspitzen = Farbe der Fläche (dunkel: Excalidraw invertiert, daher Weiß).
+  (globalThis as unknown as { __canvasHeadFill?: string }).__canvasHeadFill =
+    theme === 'dark' ? '#ffffff' : '#fafafa';
   const board = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>({ scrollX: 0, scrollY: 0, zoom: 1, width: 0, height: 0 });
   const [tool, setTool] = useState<ToolId | null>('selection');
