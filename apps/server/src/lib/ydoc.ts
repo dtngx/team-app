@@ -73,3 +73,17 @@ export function jsonToText(node: PmNode): string {
     .replace(/\n{2,}/g, '\n')
     .trim();
 }
+
+/** Name der Y.Map mit den Elementen eines Canvas (Excalidraw-Elemente als JSON). */
+export const CANVAS_ELEMENTS = 'elements';
+
+/** Klartext eines Canvas für die Suche: Texte der nicht gelöschten Elemente. */
+export function canvasText(doc: Y.Doc): string {
+  const parts: string[] = [];
+  for (const el of doc
+    .getMap<{ type?: string; text?: string; isDeleted?: boolean }>(CANVAS_ELEMENTS)
+    .values()) {
+    if (!el.isDeleted && el.type === 'text' && el.text) parts.push(el.text);
+  }
+  return parts.join('\n').slice(0, 100_000);
+}

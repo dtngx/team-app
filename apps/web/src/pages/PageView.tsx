@@ -2,7 +2,7 @@ import { atLeast, type PageDto } from '@team-app/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useNavigate, useParams } from '@tanstack/react-router';
 import { Clock, Eye, Link2, Lock, MoreHorizontal, Trash2, Users, WifiOff } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import '../styles/editor.css';
 import { createPortal } from 'react-dom';
 import { DatabaseView } from '../components/database/DatabaseView';
@@ -22,6 +22,20 @@ import { ago } from '../lib/time';
 import { toast } from '../lib/toast';
 import { avatarColor, initials } from '../lib/workspace';
 import { iconValue, PAGE_ICONS, PageIcon } from '../lib/icons';
+
+// Canvas (Excalidraw) erst laden, wenn ein Canvas geöffnet wird.
+const CanvasBoard = lazy(() =>
+  import('../canvas/CanvasBoard').then((m) => ({ default: m.CanvasBoard })),
+);
+
+/** Vorschaubild eines Canvas speichern (Fehler sind egal). */
+const savePreview = (id: string, png: Blob) =>
+  fetch(`/api/pages/${id}/preview`, {
+    method: 'PUT',
+    body: png,
+    headers: { 'content-type': 'image/png', origin: location.origin },
+    credentials: 'include',
+  }).catch(() => {});
 
 export function PageViewPage() {
   const { id: wsId, pageId } = useParams({ from: '/app/w/$id/seite/$pageId' });
@@ -73,6 +87,7 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
   const editable = atLeast(page.level, 'edit');
   const isDatabase = page.kind === 'database';
   const isRow = page.kind === 'row';
+  const isCanvas = page.kind === 'canvas';
 
   // Titel verzögert speichern
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -166,7 +181,7 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
               ) : null}
               {t.wiki.share}
             </button>
-            {!isDatabase && (
+            {!isDatabase && !isCanvas && (
               <button
                 className="icon-btn"
                 title={t.wiki.history}
@@ -199,7 +214,7 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
         )}
 
       <div className={`page-layout${history ? ' with-panel' : ''}`}>
-        <article className={`page${isDatabase ? ' page-db' : ''}`}>
+        <article className={`page${isDatabase ? ' page-db' : ''}${isCanvas ? ' page-canvas' : ''}`}>
           <div className="page-head">
             <div style={{ position: 'relative' }}>
               {page.icon ? (
@@ -315,7 +330,19 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
               editable={editable}
             />
           )}
-          {isDatabase ? (
+          {isCanvas ? (
+            <Suspense fallback={<div className="canvas-board canvas-loading" />}>
+              <CanvasBoard
+                pageId={page.id}
+                editable={editable}
+                canComment={atLeast(page.level, 'comment')}
+                user={{ id: me?.user.id ?? '', name: me?.user.name ?? '', color: userColor }}
+                onStatus={(s, synced) => setStatus({ s, synced })}
+                onPeers={setPeers}
+                onPreview={(png) => void savePreview(page.id, png)}
+              />
+            </Suspense>
+          ) : isDatabase ? (
             <DatabaseView id={page.id} wsId={wsId} editable={editable} />
           ) : (
             <PageEditor
@@ -328,7 +355,9 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
             />
           )}
           <Backlinks pageId={page.id} />
-          {!isDatabase && <Comments pageId={page.id} canComment={atLeast(page.level, 'comment')} />}
+          {!isDatabase && !isCanvas && (
+            <Comments pageId={page.id} canComment={atLeast(page.level, 'comment')} />
+          )}
         </article>
         {history && (
           <HistoryPanel

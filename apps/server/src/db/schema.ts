@@ -211,7 +211,7 @@ export const page = pgTable(
     parentId: text().references((): AnyPgColumn => page.id, { onDelete: 'cascade' }),
     /** Gesetzt bei persönlichen Seiten („Meine Seiten“); Unterseiten erben das. */
     ownerId: text().references(() => user.id, { onDelete: 'cascade' }),
-    /** 'page' | 'database' | 'row' (Eintrag einer Datenbank, parent = Datenbank) */
+    /** 'page' | 'database' | 'canvas' | 'row' (Eintrag einer Datenbank, parent = Datenbank) */
     kind: text().notNull().default('page'),
     /** Feste Module ('projekte', 'kontakte' …): eine Datenbank je Workspace. */
     module: text(),
@@ -227,6 +227,8 @@ export const page = pgTable(
     restricted: boolean().notNull().default(false),
     ydoc: bytea(),
     contentText: text().notNull().default(''),
+    /** Vorschaubild eines Canvas (PNG, klein) für die Übersicht. */
+    preview: bytea(),
     createdById: text().references(() => user.id, { onDelete: 'set null' }),
     updatedById: text().references(() => user.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
@@ -363,6 +365,10 @@ export const pageComment = pgTable(
       .references(() => page.id, { onDelete: 'cascade' }),
     authorId: text().references(() => user.id, { onDelete: 'set null' }),
     body: text().notNull(),
+    /** Antwort auf diesen Kommentar (Gesprächsfaden im Canvas). */
+    parentId: text().references((): AnyPgColumn => pageComment.id, { onDelete: 'cascade' }),
+    /** Ort im Canvas: Punkt, Bereich oder Elemente (CanvasAnchor). */
+    anchor: jsonb(),
     createdAt: createdAt(),
     editedAt: timestamp({ withTimezone: true }),
   },

@@ -127,6 +127,18 @@ Instanz-Admins sehen Inhalte fremder Workspaces nur, wenn sie dort Mitglied sind
 - Belege sind Dateien ohne Seite (`file.page_id` leer); lesen dürfen sie Mitglieder des Workspaces, sobald ein Posten sie nutzt, vorher nur, wer sie hochgeladen hat.
 - Saldo je Partei = bezahlt − Anteil. Oberfläche `/kosten`: Posten, Auswertung (Monat/Jahr, nach Kostenart), Kostenarten; CSV-Export mit Posten und Saldo.
 
+## Canvas
+
+- Seitenart `canvas` (gleiche Rechte, Freigaben, Papierkorb und Suche wie Wiki-Seiten), keine Unterseiten. Übersicht je Workspace unter _Canvas_.
+- Oberfläche: Excalidraw. Schriften werden selbst ausgeliefert (`/excalidraw/fonts`, ohne CDN).
+- Zusammenarbeit über denselben Yjs-Kanal wie das Wiki (`/api/collab`): Y.Map `elements` (Element-ID → Element), Y.Map `files` (Datei-ID → URL). Konflikte löst Excalidraw über die Version je Element; Zeiger und Anwesende über Awareness.
+- Bilder und PDFs liegen als Dateien der Seite (`/api/pages/:id/files`). PDFs werden im Browser mit pdf.js in Bilder je Seite umgewandelt (höchstens 40 Seiten), nebeneinander und gruppiert eingefügt; jede Seite verlinkt die Original-PDF.
+- Suche: Texte der Elemente. Keine Versionen. Vorschaubild (PNG, vom Browser erzeugt) in `page.preview` für die Übersicht.
+- Eigene Werkzeugleiste unten (Macro-Stil), Punktraster im Hintergrund. Schrift „Normal“: Inter (wird unter dem Namen Nunito ausgeliefert).
+- Excalidraw ist per pnpm-Patch erweitert (`patches/`): Pfeilspitzen Quadrat und Kreuz, Glättung von Freihand-Strichen (`customData.glatt`, 0–1), fehlende deutsche Texte. Bei einem Update von Excalidraw den Patch neu erstellen.
+- PDF-Seiten tragen `customData.pdf` und `customData.page`; Doppelklick öffnet das Original an der Seite.
+- Erwähnungen im Canvas sind Kommentare mit Ort (`page_comment.anchor`: Punkt, Bereich oder Element-IDs) und Antworten (`parent_id`). Benachrichtigung wie bei Seitenkommentaren; der Eingang springt per `#c-<id>` an die Stelle.
+
 ## Rechte
 
 - Instanz-Admins sehen und verwalten alle Workspaces und Personen.

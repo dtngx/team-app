@@ -48,7 +48,12 @@ export function InboxPage() {
                   void navigate({
                     to: '/w/$id/seite/$pageId',
                     params: { id: ws, pageId: n.page.id },
-                    hash: n.source === 'comment' ? 'kommentare' : undefined,
+                    hash:
+                      n.source === 'comment'
+                        ? n.page.kind === 'canvas' && n.threadId
+                          ? `c-${n.threadId}`
+                          : 'kommentare'
+                        : undefined,
                   });
                 }}
               >

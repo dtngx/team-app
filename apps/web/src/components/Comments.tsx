@@ -8,7 +8,7 @@ import { ago } from '../lib/time';
 import { avatarColor, initials } from '../lib/workspace';
 import { MentionInput, MentionText, type MentionInputHandle } from './Mention';
 
-function Avatar({ id, name }: { id: string; name: string }) {
+export function Avatar({ id, name }: { id: string; name: string }) {
   return (
     <span className="av" style={{ background: avatarColor(id) }} aria-hidden>
       {initials(name)}
@@ -17,15 +17,17 @@ function Avatar({ id, name }: { id: string; name: string }) {
 }
 
 /** Eingabefeld mit @Erwähnung von Personen (mit Leserecht) und Seiten. */
-function Composer({
+export function Composer({
   pageId,
   comment,
   submitLabel,
   onSubmit,
   onCancel,
   autoFocus,
+  placeholder,
 }: {
   pageId: string;
+  placeholder?: string;
   /** Beim Bearbeiten: der bestehende Kommentar. */
   comment?: CommentDto;
   submitLabel: string;
@@ -71,7 +73,7 @@ function Composer({
         initial={comment?.body}
         refs={comment?.mentions}
         rows={1}
-        placeholder={t.comments.placeholder}
+        placeholder={placeholder ?? t.comments.placeholder}
         onFocus={() => setFocused(true)}
         onChange={(s, p) => (setStored(s), setPlain(p))}
         onKey={onKey}
@@ -95,7 +97,9 @@ function Composer({
 
 /** Kommentare unter einer Seite. */
 export function Comments({ pageId, canComment }: { pageId: string; canComment: boolean }) {
-  const { data: comments = [] } = useComments(pageId);
+  const { data: all = [] } = useComments(pageId);
+  // Erwähnungen im Canvas (mit Ort) und ihre Antworten erscheinen dort, nicht hier.
+  const comments = all.filter((c) => !c.anchor && !c.parentId);
   const { data: me } = useMe();
   const actions = useCommentActions(pageId);
   const [editing, setEditing] = useState<string | null>(null);

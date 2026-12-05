@@ -2,6 +2,7 @@ import {
   atLeast,
   levelRank,
   type PageAccessLevel,
+  type PageKind,
   type PageLevel,
   type WorkspaceRole,
 } from '@team-app/shared';
@@ -141,7 +142,7 @@ export async function loadChain(db: Db, pageId: string) {
     ownerId: r.owner_id,
     restricted: r.restricted,
     createdById: r.created_by_id,
-    kind: r.kind as 'page' | 'database' | 'row',
+    kind: r.kind as PageKind,
     module: r.module,
     title: r.title,
     icon: r.icon,

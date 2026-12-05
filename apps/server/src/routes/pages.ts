@@ -39,6 +39,8 @@ import { setupDatabase } from '../lib/database.js';
 import { TRASH_DAYS } from '../lib/trash.js';
 import { current, type Guard } from './types.js';
 
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
 type IdParams = { Params: { id: string } };
 
 export const pageRoutes =
@@ -188,6 +190,9 @@ export const pageRoutes =
         if (parent.chain[0]!.kind === 'database') {
           throw new HttpError(400, 'invalid_input', 'Einträge werden in der Datenbank angelegt.');
         }
+        if (parent.chain[0]!.kind === 'canvas') {
+          throw new HttpError(400, 'invalid_input', 'Ein Canvas hat keine Unterseiten.');
+        }
         if (parent.chain[0]!.workspaceId !== input.workspaceId) {
           throw new HttpError(
             400,
@@ -335,6 +340,9 @@ export const pageRoutes =
             'invalid_move',
             'Seiten können nicht in eine Datenbank verschoben werden.',
           );
+        }
+        if (target.chain[0]!.kind === 'canvas') {
+          throw new HttpError(400, 'invalid_move', 'Ein Canvas hat keine Unterseiten.');
         }
         if (target.chain[0]!.workspaceId !== self.workspaceId) {
           throw new HttpError(400, 'invalid_move', 'Seiten bleiben in ihrem Workspace.');
@@ -658,6 +666,36 @@ export const pageRoutes =
     });
 
     /* ---------------------------- Versionen --------------------------- */
+
+    /* Vorschaubild eines Canvas (PNG, vom Browser erzeugt) */
+    app.addContentTypeParser(
+      'image/png',
+      { parseAs: 'buffer', bodyLimit: 1024 * 1024 },
+      (_r, body, done) => done(null, body),
+    );
+    app.put<IdParams>('/pages/:id/preview', async (request) => {
+      const access = await requirePage(db, current(request), request.params.id, 'edit');
+      const body = request.body;
+      const png = Buffer.isBuffer(body) && body.subarray(0, 8).equals(PNG_MAGIC);
+      if (access.chain[0]!.kind !== 'canvas' || !png) {
+        throw new HttpError(400, 'invalid_input', 'Nur PNG-Vorschau für einen Canvas.');
+      }
+      await db.update(page).set({ preview: body }).where(eq(page.id, request.params.id));
+      return { ok: true };
+    });
+    app.get<IdParams>('/pages/:id/preview', async (request, reply) => {
+      await requirePage(db, current(request), request.params.id, 'read');
+      const [row] = await db
+        .select({ preview: page.preview })
+        .from(page)
+        .where(eq(page.id, request.params.id));
+      if (!row?.preview) throw new HttpError(404, 'not_found', 'Keine Vorschau.');
+      return reply
+        .header('Content-Type', 'image/png')
+        .header('Cache-Control', 'private, no-cache')
+        .header('Content-Security-Policy', "default-src 'none'; sandbox")
+        .send(Buffer.from(row.preview));
+    });
 
     app.get<IdParams>('/pages/:id/versions', async (request): Promise<PageVersionDto[]> => {
       await requirePage(db, current(request), request.params.id, 'read');

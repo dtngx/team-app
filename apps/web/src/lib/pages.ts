@@ -115,7 +115,7 @@ export function usePageActions(ws?: string) {
       parentId?: string | null;
       private?: boolean;
       title?: string;
-      kind?: 'page' | 'database';
+      kind?: 'page' | 'database' | 'canvas';
     }) =>
       api<PageNodeDto>('/api/pages', {
         method: 'POST',

@@ -1,5 +1,6 @@
 import {
   Archive,
+  PenTool,
   BookOpen,
   Bookmark,
   Box,
@@ -143,6 +144,7 @@ export function PageIcon({
     );
   }
   if (!fallback) return null;
+  if (kind === 'canvas') return <PenTool size={size} className="page-ic" aria-hidden />;
   return kind === 'database' ? (
     <Table2 size={size} className="page-ic" aria-hidden />
   ) : (
