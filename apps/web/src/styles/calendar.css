@@ -800,3 +800,148 @@
     display: none;
   }
 }
+
+/* Outlook-Abgleich */
+.sync {
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--edge);
+}
+.sync-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c0);
+}
+.sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--c4);
+}
+.sync-dot.on {
+  background: var(--green);
+}
+.sync-dot.err {
+  background: var(--red);
+}
+.sync-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.sync-last {
+  flex: 1;
+  font-size: 12.5px;
+  color: var(--c3);
+  font-variant-numeric: tabular-nums;
+}
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Outlook in den Workspace-Einstellungen */
+.ol {
+  margin-top: 36px;
+  padding-top: 24px;
+  border-top: 1px solid var(--edge);
+}
+.ol-h {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.ol-intro {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--c2);
+}
+.ol-conn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-md);
+  background: var(--s2);
+}
+.ol-conn > div {
+  flex: 1;
+  min-width: 0;
+}
+.ol-conn b {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.ol-conn small {
+  display: block;
+  font-size: 12px;
+  color: var(--c3);
+  font: 12px var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ol-people {
+  margin-top: 18px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-md);
+}
+.ol-person {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  align-items: center;
+  padding: 9px 14px;
+  font-size: 13.5px;
+}
+.ol-person + .ol-person {
+  border-top: 1px solid var(--edge2);
+}
+.ol-person .em {
+  grid-column: 1;
+  font-size: 12px;
+  color: var(--c3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ol-person .st {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--c2);
+}
+.ol-person .err-text {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: var(--red);
+}
+.ol-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.ol-foot .note {
+  flex: 1;
+}
+@media (max-width: 760px) {
+  .ol-foot {
+    flex-wrap: wrap;
+  }
+}

@@ -16,6 +16,8 @@ import { calendarRoutes } from './routes/calendar.js';
 import { roomRoutes } from './routes/rooms.js';
 import { costRoutes } from './routes/costs.js';
 import { feedRoutes, publicFeedRoutes } from './routes/feed.js';
+import { outlookRoutes } from './routes/outlook.js';
+import { createOutlook, type Outlook } from './lib/outlook.js';
 import { databaseRoutes } from './routes/databases.js';
 import { fileRoutes } from './routes/files.js';
 import { invitationRoutes } from './routes/invitations.js';
@@ -27,9 +29,18 @@ declare module 'fastify' {
   interface FastifyRequest {
     currentUser?: CurrentUser;
   }
+  interface FastifyInstance {
+    outlook: Outlook;
+  }
 }
 
-export type AppContext = { env: Env; db: Db; auth: Auth };
+export type AppContext = {
+  env: Env;
+  db: Db;
+  auth: Auth;
+  /** Für Tests: Ersatz für Microsoft Graph. */
+  graphFetch?: typeof fetch;
+};
 
 /** Auth-Pfade, die nicht direkt von außen erreichbar sein sollen. */
 const BLOCKED_AUTH_PATHS = ['/api/auth/sign-up/email', '/api/auth/delete-user'];
@@ -122,7 +133,22 @@ export async function buildApp(ctx: AppContext) {
   await app.register(databaseRoutes(ctx, requireUser(), events), { prefix: '/api' });
   await app.register(commentRoutes(ctx, requireUser()), { prefix: '/api' });
   await app.register(timeRoutes(ctx, requireUser()), { prefix: '/api' });
-  await app.register(calendarRoutes(ctx, requireUser()), { prefix: '/api' });
+  /* Outlook-Abgleich: alle 5 Minuten, außer in Tests */
+  const outlook = createOutlook({
+    db,
+    env,
+    fetch: ctx.graphFetch,
+    log: (msg, err) => app.log.error({ err }, msg),
+  });
+  app.decorate('outlook', outlook);
+  if (outlook.enabled && env.NODE_ENV !== 'test') {
+    const run = () => void outlook.syncAll().catch(() => {});
+    const first = setTimeout(run, 30_000);
+    const timer = setInterval(run, 5 * 60_000);
+    app.addHook('onClose', async () => (clearTimeout(first), clearInterval(timer)));
+  }
+  await app.register(calendarRoutes(ctx, requireUser(), outlook), { prefix: '/api' });
+  await app.register(outlookRoutes(ctx, requireUser(), outlook), { prefix: '/api' });
   await app.register(roomRoutes(ctx, requireUser()), { prefix: '/api' });
   await app.register(costRoutes(ctx, requireUser()), { prefix: '/api' });
   await app.register(feedRoutes(ctx, requireUser()), { prefix: '/api' });

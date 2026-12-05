@@ -118,6 +118,34 @@ export const de = {
     name: 'Name des Workspaces',
     save: 'Speichern',
     saved: 'Gespeichert.',
+    outlook: 'Outlook-Abgleich',
+    outlookIntro:
+      'Verbindet die Kalender aller Mitglieder mit Microsoft 365 in beide Richtungen. Nötig ist einmal die Zustimmung einer globalen Administration des Tenants.',
+    outlookOff:
+      'Microsoft 365 ist auf diesem Server nicht eingerichtet (MICROSOFT_CLIENT_ID fehlt).',
+    outlookConnect: 'Mit Microsoft 365 verbinden',
+    outlookConnected: (tenant: string) => `Verbunden mit Tenant ${tenant}`,
+    outlookSince: (date: string, by: string | null) =>
+      by ? `seit ${date}, durch ${by}` : `seit ${date}`,
+    outlookSync: 'Jetzt abgleichen',
+    outlookDisconnect: 'Trennen',
+    outlookDisconnectHint:
+      'Trennen beendet den Abgleich. Termine bleiben in der App und in Outlook erhalten.',
+    outlookPeople: 'Personen',
+    outlookStatus: {
+      ok: 'Aktiv',
+      paused: 'Angehalten',
+      error: 'Fehler',
+      missing: 'Kein Postfach',
+    } as Record<string, string>,
+    outlookMissingHint:
+      'Kein Postfach: Die E-Mail-Adresse in der App muss dem Anmeldenamen in Microsoft 365 entsprechen.',
+    outlookResult: {
+      verbunden: 'Outlook ist verbunden. Der erste Abgleich läuft.',
+      abgelehnt: 'Die Zustimmung wurde bei Microsoft nicht erteilt.',
+      vergeben: 'Dieser Tenant ist schon mit einem anderen Workspace verbunden.',
+      fehler: 'Verbinden fehlgeschlagen. Bitte erneut versuchen.',
+    } as Record<string, string>,
   },
   admin: {
     title: 'Verwaltung',
@@ -395,7 +423,20 @@ export const de = {
     workdays: (n: number) => (n === 1 ? '1 Arbeitstag' : `${n} Arbeitstage`),
     noAbsences: 'In diesem Monat ist niemand abwesend.',
     teamHint: 'Klick in eine Zeile trägt eine Abwesenheit ab diesem Tag ein.',
-    subscribe: 'In Outlook abonnieren',
+    subscribe: 'Outlook',
+    outlookSynced: 'Mit Outlook abgeglichen',
+    outlookReadOnly: 'Aus Outlook: nur dort änderbar.',
+    syncTitle: 'Abgleich mit Outlook',
+    syncOn: (address: string) =>
+      `Dein Kalender ${address} wird in beide Richtungen abgeglichen: Termine aus Outlook erscheinen hier, Termine aus der App in Outlook.`,
+    syncPausedText: 'Der Abgleich ist für dich angehalten.',
+    syncLast: (when: string) => `Zuletzt abgeglichen ${when}`,
+    syncNever: 'Noch nicht abgeglichen',
+    syncNow: 'Jetzt abgleichen',
+    syncPause: 'Anhalten',
+    syncResume: 'Fortsetzen',
+    syncPrivate: 'Als privat markierte Termine erscheinen hier nur als „Privat“.',
+    feedTitle: 'Kalender-Abo',
     feedIntro:
       'Deine Termine, Buchungen und Abwesenheiten als Kalender-Abo. Outlook aktualisiert es selbst, etwa alle 30 Minuten bis einige Stunden. Ändern lassen sich die Termine dort nicht.',
     feedCreate: 'Link erzeugen',

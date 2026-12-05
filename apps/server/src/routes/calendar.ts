@@ -12,10 +12,18 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../app.js';
 import type { Db } from '../db/client.js';
-import { absence, calendarEvent, eventAttendee, membership, user } from '../db/schema.js';
+import {
+  absence,
+  calendarEvent,
+  eventAttendee,
+  membership,
+  outlookLink,
+  user,
+} from '../db/schema.js';
 import { getRole, HttpError, type CurrentUser } from '../lib/access.js';
 import { newId } from '../lib/ids.js';
 import { projectOptions } from '../lib/moduleRows.js';
+import type { Outlook } from '../lib/outlook.js';
 import { current, type Guard } from './types.js';
 
 type IdParams = { Params: { id: string } };
@@ -43,7 +51,7 @@ async function memberIds(db: Db, wsId: string) {
 
 /** Kalender: Termine je Workspace und Abwesenheiten der Mitglieder. */
 export const calendarRoutes =
-  ({ db }: AppContext, guard: Guard): FastifyPluginAsync =>
+  ({ db }: AppContext, guard: Guard, outlook: Outlook): FastifyPluginAsync =>
   async (app) => {
     app.addHook('preHandler', guard);
 
@@ -84,6 +92,16 @@ export const calendarRoutes =
             .where(inArray(eventAttendee.eventId, ids))
             .orderBy(asc(user.name))
         : [];
+      const synced = new Set(
+        ids.length
+          ? (
+              await db
+                .selectDistinct({ id: outlookLink.eventId })
+                .from(outlookLink)
+                .where(inArray(outlookLink.eventId, ids))
+            ).map((l) => l.id)
+          : [],
+      );
       const projects = events.some((x) => x.e.projectId)
         ? new Map((await projectOptions(db, me, wsId, r)).map((p) => [p.id, p]))
         : new Map();
@@ -127,7 +145,9 @@ export const calendarRoutes =
               .filter((a) => a.eventId === e.id)
               .map((a) => ({ id: a.id, name: a.name })),
             createdBy: e.createdBy ? { id: e.createdBy, name: creatorName ?? '–' } : null,
-            canEdit: e.createdBy === me.id || r === 'admin',
+            canEdit: !e.readOnly && (e.createdBy === me.id || r === 'admin'),
+            outlook: synced.has(e.id),
+            readOnly: e.readOnly,
           };
         }),
         absences: absences.map(({ a, name }): AbsenceDto => {
@@ -196,6 +216,7 @@ export const calendarRoutes =
         createdBy: me.id,
       });
       await setAttendees(id, input.attendees ?? []);
+      outlook.pushEvent(id);
       reply.status(201);
       return { id };
     });
@@ -208,6 +229,9 @@ export const calendarRoutes =
       if (!r) throw notFound('Termin');
       if (e.createdBy !== me.id && r !== 'admin') {
         throw new HttpError(403, 'forbidden', 'Nur eigene Termine, außer als Admin.');
+      }
+      if (e.readOnly) {
+        throw new HttpError(403, 'forbidden', 'Dieser Termin wird in Outlook geändert.');
       }
       return { e, r };
     };
@@ -230,12 +254,15 @@ export const calendarRoutes =
         })
         .where(eq(calendarEvent.id, e.id));
       if (input.attendees) await setAttendees(e.id, input.attendees);
+      outlook.pushEvent(e.id);
       return { ok: true };
     });
 
     app.delete<IdParams>('/events/:id', async (request) => {
       const { e } = await editable(current(request), request.params.id);
+      const afterDelete = await outlook.beforeDelete(e.id);
       await db.delete(calendarEvent).where(eq(calendarEvent.id, e.id));
+      afterDelete();
       return { ok: true };
     });
 

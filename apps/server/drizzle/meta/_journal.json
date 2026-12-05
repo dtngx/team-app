@@ -71,6 +71,20 @@
       "when": 1796457306292,
       "tag": "0009_kalender_abo",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796458075365,
+      "tag": "0010_outlook_abgleich",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796458125741,
+      "tag": "0011_outlook_termine",
+      "breakpoints": true
     }
   ]
 }

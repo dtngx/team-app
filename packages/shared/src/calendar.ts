@@ -49,6 +49,10 @@ export type EventDto = {
   attendees: { id: string; name: string }[];
   createdBy: { id: string; name: string } | null;
   canEdit: boolean;
+  /** Mit Outlook abgeglichen. */
+  outlook: boolean;
+  /** Aus Outlook (privat oder Einladung): nur dort änderbar. */
+  readOnly: boolean;
 };
 
 export type AbsenceDto = {
@@ -64,3 +68,32 @@ export type AbsenceDto = {
 };
 
 export type CalendarDto = { events: EventDto[]; absences: AbsenceDto[] };
+
+/* ------------------------------ Outlook ------------------------------ */
+
+export type OutlookPersonStatus = 'ok' | 'paused' | 'error' | 'missing';
+
+/** Outlook-Abgleich eines Workspaces (Verwaltung). */
+export type OutlookWorkspaceDto = {
+  enabled: boolean;
+  connection: { tenantId: string; since: string; by: string | null } | null;
+  people: {
+    id: string;
+    name: string;
+    email: string;
+    status: OutlookPersonStatus;
+    lastSyncAt: string | null;
+    error: string | null;
+  }[];
+};
+
+/** Eigener Outlook-Abgleich. */
+export type OutlookMeDto = {
+  enabled: boolean;
+  mailbox: {
+    address: string;
+    paused: boolean;
+    lastSyncAt: string | null;
+    error: string | null;
+  } | null;
+};
