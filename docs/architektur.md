@@ -73,6 +73,21 @@ Instanz-Admins sehen Inhalte fremder Workspaces nur, wenn sie dort Mitglied sind
 - Verknüpfungen in eine Datenbank ohne Leserecht zeigen „Kein Zugriff“ (leer, wenn nichts verknüpft ist).
 - Icons von Seiten und Einträgen sind Vektor-Icons (`i:<name>`, Lucide), keine Emojis.
 
+## Aufgaben
+
+- Festes Modul `aufgaben`: Status (Offen, In Arbeit, Wartet, Erledigt), Zuständig, Fällig, Priorität, Projekt
+  (Relation zu Projekten, Gegenfeld „Aufgaben“) und Übergeordnet (Relation in dieselbe Datenbank, Gegenfeld „Unteraufgaben“).
+- Ansichten zeigen nur Aufgaben ohne übergeordnete Aufgabe; Unteraufgaben erscheinen als Fortschritt („2/4“) und als
+  Liste in der Aufgabe (abhaken, anlegen). Verknüpfungen auf Aufgaben tragen dafür `done`.
+- Checklisten, Bilder und Notizen stehen im Inhalt der Aufgabe (Editor).
+
+## Kommentare
+
+- `page_comment`: Kommentare zu Seiten und Einträgen. Erwähnungen stehen im Text als `@[userId]`.
+- Lesen braucht Leserecht, schreiben die Stufe `comment`. Eigene Kommentare bearbeiten; löschen auch mit Vollzugriff.
+- Erwähnen lassen sich nur Personen, die die Seite lesen dürfen; sie bekommen eine `notification` (Eingang).
+- Eingang (`/eingang`) zeigt Erwähnungen, die Seitenleiste die Zahl der ungelesenen. Abruf alle 20–30 s.
+
 ## Rechte
 
 - Instanz-Admins sehen und verwalten alle Workspaces und Personen.

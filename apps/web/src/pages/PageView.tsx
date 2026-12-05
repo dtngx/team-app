@@ -7,6 +7,7 @@ import '../styles/editor.css';
 import { createPortal } from 'react-dom';
 import { DatabaseView } from '../components/database/DatabaseView';
 import { RowProperties } from '../components/database/RowProperties';
+import { Comments } from '../components/Comments';
 import { HistoryPanel } from '../components/HistoryPanel';
 import { Menu } from '../components/PageTree';
 import { ShareDialog } from '../components/ShareDialog';
@@ -325,6 +326,7 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
               onPeers={setPeers}
             />
           )}
+          {!isDatabase && <Comments pageId={page.id} canComment={atLeast(page.level, 'comment')} />}
         </article>
         {history && (
           <HistoryPanel
