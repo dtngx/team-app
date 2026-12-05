@@ -772,3 +772,31 @@
     flex: 1;
   }
 }
+
+/* Kalender-Abo */
+.feed-intro {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--c1);
+}
+.feed-url {
+  display: flex;
+  gap: 8px;
+}
+.feed-url .input {
+  font: 12.5px var(--mono);
+  color: var(--c1);
+}
+.feed-steps {
+  margin: 14px 0 10px;
+  padding-left: 20px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--c1);
+}
+@media (max-width: 760px) {
+  .cal-feed span {
+    display: none;
+  }
+}

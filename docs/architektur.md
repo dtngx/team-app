@@ -102,6 +102,7 @@ Instanz-Admins sehen Inhalte fremder Workspaces nur, wenn sie dort Mitglied sind
 - `absence`: Abwesenheit (Urlaub, Krank, Sonstiges) von–bis, nur eintragen. Der Workspace, in dem sie eingetragen wurde, bestimmt, wer die Art sieht (D6); alle anderen sehen „abwesend“.
 - Rechte: alle Mitglieder sehen den Kalender; Termine ändern Ersteller und Admins; Abwesenheiten die Person selbst und Admins des Workspace.
 - Oberfläche `/kalender`: Monat (mit KW), Woche (Stundenraster), Abwesenheiten im Team (Monatsübersicht mit Arbeitstagen).
+- Kalender-Abo (`/api/ical/<token>.ics`, öffentlich mit geheimem Link): eigene Termine (Teilnahme oder angelegt), Buchungen und Abwesenheiten, 90 Tage zurück bis ein Jahr voraus. Gespeichert wird nur der SHA-256-Hash des Links (`calendar_feed`); ein neuer Link macht den alten ungültig. Funktioniert ohne Microsoft-Einrichtung für alle Tenants; der Abgleich über Microsoft Graph folgt.
 
 ## Räume und Geräte
 

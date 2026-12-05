@@ -5,6 +5,7 @@ import {
   CalendarRange,
   ChevronLeft,
   ChevronRight,
+  Link2,
   MapPin,
   Plus,
   Trash2,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Dialog } from '../components/Dialog';
+import { FeedDialog } from '../components/FeedDialog';
 import { useWorkspace } from '../components/Shell';
 import { t } from '../i18n';
 import {
@@ -87,6 +89,7 @@ export function CalendarPage() {
   };
   const [cursor, setCursor] = useState(() => startOfDay(new Date()));
   const [editing, setEditing] = useState<Editing>(null);
+  const [feed, setFeed] = useState(false);
   useEffect(() => {
     document.title = `${t.calendar.title} · ${t.app.name}`;
     return () => void (document.title = t.app.name);
@@ -163,6 +166,14 @@ export function CalendarPage() {
           ))}
         </div>
         <div className="cal-actions">
+          <button
+            className="btn ghost sm cal-feed"
+            title={t.calendar.subscribe}
+            onClick={() => setFeed(true)}
+          >
+            <Link2 />
+            <span>{t.calendar.subscribe}</span>
+          </button>
           <button className="btn sm" onClick={() => setEditing({ type: 'absence' })}>
             <Plus />
             {t.calendar.newAbsence}
@@ -238,6 +249,7 @@ export function CalendarPage() {
         />
       )}
 
+      {feed && <FeedDialog onClose={() => setFeed(false)} />}
       {editing?.type === 'event' && (
         <EventDialog ws={ws} editing={editing} onClose={() => setEditing(null)} />
       )}
