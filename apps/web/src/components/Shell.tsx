@@ -54,7 +54,6 @@ export const useTopBar = () => useContext(TopBarContext);
 /** Module, die in späteren Phasen kommen (in der Leiste schon sichtbar). */
 const SOON = [
   { label: t.nav.calendar, icon: Calendar, phase: 3 },
-  { label: t.nav.times, icon: Clock, phase: 3 },
   { label: t.nav.costs, icon: Receipt, phase: 3 },
   { label: t.nav.rooms, icon: DoorOpen, phase: 3 },
   { label: t.nav.canvas, icon: PenTool, phase: 4 },
@@ -227,6 +226,10 @@ export function Shell() {
                 <CheckSquare />
                 {t.nav.tasks}
               </Link>
+              <Link to="/w/$id/zeiten" params={{ id: current.id }} className="nav">
+                <Clock />
+                {t.nav.times}
+              </Link>
             </>
           )}
           {SOON.map(({ label, icon: Icon, phase }) => (
@@ -324,6 +327,7 @@ export function Shell() {
 function crumbFor(pathname: string): { title: string; inWorkspace: boolean } | null {
   if (/\/seite\/|\/(projekte|kontakte|aufgaben)$/.test(pathname)) return null;
   if (pathname === '/eingang') return { title: t.nav.inbox, inWorkspace: false };
+  if (pathname.endsWith('/zeiten')) return { title: t.nav.times, inWorkspace: true };
   if (pathname.endsWith('/papierkorb')) return { title: t.nav.trash, inWorkspace: true };
   if (pathname.endsWith('/mitglieder')) return { title: t.nav.members, inWorkspace: true };
   if (pathname.endsWith('/einstellungen')) return { title: t.nav.settings, inWorkspace: true };

@@ -88,6 +88,14 @@ Instanz-Admins sehen Inhalte fremder Workspaces nur, wenn sie dort Mitglied sind
 - Erwähnen lassen sich nur Personen, die die Seite lesen dürfen; sie bekommen eine `notification` (Eingang).
 - Eingang (`/eingang`) zeigt Erwähnungen, die Seitenleiste die Zahl der ungelesenen. Abruf alle 20–30 s.
 
+## Zeiten
+
+- `activity`: Tätigkeiten je Workspace (Vorgabe: Leistungsphasen-nahe Liste). Nur Admins pflegen; benutzte werden deaktiviert statt gelöscht.
+- `time_entry`: Projektzeit (Person, Projekt, Tätigkeit, Tag, Minuten, Notiz). Keine Arbeitszeiterfassung.
+- Projekte: eigene Projekte plus an das Büro oder die Person geteilte (`moduleRows`).
+- Rechte: eigene Einträge bearbeiten, Admins alle. Auswertung: Mitglieder sehen Summen je Projekt, Admins zusätzlich je Person. Zeiten anderer Büros auf eigenen Projekten erscheinen nur als Summe „Andere Büros“.
+- Oberfläche `/zeiten`: Wochenraster (KW), Auswertung Monat/Jahr mit CSV-Export, Tätigkeiten (Admins).
+
 ## Rechte
 
 - Instanz-Admins sehen und verwalten alle Workspaces und Personen.

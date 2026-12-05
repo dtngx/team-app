@@ -36,6 +36,13 @@
       "when": 1796431376502,
       "tag": "0004_kommentare",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796454999711,
+      "tag": "0005_zeiten",
+      "breakpoints": true
     }
   ]
 }

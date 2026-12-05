@@ -19,6 +19,7 @@ import { ModulePage } from './pages/Module';
 import { SignInPage } from './pages/SignIn';
 import { StartPage } from './pages/Start';
 import { TwoFactorSetupPage } from './pages/TwoFactorSetup';
+import { TimesPage } from './pages/Times';
 import { TrashPage } from './pages/Trash';
 import { TwoFactorVerifyPage } from './pages/TwoFactorVerify';
 import { WorkspaceSettingsPage } from './pages/WorkspaceSettings';
@@ -74,6 +75,11 @@ const appRoute = createRoute({
   component: Shell,
 });
 
+const timesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/w/$id/zeiten',
+  component: TimesPage,
+});
 const inboxRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/eingang',
@@ -144,6 +150,7 @@ const routeTree = rootRoute.addChildren([
     contactsRoute,
     tasksRoute,
     inboxRoute,
+    timesRoute,
     trashRoute,
     membersRoute,
     wsSettingsRoute,

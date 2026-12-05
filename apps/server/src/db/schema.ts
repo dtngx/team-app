@@ -389,3 +389,51 @@ export const notification = pgTable(
   },
   (t) => [index().on(t.userId, t.createdAt)],
 );
+
+/* ------------------------------------------------------------------ */
+/* Zeiten                                                             */
+/* ------------------------------------------------------------------ */
+
+/** Tätigkeit (Kategorie für Projektzeiten), je Workspace frei pflegbar. */
+export const activity = pgTable(
+  'activity',
+  {
+    id: text().primaryKey(),
+    workspaceId: text()
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    /** Nicht mehr zur Auswahl, alte Zeiten behalten sie. */
+    active: boolean().notNull().default(true),
+    position: doublePrecision().notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.workspaceId)],
+);
+
+/** Projektzeit einer Person (keine Arbeitszeiterfassung). */
+export const timeEntry = pgTable(
+  'time_entry',
+  {
+    id: text().primaryKey(),
+    /** Workspace, in dem erfasst wurde (Rechte, Auswertung). */
+    workspaceId: text()
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    /** Eintrag im Modul Projekte (auch eines anderen Büros, wenn geteilt). */
+    projectId: text()
+      .notNull()
+      .references(() => page.id, { onDelete: 'cascade' }),
+    activityId: text().references(() => activity.id, { onDelete: 'set null' }),
+    /** Tag als JJJJ-MM-TT. */
+    day: text().notNull(),
+    minutes: integer().notNull(),
+    note: text().notNull().default(''),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.workspaceId, t.day), index().on(t.userId, t.day), index().on(t.projectId)],
+);
