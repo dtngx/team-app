@@ -89,16 +89,14 @@ export const timeRoutes =
         .orderBy(asc(activity.position), asc(activity.createdAt));
       if (!rows.length) {
         // Erste Nutzung: übliche Tätigkeiten eines Architekturbüros, frei änderbar.
-        await db
-          .insert(activity)
-          .values(
-            DEFAULT_ACTIVITIES.map((name, i) => ({
-              id: newId(),
-              workspaceId: wsId,
-              name,
-              position: i,
-            })),
-          );
+        await db.insert(activity).values(
+          DEFAULT_ACTIVITIES.map((name, i) => ({
+            id: newId(),
+            workspaceId: wsId,
+            name,
+            position: i,
+          })),
+        );
         rows = await db
           .select()
           .from(activity)
