@@ -508,4 +508,49 @@ describe('Module Projekte und Kontakte', () => {
     }[];
     expect(own.some((o) => o.workspaceName === 'KEKS ARCHITEKTEN')).toBe(false);
   });
+
+  it('Aufgaben mit Unteraufgaben und Projekt', async () => {
+    const W = ws['KEKS ARCHITEKTEN'];
+    const a = (await get(`/api/workspaces/${W}/modules/aufgaben`, users.anna)).json() as {
+      id: string;
+    };
+    const p = (await get(`/api/workspaces/${W}/modules/projekte`, users.anna)).json() as {
+      id: string;
+    };
+    const tasks = await load(a.id);
+    expect(tasks.module).toBe('aufgaben');
+    const parentField = field(tasks, 'Übergeordnet');
+    const subField = field(tasks, 'Unteraufgaben');
+    expect(subField.key).toBe('unteraufgaben');
+    expect(parentField.options.databaseId).toBe(a.id);
+    expect(tasks.views[0]!.config.filters).toEqual([
+      { fieldId: parentField.id, op: 'leer', value: null },
+    ]);
+    const projekte = await load(p.id);
+    const reverse = field(projekte, 'Aufgaben');
+    expect(projekte.views.every((v) => v.config.hidden.includes(reverse.id))).toBe(true);
+
+    const haus = projekte.rows.find((r) => r.title === 'Haus am See')!;
+    const parent = await ok(
+      send('POST', `/api/databases/${a.id}/rows`, users.anna, {
+        title: 'Bauantrag einreichen',
+        values: { [field(tasks, 'Projekt').id]: [haus.id] },
+      }),
+      201,
+    );
+    await ok(
+      send('POST', `/api/databases/${a.id}/rows`, users.anna, {
+        title: 'Statik anfragen',
+        values: { [parentField.id]: [parent.id] },
+      }),
+      201,
+    );
+    const after = await load(a.id);
+    const subs = cell(after, 'Bauantrag einreichen', 'Unteraufgaben');
+    expect(subs?.t === 'refs' && subs.v.map((r) => r.name)).toEqual(['Statik anfragen']);
+    const inProject = cell(await load(p.id), 'Haus am See', 'Aufgaben');
+    expect(inProject?.t === 'refs' && inProject.v.map((r) => r.name)).toEqual([
+      'Bauantrag einreichen',
+    ]);
+  });
 });

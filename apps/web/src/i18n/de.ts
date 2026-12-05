@@ -231,7 +231,7 @@ export const de = {
       h3: 'Überschrift 3',
       bullet: 'Aufzählung',
       ordered: 'Nummerierte Liste',
-      todo: 'Aufgabenliste',
+      todo: 'Checkliste',
       quote: 'Zitat',
       code: 'Code',
       divider: 'Trennlinie',
@@ -277,9 +277,17 @@ export const de = {
     sharedTitle: 'Von anderen Büros geteilt',
     sharedProjects: (n: number) => (n === 1 ? '1 Projekt' : `${n} Projekte`),
     sharedContacts: (n: number) => (n === 1 ? '1 Kontakt' : `${n} Kontakte`),
+    sharedTasks: (n: number) => (n === 1 ? '1 Aufgabe' : `${n} Aufgaben`),
+    tasksSub: (ws: string) =>
+      `Aufgaben von ${ws}, mit Unteraufgaben. Checklisten, Bilder und Notizen stehen in der Aufgabe selbst.`,
     sharedRead: 'Nur lesen',
     sharedEdit: 'Bearbeiten',
     sharedSingle: 'Einzeln geteilt',
+  },
+  tasks: {
+    subtasks: 'Unteraufgaben',
+    addSubtask: 'Unteraufgabe hinzufügen',
+    progress: (done: number, total: number) => `${done} von ${total} erledigt`,
   },
   db: {
     newDatabase: 'Neue Datenbank',

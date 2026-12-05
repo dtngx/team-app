@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { t } from '../../i18n';
+import { Progress } from './Progress';
 import type { CellInput } from '../../lib/database';
 import { usePeople, useRowTitles } from '../../lib/database';
 import { displayText, nextColor } from '../../lib/dbview';
@@ -140,6 +141,9 @@ export function CellView({
       );
     }
     case 'refs':
+      if (field.key === 'unteraufgaben') {
+        return <Progress done={cell.v.filter((r) => r.done).length} total={cell.v.length} />;
+      }
       if (field.type === 'relation') {
         return (
           <span className="chips">

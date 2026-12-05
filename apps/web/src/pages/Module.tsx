@@ -15,6 +15,7 @@ import { initials } from '../lib/workspace';
 const TEXT: Record<ModuleKey, { title: string; sub: (ws: string) => string }> = {
   projekte: { title: t.nav.projects, sub: t.modules.projectsSub },
   kontakte: { title: t.nav.contacts, sub: t.modules.contactsSub },
+  aufgaben: { title: t.nav.tasks, sub: t.modules.tasksSub },
 };
 
 const sharedQuery = (ws: string, module: ModuleKey) => ({
@@ -83,7 +84,11 @@ function ModuleBody({ id, wsId, module }: { id: string; wsId: string; module: Mo
 function SharedModules({ wsId, module }: { wsId: string; module: ModuleKey }) {
   const { data } = useQuery(sharedQuery(wsId, module));
   if (!data?.length) return null;
-  const count = module === 'projekte' ? t.modules.sharedProjects : t.modules.sharedContacts;
+  const count = {
+    projekte: t.modules.sharedProjects,
+    kontakte: t.modules.sharedContacts,
+    aufgaben: t.modules.sharedTasks,
+  }[module];
   return (
     <section className="shared-mods" aria-label={t.modules.sharedTitle}>
       <h2 className="shared-mods-title">{t.modules.sharedTitle}</h2>

@@ -193,10 +193,12 @@ export type FieldDto = {
   position: number;
   /** Festes Feld eines Moduls: nicht löschbar. */
   locked?: boolean;
+  /** Schlüssel des festen Felds (z. B. „status“). */
+  key?: string;
 };
 
 /** Feste Module: je Workspace eine Datenbank mit festen und freien Feldern. */
-export const moduleKeys = ['projekte', 'kontakte'] as const;
+export const moduleKeys = ['projekte', 'kontakte', 'aufgaben'] as const;
 export type ModuleKey = (typeof moduleKeys)[number];
 export type ViewDto = {
   id: string;
@@ -213,7 +215,8 @@ export type CellDto =
   | { t: 'bool'; v: boolean }
   | { t: 'date'; v: string }
   | { t: 'select'; v: string[] }
-  | { t: 'refs'; v: { id: string; name: string }[] }
+  /** done: Aufgabe erledigt (nur bei Verknüpfungen auf Aufgaben). */
+  | { t: 'refs'; v: { id: string; name: string; done?: boolean }[] }
   | { t: 'list'; v: string[] }
   | { t: 'error'; v: string }
   /** Verknüpfte Einträge vorhanden, aber ohne Leserecht auf die Zieldatenbank. */
@@ -231,6 +234,8 @@ export type RowDto = {
 export type DatabaseDto = {
   id: string;
   workspaceId: string;
+  /** Festes Modul (Projekte, Kontakte, Aufgaben) oder null. */
+  module: string | null;
   /** Recht an der Datenbank; 'none', wenn nur einzelne Einträge geteilt sind. */
   level: PageAccessLevel;
   title: string;

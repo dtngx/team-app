@@ -100,6 +100,11 @@ const contactsRoute = createRoute({
   path: '/w/$id/kontakte',
   component: () => <ModulePage module="kontakte" />,
 });
+const tasksRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/w/$id/aufgaben',
+  component: () => <ModulePage module="aufgaben" />,
+});
 const trashRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/w/$id/papierkorb',
@@ -131,6 +136,7 @@ const routeTree = rootRoute.addChildren([
     pageRoute,
     projectsRoute,
     contactsRoute,
+    tasksRoute,
     trashRoute,
     membersRoute,
     wsSettingsRoute,

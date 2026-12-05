@@ -1210,3 +1210,103 @@ a.ref:hover {
   font-size: 12.5px;
   white-space: nowrap;
 }
+
+/* Aufgaben: Fortschritt und Unteraufgaben */
+.progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--c2);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.progress-bar {
+  position: relative;
+  width: 48px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--edge);
+  overflow: hidden;
+}
+.progress-bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.progress.full .progress-bar > span {
+  background: oklch(0.62 0.13 155);
+}
+.subtasks {
+  margin: 18px 0 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--edge);
+}
+.subtasks-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px 6px;
+  color: var(--c2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.subtasks-head .progress {
+  margin-left: 4px;
+  font-weight: 400;
+}
+.subtask-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.subtask {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 6px;
+  border-radius: var(--r-md);
+}
+.subtask:hover {
+  background: var(--hover);
+}
+.subtask-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--c0);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.subtask.done .subtask-title {
+  color: var(--c3);
+  text-decoration: line-through;
+  text-decoration-color: var(--c3);
+}
+.subtask-date {
+  color: var(--c3);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.subtask-add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 8px;
+  color: var(--c3);
+}
+.subtask-add input {
+  flex: 1;
+  border: 0;
+  background: none;
+  color: var(--c0);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+.subtask-add input::placeholder {
+  color: var(--c3);
+}

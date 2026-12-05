@@ -38,11 +38,11 @@ export function PageViewPage() {
   if (!page) return null;
   // Datenbank eines Moduls: eigene Ansicht unter Projekte/Kontakte. Geteilte Module
   // anderer Büros erscheinen dort im eigenen Workspace unter „Geteilt“.
-  if (page.module === 'projekte' || page.module === 'kontakte') {
+  if (page.module === 'projekte' || page.module === 'kontakte' || page.module === 'aufgaben') {
     const own = me?.workspaces.some((w) => w.id === page.workspaceId);
     return (
       <Navigate
-        to={page.module === 'projekte' ? '/w/$id/projekte' : '/w/$id/kontakte'}
+        to={`/w/$id/${page.module}`}
         params={{ id: own ? page.workspaceId : wsId }}
         replace
       />
