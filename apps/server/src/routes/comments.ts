@@ -1,6 +1,8 @@
 import {
   atLeast,
+  commentCreateInput,
   commentInput,
+  type CanvasAnchor,
   mentionPattern,
   type CommentDto,
   type NotificationDto,
@@ -91,6 +93,8 @@ export const commentRoutes =
           body: pageComment.body,
           createdAt: pageComment.createdAt,
           editedAt: pageComment.editedAt,
+          parentId: pageComment.parentId,
+          anchor: pageComment.anchor,
           authorId: pageComment.authorId,
           authorName: user.name,
         })
@@ -106,6 +110,8 @@ export const commentRoutes =
         mentions: Object.fromEntries(
           mentionIds(r.body).map((id) => [id, mentioned.get(id) ?? 'Unbekannt']),
         ),
+        parentId: r.parentId,
+        anchor: (r.anchor as CanvasAnchor | null) ?? null,
         createdAt: r.createdAt.toISOString(),
         editedAt: r.editedAt?.toISOString() ?? null,
         canEdit: r.authorId === me.id,
@@ -143,9 +149,28 @@ export const commentRoutes =
     app.post<IdParams>('/pages/:id/comments', async (request, reply) => {
       const me = current(request);
       const access = await requirePage(db, me, request.params.id, 'comment');
-      const { body } = commentInput.parse(request.body);
+      const { body, parentId, anchor } = commentCreateInput.parse(request.body);
+      if (parentId) {
+        const [parent] = await db
+          .select({ pageId: pageComment.pageId, parentId: pageComment.parentId })
+          .from(pageComment)
+          .where(eq(pageComment.id, parentId));
+        if (!parent || parent.pageId !== request.params.id || parent.parentId) {
+          throw new HttpError(400, 'bad_parent', 'Antwort passt nicht zu diesem Kommentar.');
+        }
+      }
+      if (anchor && (parentId || access.chain[0]!.kind !== 'canvas')) {
+        throw new HttpError(400, 'bad_anchor', 'Ein Ort ist nur im Canvas möglich.');
+      }
       const id = newId();
-      await db.insert(pageComment).values({ id, pageId: request.params.id, authorId: me.id, body });
+      await db.insert(pageComment).values({
+        id,
+        pageId: request.params.id,
+        authorId: me.id,
+        body,
+        parentId: parentId ?? null,
+        anchor: anchor ?? null,
+      });
       await notify(request.params.id, access.chain, id, me.id, mentionIds(body));
       reply.status(201);
       return { id };
@@ -210,6 +235,8 @@ export const commentRoutes =
           actorId: notification.actorId,
           actorName: user.name,
           body: pageComment.body,
+          commentId: pageComment.id,
+          parentId: pageComment.parentId,
         })
         .from(notification)
         .innerJoin(page, eq(page.id, notification.pageId))
@@ -246,6 +273,7 @@ export const commentRoutes =
           },
           actor: r.actorId ? { id: r.actorId, name: r.actorName ?? '–' } : null,
           excerpt: text.length > 160 ? `${text.slice(0, 157)}…` : text,
+          threadId: r.parentId ?? r.commentId ?? null,
           createdAt: r.createdAt.toISOString(),
           read: r.readAt !== null,
         };

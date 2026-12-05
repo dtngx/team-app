@@ -1,43 +1,57 @@
-import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
+import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
-/** Höchstens so viele Seiten werden eingefügt. */
-const MAX_PAGES = 40;
+/** Höchstens so viele Seiten werden auf einmal eingefügt. */
+export const MAX_PAGES = 40;
 /** Längere Seitenkante der Bilder in Pixeln (scharf genug zum Hineinzoomen). */
 const TARGET = 2000;
 
 export type PdfPage = { blob: Blob; width: number; height: number };
 
-/** Seiten einer PDF als PNG-Bilder (im Browser gerendert). */
-export async function pdfToImages(
-  file: File,
-  progress: (n: number, total: number) => void,
-): Promise<{ images: PdfPage[]; truncated: boolean; max: number }> {
+const toBlob = (canvas: HTMLCanvasElement, type: string, quality?: number) =>
+  new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('png'))), type, quality),
+  );
+
+async function renderPage(pdf: PDFDocumentProxy, n: number, longSide: number) {
+  const page = await pdf.getPage(n);
+  try {
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: longSide / Math.max(base.width, base.height) });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(viewport.width);
+    canvas.height = Math.round(viewport.height);
+    await page.render({ canvas, viewport, background: '#ffffff' }).promise;
+    return canvas;
+  } finally {
+    page.cleanup();
+  }
+}
+
+/** Geöffnete PDF: Seitenzahl, kleine Vorschauen und scharfe Seitenbilder (im Browser gerendert). */
+export async function openPdf(file: File) {
   const task = getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
   const pdf = await task.promise;
-  const total = pdf.numPages;
-  const count = Math.min(total, MAX_PAGES);
-  const images: PdfPage[] = [];
-  try {
-    for (let n = 1; n <= count; n++) {
-      progress(n, count);
-      const page = await pdf.getPage(n);
-      const base = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: TARGET / Math.max(base.width, base.height) });
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(viewport.width);
-      canvas.height = Math.round(viewport.height);
-      await page.render({ canvas, viewport, background: '#ffffff' }).promise;
-      const blob = await new Promise<Blob>((resolve, reject) =>
-        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('png'))), 'image/png'),
-      );
-      images.push({ blob, width: canvas.width, height: canvas.height });
-      page.cleanup();
-    }
-  } finally {
-    await task.destroy();
-  }
-  return { images, truncated: total > MAX_PAGES, max: MAX_PAGES };
+  return {
+    pages: pdf.numPages,
+    /** Kleine Vorschau einer Seite als Objekt-URL. */
+    async thumb(n: number) {
+      const canvas = await renderPage(pdf, n, 220);
+      return URL.createObjectURL(await toBlob(canvas, 'image/jpeg', 0.8));
+    },
+    /** Seite als PNG. */
+    async render(n: number): Promise<PdfPage> {
+      const canvas = await renderPage(pdf, n, TARGET);
+      return {
+        blob: await toBlob(canvas, 'image/png'),
+        width: canvas.width,
+        height: canvas.height,
+      };
+    },
+    destroy: () => task.destroy(),
+  };
 }
+
+export type OpenPdf = Awaited<ReturnType<typeof openPdf>>;

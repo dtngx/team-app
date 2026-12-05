@@ -365,6 +365,10 @@ export const pageComment = pgTable(
       .references(() => page.id, { onDelete: 'cascade' }),
     authorId: text().references(() => user.id, { onDelete: 'set null' }),
     body: text().notNull(),
+    /** Antwort auf diesen Kommentar (Gesprächsfaden im Canvas). */
+    parentId: text().references((): AnyPgColumn => pageComment.id, { onDelete: 'cascade' }),
+    /** Ort im Canvas: Punkt, Bereich oder Elemente (CanvasAnchor). */
+    anchor: jsonb(),
     createdAt: createdAt(),
     editedAt: timestamp({ withTimezone: true }),
   },

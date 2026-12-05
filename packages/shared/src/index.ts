@@ -224,12 +224,32 @@ export const mentionPattern = /@\[([\w-]{1,64})\]/g;
 
 export const commentInput = z.object({ body: z.string().trim().min(1).max(10000) });
 
+/** Ort einer Erwähnung im Canvas: Punkt (w/h 0), Bereich oder Elemente (mit Umriss beim Anlegen). */
+export const canvasAnchor = z.object({
+  x: z.number().finite(),
+  y: z.number().finite(),
+  w: z.number().finite().min(0).default(0),
+  h: z.number().finite().min(0).default(0),
+  elements: z.array(z.string().max(64)).max(500).default([]),
+});
+export type CanvasAnchor = z.infer<typeof canvasAnchor>;
+
+/** Neuer Kommentar: optional als Antwort oder mit Ort im Canvas. */
+export const commentCreateInput = commentInput.extend({
+  parentId: z.string().max(64).optional(),
+  anchor: canvasAnchor.optional(),
+});
+
 export type CommentDto = {
   id: string;
   author: { id: string; name: string } | null;
   body: string;
   /** Namen der erwähnten Personen (für die Anzeige). */
   mentions: Record<string, string>;
+  /** Antwort auf diesen Kommentar. */
+  parentId: string | null;
+  /** Ort im Canvas. */
+  anchor: CanvasAnchor | null;
   createdAt: string;
   editedAt: string | null;
   /** Darf bearbeiten bzw. löschen. */
@@ -244,6 +264,8 @@ export type NotificationDto = {
   actor: { id: string; name: string } | null;
   /** Anfang des Kommentars, Erwähnungen als Namen. */
   excerpt: string;
+  /** Gesprächsfaden (erster Kommentar), z. B. für die Stelle im Canvas. */
+  threadId: string | null;
   createdAt: string;
   read: boolean;
 };

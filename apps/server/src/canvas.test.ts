@@ -1,4 +1,4 @@
-import type { PageVersionDto, SearchHitDto } from '@team-app/shared';
+import type { CommentDto, PageVersionDto, SearchHitDto } from '@team-app/shared';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bootstrap } from './bootstrap.js';
@@ -128,5 +128,58 @@ describe('Canvas', () => {
       payload: PNG,
     });
     expect(res2.statusCode).toBe(400);
+  });
+
+  it('Kommentare an Stellen im Canvas, mit Antworten', async () => {
+    const { id } = (
+      await send('POST', '/api/pages', kevin, { workspaceId: W, kind: 'canvas', title: 'Pins' })
+    ).json() as { id: string };
+    const anchor = { x: 10, y: 20, w: 300, h: 120, elements: ['a', 'b'] };
+    const root = await send('POST', `/api/pages/${id}/comments`, kevin, {
+      body: `Bitte prüfen @[${kevinId}]`,
+      anchor,
+    });
+    expect(root.statusCode).toBe(201);
+    const rootId = (root.json() as { id: string }).id;
+    const reply = await send('POST', `/api/pages/${id}/comments`, kevin, {
+      body: 'Erledigt',
+      parentId: rootId,
+    });
+    expect(reply.statusCode).toBe(201);
+    // Antwort auf eine Antwort und Ort an einer Antwort sind nicht erlaubt.
+    const nested = await send('POST', `/api/pages/${id}/comments`, kevin, {
+      body: 'x',
+      parentId: (reply.json() as { id: string }).id,
+    });
+    expect(nested.statusCode).toBe(400);
+    expect(
+      (
+        await send('POST', `/api/pages/${id}/comments`, kevin, {
+          body: 'x',
+          parentId: rootId,
+          anchor,
+        })
+      ).statusCode,
+    ).toBe(400);
+    const list = (await get(`/api/pages/${id}/comments`, kevin)).json() as CommentDto[];
+    expect(list).toHaveLength(2);
+    expect(list[0]!.anchor).toEqual(anchor);
+    expect(list[1]!.parentId).toBe(rootId);
+
+    // Normale Seiten haben keine Orte.
+    const { id: plain } = (await send('POST', '/api/pages', kevin, { workspaceId: W })).json() as {
+      id: string;
+    };
+    expect(
+      (await send('POST', `/api/pages/${plain}/comments`, kevin, { body: 'x', anchor })).statusCode,
+    ).toBe(400);
+
+    // Faden löschen entfernt die Antworten.
+    await t.app.inject({
+      method: 'DELETE',
+      url: `/api/comments/${rootId}`,
+      headers: { cookie: kevin, origin: PUBLIC_URL },
+    });
+    expect((await get(`/api/pages/${id}/comments`, kevin)).json()).toEqual([]);
   });
 });

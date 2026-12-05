@@ -1,4 +1,4 @@
-import type { CommentDto, NotificationDto, RefOptionDto } from '@team-app/shared';
+import type { CanvasAnchor, CommentDto, NotificationDto, RefOptionDto } from '@team-app/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api';
 import { toast } from './toast';
@@ -24,14 +24,28 @@ export const useMentionable = (pageId: string, enabled: boolean) =>
     staleTime: 60_000,
   });
 
-export function useCommentActions(pageId: string) {
+export type NewComment = { body: string; parentId?: string; anchor?: CanvasAnchor };
+
+/** Kommentare der Seite neu laden (z. B. wenn jemand anderes im Canvas kommentiert). */
+export function useRefreshComments(pageId: string) {
   const qc = useQueryClient();
-  const refresh = () => qc.invalidateQueries({ queryKey: keys.comments(pageId) });
+  return () => qc.invalidateQueries({ queryKey: keys.comments(pageId) });
+}
+
+export function useCommentActions(pageId: string, onChanged?: () => void) {
+  const qc = useQueryClient();
+  const refresh = async () => {
+    await qc.invalidateQueries({ queryKey: keys.comments(pageId) });
+    onChanged?.();
+  };
   const onError = (e: Error) => toast(e.message);
   return {
     add: useMutation({
-      mutationFn: (body: string) =>
-        api(`/api/pages/${pageId}/comments`, { method: 'POST', body: { body } }),
+      mutationFn: (input: string | NewComment) =>
+        api<{ id: string }>(`/api/pages/${pageId}/comments`, {
+          method: 'POST',
+          body: typeof input === 'string' ? { body: input } : input,
+        }),
       onError,
       onSettled: refresh,
     }),

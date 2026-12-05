@@ -9,7 +9,7 @@ import { avatarColor, initials } from '../lib/workspace';
 import { Floating } from './database/Floating';
 
 /** Text mit „@[id]“ als Teile: Text und Erwähnungen. */
-function renderBody(body: string, names: Record<string, string>, me?: string) {
+export function renderBody(body: string, names: Record<string, string>, me?: string) {
   const parts: React.ReactNode[] = [];
   let last = 0;
   for (const m of body.matchAll(mentionPattern)) {
@@ -27,7 +27,7 @@ function renderBody(body: string, names: Record<string, string>, me?: string) {
 }
 
 /** Gespeicherten Text zum Bearbeiten: „@[id]“ → „@Name“. */
-const toEditable = (c: CommentDto) =>
+export const toEditable = (c: CommentDto) =>
   c.body.replace(mentionPattern, (_, id: string) => `@${c.mentions[id] ?? t.comments.unknown}`);
 
 /** „@Name“ der gewählten Personen → „@[id]“ (längste Namen zuerst). */
@@ -39,7 +39,7 @@ function toStored(text: string, picked: Map<string, string>) {
   return out.trim();
 }
 
-function Avatar({ id, name }: { id: string; name: string }) {
+export function Avatar({ id, name }: { id: string; name: string }) {
   return (
     <span className="av" style={{ background: avatarColor(id) }} aria-hidden>
       {initials(name)}
@@ -48,7 +48,7 @@ function Avatar({ id, name }: { id: string; name: string }) {
 }
 
 /** Eingabefeld mit @Erwähnung (Auswahl der Personen, die die Seite lesen dürfen). */
-function Composer({
+export function Composer({
   pageId,
   initial = '',
   initialPicked,
@@ -56,8 +56,10 @@ function Composer({
   onSubmit,
   onCancel,
   autoFocus,
+  placeholder,
 }: {
   pageId: string;
+  placeholder?: string;
   initial?: string;
   initialPicked?: Map<string, string>;
   submitLabel: string;
@@ -144,7 +146,7 @@ function Composer({
         ref={ref}
         rows={1}
         value={text}
-        placeholder={t.comments.placeholder}
+        placeholder={placeholder ?? t.comments.placeholder}
         onFocus={() => setFocused(true)}
         onBlur={() => setTimeout(() => setQuery(null), 150)}
         onChange={(e) => {
@@ -196,7 +198,8 @@ function Composer({
 
 /** Kommentare unter einer Seite. */
 export function Comments({ pageId, canComment }: { pageId: string; canComment: boolean }) {
-  const { data: comments = [] } = useComments(pageId);
+  const { data: all = [] } = useComments(pageId);
+  const comments = all.filter((c) => !c.anchor && !c.parentId);
   const { data: me } = useMe();
   const actions = useCommentActions(pageId);
   const [editing, setEditing] = useState<string | null>(null);

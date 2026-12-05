@@ -334,7 +334,8 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
               <CanvasBoard
                 pageId={page.id}
                 editable={editable}
-                user={{ name: me?.user.name ?? '', color: userColor }}
+                canComment={atLeast(page.level, 'comment')}
+                user={{ id: me?.user.id ?? '', name: me?.user.name ?? '', color: userColor }}
                 onStatus={(s, synced) => setStatus({ s, synced })}
                 onPeers={setPeers}
                 onPreview={(png) => void savePreview(page.id, png)}
