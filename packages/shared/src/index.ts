@@ -83,3 +83,130 @@ export type AuditDto = {
   details: Record<string, unknown> | null;
 };
 export type ConfigDto = { microsoft: boolean };
+
+/* ------------------------------------------------------------------ */
+/* Wiki                                                               */
+/* ------------------------------------------------------------------ */
+
+/** Rechte an einer Seite, aufsteigend; jede Stufe schließt die vorherige ein. */
+export const pageLevels = ['read', 'comment', 'edit', 'full'] as const;
+export type PageLevel = (typeof pageLevels)[number];
+export type PageAccessLevel = PageLevel | 'none';
+export const levelRank: Record<PageAccessLevel, number> = {
+  none: 0,
+  read: 1,
+  comment: 2,
+  edit: 3,
+  full: 4,
+};
+export const atLeast = (level: PageAccessLevel, min: PageLevel) =>
+  levelRank[level] >= levelRank[min];
+
+export const subjectTypes = ['workspace', 'user'] as const;
+export type SubjectType = (typeof subjectTypes)[number];
+
+const pageTitle = z.string().max(200);
+const pageIcon = z.string().max(16).nullable();
+
+export const createPageInput = z.object({
+  workspaceId: z.string().min(1),
+  parentId: z.string().min(1).nullable().default(null),
+  /** Persönliche Seite („Meine Seiten“), nur ohne übergeordnete Seite. */
+  private: z.boolean().default(false),
+  title: pageTitle.default(''),
+  icon: pageIcon.default(null),
+});
+export const updatePageInput = z.object({ title: pageTitle.optional(), icon: pageIcon.optional() });
+export const movePageInput = z.object({
+  parentId: z.string().min(1).nullable(),
+  /** Nur ohne parentId: true = in „Meine Seiten“, false = in den Workspace. */
+  private: z.boolean().default(false),
+  position: z.number().finite(),
+});
+export const pageGrantInput = z.object({
+  subjectType: z.enum(subjectTypes),
+  subjectId: z.string().min(1),
+  level: z.enum(pageLevels),
+});
+export const updateAccessInput = z.object({
+  restricted: z.boolean(),
+  grants: z.array(pageGrantInput).max(100),
+});
+
+export type PageNodeDto = {
+  id: string;
+  workspaceId: string;
+  parentId: string | null;
+  title: string;
+  icon: string | null;
+  position: number;
+  private: boolean;
+  restricted: boolean;
+  /** Hat Freigaben an andere Workspaces oder Personen. */
+  shared: boolean;
+  level: PageLevel;
+  updatedAt: string;
+};
+export type PageTreeDto = {
+  /** Seiten des Workspaces und „Meine Seiten“. */
+  pages: PageNodeDto[];
+  /** Seiten aus anderen Workspaces, die mit dir oder diesem Workspace geteilt sind. */
+  shared: (PageNodeDto & { workspaceName: string })[];
+};
+export type PageCrumbDto = { id: string; title: string; icon: string | null };
+export type PageDto = PageNodeDto & {
+  workspaceName: string;
+  crumbs: PageCrumbDto[];
+  createdBy: string | null;
+  updatedBy: string | null;
+  createdAt: string;
+};
+export type PageGrantDto = {
+  subjectType: SubjectType;
+  subjectId: string;
+  name: string;
+  detail: string | null;
+  level: PageLevel;
+  /** Von einer übergeordneten Seite geerbt (hier nicht änderbar). */
+  inheritedFrom: PageCrumbDto | null;
+};
+export type PageAccessDto = {
+  restricted: boolean;
+  /** Eine übergeordnete Seite ist eingeschränkt. */
+  restrictedAbove: boolean;
+  private: boolean;
+  workspaceName: string;
+  grants: PageGrantDto[];
+  candidates: {
+    workspaces: { id: string; name: string }[];
+    users: { id: string; name: string; email: string }[];
+  };
+};
+export type PageVersionDto = { id: string; createdAt: string; authors: string[] };
+export type PageVersionDetailDto = PageVersionDto & {
+  title: string;
+  content: Record<string, unknown>;
+};
+export type TrashItemDto = {
+  id: string;
+  title: string;
+  icon: string | null;
+  deletedAt: string;
+  deletedBy: string | null;
+  purgeAt: string;
+};
+export type SearchHitDto = {
+  id: string;
+  title: string;
+  icon: string | null;
+  workspaceId: string;
+  workspaceName: string;
+  snippet: string;
+};
+export type RecentPageDto = PageCrumbDto & {
+  workspaceId: string;
+  updatedAt: string;
+  updatedBy: string | null;
+};
+export type FileDto = { id: string; url: string; name: string; mime: string; size: number };
+export type UpdateAccessInput = z.input<typeof updateAccessInput>;

@@ -3,6 +3,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   Outlet,
   redirect,
 } from '@tanstack/react-router';
@@ -16,6 +17,7 @@ import { MembersPage } from './pages/Members';
 import { SignInPage } from './pages/SignIn';
 import { StartPage } from './pages/Start';
 import { TwoFactorSetupPage } from './pages/TwoFactorSetup';
+import { TrashPage } from './pages/Trash';
 import { TwoFactorVerifyPage } from './pages/TwoFactorVerify';
 import { WorkspaceSettingsPage } from './pages/WorkspaceSettings';
 
@@ -81,6 +83,17 @@ const wsSettingsRoute = createRoute({
   path: '/w/$id/einstellungen',
   component: WorkspaceSettingsPage,
 });
+const pageRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/w/$id/seite/$pageId',
+  // Editor erst laden, wenn eine Seite geöffnet wird.
+  component: lazyRouteComponent(() => import('./pages/PageView'), 'PageViewPage'),
+});
+const trashRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/w/$id/papierkorb',
+  component: TrashPage,
+});
 const adminRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/verwaltung',
@@ -102,7 +115,15 @@ const routeTree = rootRoute.addChildren([
   verifyRoute,
   invitationRoute,
   twoFactorSetupRoute,
-  appRoute.addChildren([startRoute, membersRoute, wsSettingsRoute, adminRoute, accountRoute]),
+  appRoute.addChildren([
+    startRoute,
+    pageRoute,
+    trashRoute,
+    membersRoute,
+    wsSettingsRoute,
+    adminRoute,
+    accountRoute,
+  ]),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent' });

@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  customType,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -9,6 +11,7 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
 const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
@@ -182,4 +185,112 @@ export const auditLog = pgTable(
     details: jsonb().$type<Record<string, unknown>>(),
   },
   (t) => [index().on(t.at)],
+);
+
+/* ------------------------------------------------------------------ */
+/* Wiki: Seiten, Rechte, Versionen, Dateien                           */
+/* ------------------------------------------------------------------ */
+
+const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
+  dataType: () => 'bytea',
+  toDriver: (v) => Buffer.from(v),
+  fromDriver: (v) => new Uint8Array(v),
+});
+
+/**
+ * Seite im Seitenbaum eines Workspaces. Der Inhalt liegt als Yjs-Dokument vor
+ * (Echtzeit-Bearbeitung); content_text ist eine Klartext-Kopie für die Suche.
+ */
+export const page = pgTable(
+  'page',
+  {
+    id: text().primaryKey(),
+    workspaceId: text()
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    parentId: text().references((): AnyPgColumn => page.id, { onDelete: 'cascade' }),
+    /** Gesetzt bei persönlichen Seiten („Meine Seiten“); Unterseiten erben das. */
+    ownerId: text().references(() => user.id, { onDelete: 'cascade' }),
+    title: text().notNull().default(''),
+    icon: text(),
+    position: doublePrecision().notNull().default(0),
+    /** Eingeschränkt: Workspace-Mitglieder haben hier (und darunter) keinen Standardzugriff. */
+    restricted: boolean().notNull().default(false),
+    ydoc: bytea(),
+    contentText: text().notNull().default(''),
+    createdById: text().references(() => user.id, { onDelete: 'set null' }),
+    updatedById: text().references(() => user.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    /** Papierkorb: nach 30 Tagen endgültig gelöscht. */
+    deletedAt: timestamp({ withTimezone: true }),
+    deletedById: text().references(() => user.id, { onDelete: 'set null' }),
+  },
+  (t) => [
+    index().on(t.workspaceId),
+    index().on(t.parentId),
+    index('page_search').using(
+      'gin',
+      sql`to_tsvector('german', ${t.title} || ' ' || ${t.contentText})`,
+    ),
+  ],
+);
+
+/** Recht an einer Seite für einen Workspace oder eine Person; gilt auch für Unterseiten. */
+export const pagePermission = pgTable(
+  'page_permission',
+  {
+    pageId: text()
+      .notNull()
+      .references(() => page.id, { onDelete: 'cascade' }),
+    /** 'workspace' | 'user' */
+    subjectType: text().notNull(),
+    subjectId: text().notNull(),
+    /** 'read' | 'comment' | 'edit' | 'full' */
+    level: text().notNull(),
+    createdById: text().references(() => user.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.pageId, t.subjectType, t.subjectId] }),
+    index().on(t.subjectType, t.subjectId),
+  ],
+);
+
+/** Gespeicherter Stand einer Seite (automatisch beim Bearbeiten). */
+export const pageVersion = pgTable(
+  'page_version',
+  {
+    id: text().primaryKey(),
+    pageId: text()
+      .notNull()
+      .references(() => page.id, { onDelete: 'cascade' }),
+    title: text().notNull(),
+    content: jsonb().$type<Record<string, unknown>>().notNull(),
+    /** Personen, die seit dem letzten Stand bearbeitet haben. */
+    authorIds: jsonb()
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.pageId, t.createdAt)],
+);
+
+/** Hochgeladene Datei (Bild, PDF …), liegt im Datenordner. */
+export const file = pgTable(
+  'file',
+  {
+    id: text().primaryKey(),
+    workspaceId: text()
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    pageId: text().references(() => page.id, { onDelete: 'set null' }),
+    name: text().notNull(),
+    mime: text().notNull(),
+    size: integer().notNull(),
+    createdById: text().references(() => user.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.pageId)],
 );

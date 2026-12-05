@@ -1,20 +1,58 @@
-import { useNavigate } from '@tanstack/react-router';
-import { Info } from 'lucide-react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { Info, Plus } from 'lucide-react';
+import { PageIcon } from '../components/PageTree';
 import { useWorkspace } from '../components/Shell';
 import { t } from '../i18n';
+import { usePageActions, useRecent } from '../lib/pages';
 import { useMe } from '../lib/queries';
+import { ago } from '../lib/time';
 import { initials } from '../lib/workspace';
 
 export function StartPage() {
   const { data: me } = useMe();
   const { current, select } = useWorkspace();
   const navigate = useNavigate();
+  const { data: recent } = useRecent(current?.id);
+  const { create } = usePageActions(current?.id);
   if (!me) return null;
+
+  const newPage = async () => {
+    if (!current) return;
+    const node = await create.mutateAsync({});
+    await navigate({ to: '/w/$id/seite/$pageId', params: { id: current.id, pageId: node.id } });
+  };
 
   return (
     <div className="wrap">
       <h1 className="h1">{t.start.hello(me.user.name)}</h1>
       <p className="sub">{t.start.today(current?.name ?? t.nav.noWorkspace)}</p>
+
+      {current && (
+        <>
+          <div className="h2-row">
+            <h2 className="h2">{t.start.recent}</h2>
+            <button className="btn sm" onClick={() => void newPage()}>
+              <Plus size={14} />
+              {t.wiki.newPage}
+            </button>
+          </div>
+          {recent && recent.length === 0 && <p className="muted">{t.start.noRecent}</p>}
+          <div className="recent">
+            {recent?.map((p) => (
+              <Link
+                key={p.id}
+                to="/w/$id/seite/$pageId"
+                params={{ id: p.workspaceId, pageId: p.id }}
+                className="recent-card"
+              >
+                <PageIcon icon={p.icon} size={20} />
+                <span className="recent-title">{p.title || t.wiki.untitled}</span>
+                <small>{t.wiki.edited(ago(p.updatedAt), p.updatedBy)}</small>
+              </Link>
+            ))}
+          </div>
+        </>
+      )}
 
       <h2 className="h2">{t.start.yourWorkspaces}</h2>
       {me.workspaces.length === 0 ? (
@@ -25,10 +63,7 @@ export function StartPage() {
             <button
               key={w.id}
               className="ws-card"
-              onClick={() => {
-                select(w.id);
-                void navigate({ to: '/w/$id/mitglieder', params: { id: w.id } });
-              }}
+              onClick={() => select(w.id)}
               style={w.id === current?.id ? { borderColor: 'var(--accent)' } : undefined}
             >
               <span className="logo">{initials(w.name).slice(0, 1)}</span>

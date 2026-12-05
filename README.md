@@ -3,8 +3,9 @@
 Selbst gehostete Arbeits-App für KEKS ARCHITEKTEN, Invention Architekten, studio T und das gemeinsame Büro E2:
 Wiki, Datenbanken, Projekte, Zeiten, Kalender, Räume, Kosten und Canvas in einer Oberfläche (Aufbau in Phasen).
 
-**Stand: Grundgerüst (Schritt 3).** Anmeldung (Microsoft 365 oder E-Mail/Passwort mit Pflicht-2FA),
+**Stand: Wiki (Schritt 4).** Anmeldung (Microsoft 365 oder E-Mail/Passwort mit Pflicht-2FA),
 Einladungen, Workspaces mit Rollen, Verwaltung, Protokoll, Docker-Stack mit täglicher Sicherung.
+Seiten mit Seitenbaum, Echtzeit-Bearbeitung, Bildern und Dateien, Freigaben, Verlauf, Papierkorb und Volltextsuche.
 
 ## Aufbau
 

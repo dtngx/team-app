@@ -1,0 +1,104 @@
+import { Hocuspocus } from '@hocuspocus/server';
+import { atLeast } from '@team-app/shared';
+import { desc, eq } from 'drizzle-orm';
+import * as Y from 'yjs';
+import type { Db } from '../db/client.js';
+import { page, pageVersion } from '../db/schema.js';
+import type { CurrentUser } from './access.js';
+import { newId } from './ids.js';
+import { requirePage } from './pages.js';
+import { jsonToText, ydocToJson } from './ydoc.js';
+
+/** Abstand, in dem beim Bearbeiten automatisch eine Version entsteht. */
+export const VERSION_INTERVAL_MS = 10 * 60 * 1000;
+
+export type CollabContext = { user?: CurrentUser };
+
+/**
+ * Echtzeit-Bearbeitung von Seiten (Yjs über WebSocket).
+ * Dokumentname = Seiten-ID. Speichern spätestens alle 10 s, Versionen alle 10 Minuten
+ * und wenn die letzte Person die Seite verlässt.
+ */
+export function createCollab(db: Db, log: (msg: string, err?: unknown) => void) {
+  /** Wer seit der letzten Version an einer Seite gearbeitet hat. */
+  const authors = new Map<string, Set<string>>();
+
+  return new Hocuspocus<CollabContext>({
+    name: 'team-app',
+    quiet: true,
+    debounce: 2000,
+    maxDebounce: 10000,
+    unloadImmediately: true,
+
+    async onAuthenticate({ context, documentName, connectionConfig }) {
+      if (!context.user) throw new Error('unauthenticated');
+      const access = await requirePage(db, context.user, documentName, 'read');
+      connectionConfig.readOnly = !atLeast(access.level, 'edit');
+      return context;
+    },
+
+    async onLoadDocument({ document, documentName }) {
+      const [row] = await db
+        .select({ ydoc: page.ydoc })
+        .from(page)
+        .where(eq(page.id, documentName));
+      if (row?.ydoc) Y.applyUpdate(document, row.ydoc);
+      return document;
+    },
+
+    async onChange({ documentName, context }) {
+      const userId = context?.user?.id;
+      if (!userId) return;
+      const set = authors.get(documentName) ?? new Set<string>();
+      set.add(userId);
+      authors.set(documentName, set);
+    },
+
+    async onStoreDocument({ document, documentName, lastContext, clientsCount }) {
+      try {
+        const json = ydocToJson(document);
+        const set = authors.get(documentName);
+        const lastAuthor = set ? [...set].at(-1) : lastContext?.user?.id;
+        await db
+          .update(page)
+          .set({
+            ydoc: Y.encodeStateAsUpdate(document),
+            contentText: jsonToText(json),
+            updatedAt: new Date(),
+            ...(lastAuthor ? { updatedById: lastAuthor } : {}),
+          })
+          .where(eq(page.id, documentName));
+
+        if (!set?.size) return;
+        const [last] = await db
+          .select({ createdAt: pageVersion.createdAt })
+          .from(pageVersion)
+          .where(eq(pageVersion.pageId, documentName))
+          .orderBy(desc(pageVersion.createdAt))
+          .limit(1);
+        const due =
+          !last ||
+          Date.now() - last.createdAt.getTime() >= VERSION_INTERVAL_MS ||
+          clientsCount === 0;
+        if (!due) return;
+        const [p] = await db
+          .select({ title: page.title })
+          .from(page)
+          .where(eq(page.id, documentName));
+        await db.insert(pageVersion).values({
+          id: newId(),
+          pageId: documentName,
+          title: p?.title ?? '',
+          content: json,
+          authorIds: [...set],
+        });
+        authors.delete(documentName);
+      } catch (err) {
+        log(`Seite ${documentName} konnte nicht gespeichert werden`, err);
+        throw err;
+      }
+    },
+  });
+}
+
+export type Collab = ReturnType<typeof createCollab>;

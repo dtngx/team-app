@@ -1,13 +1,18 @@
+import fastifyMultipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
+import fastifyWebsocket from '@fastify/websocket';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Auth } from './auth.js';
 import type { Db } from './db/client.js';
 import type { Env } from './env.js';
-import { HttpError, loadCurrentUser, type CurrentUser } from './lib/access.js';
+import { HttpError, loadCurrentUser, toHeaders, type CurrentUser } from './lib/access.js';
+import { createCollab } from './lib/collab.js';
 import { adminRoutes } from './routes/admin.js';
+import { fileRoutes } from './routes/files.js';
 import { invitationRoutes } from './routes/invitations.js';
 import { meRoutes } from './routes/me.js';
+import { pageRoutes } from './routes/pages.js';
 import { workspaceRoutes } from './routes/workspaces.js';
 
 declare module 'fastify' {
@@ -99,6 +104,46 @@ export async function buildApp(ctx: AppContext) {
   await app.register(workspaceRoutes(ctx, requireUser()), { prefix: '/api/workspaces' });
   await app.register(adminRoutes(ctx, requireUser()), { prefix: '/api/admin' });
 
+  /* Wiki: Seiten, Dateien und Echtzeit-Bearbeitung */
+  const collab = createCollab(db, (msg, err) => app.log.error({ err }, msg));
+  await app.register(fastifyMultipart);
+  await app.register(fastifyWebsocket, { options: { maxPayload: 16 * 1024 * 1024 } });
+  await app.register(pageRoutes(ctx, requireUser(), collab), { prefix: '/api' });
+  await app.register(fileRoutes(ctx, requireUser()), { prefix: '/api' });
+
+  app.get(
+    '/api/collab',
+    {
+      websocket: true,
+      preValidation: async (request) => {
+        // Schutz vor fremden Seiten, die eine Verbindung im Namen der Person öffnen.
+        if (request.headers.origin !== publicOrigin) {
+          throw new HttpError(403, 'forbidden', 'Ungültige Herkunft.');
+        }
+        await requireUser()(request);
+      },
+    },
+    (socket, request) => {
+      const fetchRequest = new Request(new URL(request.url, publicOrigin), {
+        headers: toHeaders(request.headers),
+      });
+      const connection = collab.handleConnection(socket, fetchRequest, {
+        user: request.currentUser,
+      });
+      socket.on('message', (data: Buffer) => connection.handleMessage(new Uint8Array(data)));
+      socket.on('pong', () => connection.touch());
+      socket.on('close', (code: number, reason: Buffer) =>
+        connection.handleClose({ code, reason: reason.toString() } as unknown as Parameters<
+          typeof connection.handleClose
+        >[0]),
+      );
+    },
+  );
+  app.addHook('onClose', async () => {
+    collab.flushPendingStores();
+    collab.closeConnections();
+  });
+
   /* Gebaute Web-Oberfläche ausliefern; unbekannte Pfade landen in der App. */
   if (env.WEB_DIST) {
     await app.register(fastifyStatic, { root: env.WEB_DIST, wildcard: false });
@@ -114,11 +159,7 @@ export async function buildApp(ctx: AppContext) {
 }
 
 function toFetchRequest(request: FastifyRequest, origin: string): Request {
-  const headers = new Headers();
-  for (const [key, value] of Object.entries(request.headers)) {
-    if (value === undefined) continue;
-    headers.set(key, Array.isArray(value) ? value.join(', ') : String(value));
-  }
+  const headers = toHeaders(request.headers);
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD' && request.body != null;
   return new Request(new URL(request.url, origin), {
     method: request.method,
