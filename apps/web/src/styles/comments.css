@@ -71,16 +71,6 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.mention {
-  padding: 0 3px;
-  border-radius: 4px;
-  background: color-mix(in oklch, var(--accent) 11%, transparent);
-  color: var(--accent);
-  font-weight: 500;
-}
-.mention.me {
-  background: color-mix(in oklch, var(--accent) 20%, transparent);
-}
 
 /* Eingabe */
 .comment.new {

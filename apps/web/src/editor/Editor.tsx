@@ -33,6 +33,7 @@ import {
   SlashCommand,
   type EditorCtx,
 } from './extensions';
+import { Mention, MentionSuggest } from './mention';
 
 export type Peer = { clientId: number; name: string; color: string };
 export type CollabStatus = 'connecting' | 'connected' | 'disconnected';
@@ -132,6 +133,8 @@ const CollabEditor = forwardRef<EditorHandle, Props & { doc: Y.Doc; provider: Ho
         FileDrop.configure({ ctx }),
         SlashCommand.configure({ ctx }),
         PageLinkSuggest,
+        Mention,
+        MentionSuggest.configure({ pageId: ctx.pageId }),
         Collaboration.configure({ document: doc }),
         CollaborationCaret.configure({ provider, user }),
       ],

@@ -1,6 +1,6 @@
 {
-  "id": "bb11fbc5-927f-4b8c-ab4f-c86a7c1c08d6",
-  "prevId": "4448660c-e7ec-4d37-babf-2d35f0e3fe38",
+  "id": "c26d732f-cde3-4e13-a6c3-dc6730dc1e22",
+  "prevId": "f270aedc-c794-4746-8312-b514ea3a78fb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1721,6 +1721,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "via": {
+          "name": "via",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "actor_id": {
           "name": "actor_id",
           "type": "text",
@@ -2501,6 +2507,115 @@
         }
       },
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.page_mention": {
+      "name": "page_mention",
+      "schema": "",
+      "columns": {
+        "source_id": {
+          "name": "source_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_kind": {
+          "name": "target_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_id": {
+          "name": "target_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "via": {
+          "name": "via",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by_id": {
+          "name": "created_by_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "page_mention_target_kind_target_id_index": {
+          "name": "page_mention_target_kind_target_id_index",
+          "columns": [
+            {
+              "expression": "target_kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "target_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "page_mention_source_id_page_id_fk": {
+          "name": "page_mention_source_id_page_id_fk",
+          "tableFrom": "page_mention",
+          "tableTo": "page",
+          "columnsFrom": [
+            "source_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "page_mention_created_by_id_user_id_fk": {
+          "name": "page_mention_created_by_id_user_id_fk",
+          "tableFrom": "page_mention",
+          "tableTo": "user",
+          "columnsFrom": [
+            "created_by_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "page_mention_source_id_target_kind_target_id_via_pk": {
+          "name": "page_mention_source_id_target_kind_target_id_via_pk",
+          "columns": [
+            "source_id",
+            "target_kind",
+            "target_id",
+            "via"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

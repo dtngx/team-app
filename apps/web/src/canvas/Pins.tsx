@@ -1,7 +1,8 @@
 import type { CanvasAnchor, CommentDto } from '@team-app/shared';
 import { AtSign, ExternalLink, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { Avatar, Composer, renderBody } from '../components/Comments';
+import { Avatar, Composer } from '../components/Comments';
+import { MentionText } from '../components/Mention';
 import { t } from '../i18n';
 import { useCommentActions } from '../lib/comments';
 import { ago } from '../lib/time';
@@ -309,7 +310,9 @@ export function Pins(props: Props) {
                       </button>
                     )}
                   </div>
-                  <p className="comment-body">{renderBody(c.body, c.mentions, props.me?.id)}</p>
+                  <p className="comment-body">
+                    <MentionText text={c.body} refs={c.mentions} />
+                  </p>
                 </div>
               </article>
             ))}

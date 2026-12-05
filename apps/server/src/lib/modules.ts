@@ -1,11 +1,12 @@
-import type {
-  Choice,
-  OptionColor,
-  FieldOptions,
-  FieldType,
-  ModuleKey,
-  ViewConfig,
-  ViewType,
+import {
+  defaultViewConfig,
+  type Choice,
+  type OptionColor,
+  type FieldOptions,
+  type FieldType,
+  type ModuleKey,
+  type ViewConfig,
+  type ViewType,
 } from '@team-app/shared';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
@@ -199,14 +200,7 @@ export const MODULES: Record<
 /** Gegenfelder, die in einem anderen Modul entstehen, dort in Ansichten ausblenden. */
 const HIDE_REVERSE = new Set(['aufgaben']);
 
-const emptyConfig: ViewConfig = {
-  filters: [],
-  sorts: [],
-  groupBy: null,
-  hidden: [],
-  order: [],
-  widths: {},
-};
+const emptyConfig: ViewConfig = defaultViewConfig();
 
 async function find(db: Db, workspaceId: string, module: ModuleKey) {
   const [row] = await db

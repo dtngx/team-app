@@ -13,6 +13,7 @@ import {
   ArrowUpRight,
   AtSign,
   Calendar,
+  CalendarRange,
   Check,
   CircleChevronDown,
   Clock,
@@ -20,6 +21,7 @@ import {
   Link as LinkIcon,
   List,
   Lock,
+  Mail,
   Phone,
   Plus,
   Sigma,
@@ -39,18 +41,22 @@ import { usePeople, useRowTitles } from '../../lib/database';
 import { displayText, nextColor } from '../../lib/dbview';
 import { avatarColor, initials } from '../../lib/workspace';
 import { Floating } from './Floating';
+import { matchOptions, MentionChip, MentionInput, MentionList, MentionText } from '../Mention';
+import { useMentionOptions } from '../../lib/mentions';
 
 export const FIELD_ICONS: Record<FieldType, LucideIcon> = {
   title: Type,
   text: AlignLeft,
   number: Hash,
   date: Calendar,
+  dateRange: CalendarRange,
   select: CircleChevronDown,
   multiSelect: List,
   person: User,
+  mention: AtSign,
   checkbox: SquareCheck,
   url: LinkIcon,
-  email: AtSign,
+  email: Mail,
   phone: Phone,
   relation: ArrowUpRight,
   rollup: Sigma,
@@ -175,6 +181,14 @@ export function CellView({
         );
       }
       return <Person id={cell.v[0]!.id} name={cell.v[0]!.name} />;
+    case 'mentions':
+      return (
+        <span className="chips">
+          {cell.v.map((r) => (
+            <MentionChip key={r.key} r={r} />
+          ))}
+        </span>
+      );
     case 'list':
       return <span className="cell-list">{cell.v.join(', ')}</span>;
     case 'number':
@@ -211,7 +225,21 @@ export function CellView({
           </a>
         );
       }
-      return <span className="cell-text">{cell.v}</span>;
+      return (
+        <span className="cell-text">
+          {cell.m ? <MentionText text={cell.v} refs={cell.m} /> : cell.v}
+        </span>
+      );
+    case 'date':
+      return cell.end ? (
+        <span className="cell-range">
+          {displayText(field, { t: 'date', v: cell.v })}
+          <span className="range-sep">–</span>
+          {displayText(field, { t: 'date', v: cell.end })}
+        </span>
+      ) : (
+        <span>{displayText(field, cell)}</span>
+      );
     default:
       return <span>{displayText(field, cell)}</span>;
   }
@@ -247,12 +275,20 @@ export function editText(field: FieldDto, row: RowDto): string {
   if (!c) return '';
   if (c.t === 'number') return String(c.v).replace('.', ',');
   if (c.t === 'text') return c.v;
-  if (c.t === 'date') return c.v;
+  if (c.t === 'date') return c.end ? `${c.v}/${c.end}` : c.v;
   return '';
 }
 
 export const inlineTypes: FieldType[] = ['title', 'text', 'number', 'url', 'email', 'phone'];
-export const popoverTypes: FieldType[] = ['date', 'select', 'multiSelect', 'person', 'relation'];
+export const popoverTypes: FieldType[] = [
+  'date',
+  'dateRange',
+  'select',
+  'multiSelect',
+  'person',
+  'relation',
+  'mention',
+];
 
 /* ------------------------------------------------------------------ */
 /* Editoren                                                           */
@@ -282,6 +318,33 @@ export function TextEditor({ field, row, anchor, onClose, onChange }: EditorProp
     onClose();
   };
   const multiline = field.type === 'text' || field.type === 'title';
+  if (field.type === 'text') {
+    const c = row.cells[field.id];
+    return (
+      <Floating anchor={anchor} onClose={commit} cover width="anchor" className="cell-editor">
+        <MentionInput
+          autoFocus
+          className="cell-input"
+          rows={1}
+          pageId={row.id}
+          initial={c?.t === 'text' ? c.v : ''}
+          refs={c?.t === 'text' ? c.m : undefined}
+          onFocus={(e) => e.currentTarget.select()}
+          onChange={(stored) => setValue(stored)}
+          onKey={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              commit();
+            }
+            if (e.key === 'Escape') {
+              done.current = true;
+              onClose();
+            }
+          }}
+        />
+      </Floating>
+    );
+  }
   return (
     <Floating anchor={anchor} onClose={commit} cover width="anchor" className="cell-editor">
       {multiline ? (
@@ -578,10 +641,149 @@ function RelationEditor({ field, row, anchor, onClose, onChange }: EditorProps) 
   );
 }
 
+const isoDay = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Zeitraum: Beginn und Ende. */
+function DateRangeEditor({ field, row, anchor, onClose, onChange }: EditorProps) {
+  const c = row.cells[field.id];
+  const [start, setStart] = useState(c?.t === 'date' ? c.v.slice(0, 10) : '');
+  const [end, setEnd] = useState(c?.t === 'date' ? (c.end ?? c.v).slice(0, 10) : '');
+  const save = (a: string, b: string) => {
+    setStart(a);
+    setEnd(b);
+    if (!a && !b) onChange(null);
+    else if (a && b) onChange(`${a}/${b}`);
+    else onChange(a || b);
+  };
+  const today = new Date();
+  const days = (n: number) => {
+    const d = new Date(today);
+    d.setDate(d.getDate() + n);
+    return isoDay(d);
+  };
+  return (
+    <Floating anchor={anchor} onClose={onClose} width={300} className="pad-pop range-pop">
+      <div className="range-fields">
+        <label>
+          <span>{t.db.rangeStart}</span>
+          <input
+            autoFocus
+            className="input sm"
+            type="date"
+            value={start}
+            onChange={(e) => {
+              const a = e.target.value;
+              save(a, end && a > end ? a : end || a);
+            }}
+          />
+        </label>
+        <label>
+          <span>{t.db.rangeEnd}</span>
+          <input
+            className="input sm"
+            type="date"
+            value={end}
+            min={start || undefined}
+            onChange={(e) => save(start || e.target.value, e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && onClose()}
+          />
+        </label>
+      </div>
+      <div className="pop-actions">
+        <button className="btn ghost sm" onClick={() => save(days(0), days(6))}>
+          {t.db.timeline.scales.woche}
+        </button>
+        <button className="btn ghost sm" onClick={() => save(days(0), days(29))}>
+          {t.db.timeline.scales.monat}
+        </button>
+        <button
+          className="btn ghost sm"
+          onClick={() => (save('', ''), onClose())}
+          disabled={!start && !end}
+        >
+          {t.db.clear}
+        </button>
+      </div>
+    </Floating>
+  );
+}
+
+/** Erwähnung: Personen und Seiten/Einträge suchen und wählen. */
+function MentionEditor({ field, row, anchor, onClose, onChange }: EditorProps) {
+  const c = row.cells[field.id];
+  const [selected, setSelected] = useState(c?.t === 'mentions' ? c.v : []);
+  const [q, setQ] = useState('');
+  const [active, setActive] = useState(0);
+  const { data = [], isFetching } = useMentionOptions(row.id, q);
+  const items = matchOptions(data, q).filter((o) => !selected.some((s) => s.key === o.key));
+  const commit = (next: typeof selected) => {
+    setSelected(next);
+    onChange(next.map((s) => s.key));
+  };
+  const pick = (i: number) => {
+    const o = items[i];
+    if (!o) return;
+    commit([
+      ...selected,
+      {
+        key: o.key,
+        kind: o.kind,
+        id: o.id,
+        name: o.name,
+        icon: o.icon,
+        workspaceId: o.workspaceId,
+      },
+    ]);
+    setQ('');
+    setActive(0);
+  };
+  return (
+    <Floating anchor={anchor} onClose={onClose} width={320} className="pick">
+      <div className="pick-head">
+        {selected.map((r) => (
+          <Chip
+            key={r.key}
+            name={r.kind === 'person' ? `@${r.name}` : r.name}
+            onRemove={() => commit(selected.filter((s) => s.key !== r.key))}
+          />
+        ))}
+        <input
+          autoFocus
+          className="pick-input"
+          placeholder={selected.length ? '' : t.db.mentionSearch}
+          value={q}
+          onChange={(e) => (setQ(e.target.value), setActive(0))}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown')
+              (e.preventDefault(), setActive((a) => Math.min(a + 1, items.length - 1)));
+            if (e.key === 'ArrowUp') (e.preventDefault(), setActive((a) => Math.max(a - 1, 0)));
+            if (e.key === 'Enter') (e.preventDefault(), pick(active));
+            if (e.key === 'Backspace' && !q && selected.length) commit(selected.slice(0, -1));
+          }}
+        />
+      </div>
+      <div className="pick-list">
+        <MentionList
+          items={items}
+          active={active}
+          loading={isFetching}
+          onPick={(o) => pick(items.indexOf(o))}
+          onHover={setActive}
+        />
+      </div>
+    </Floating>
+  );
+}
+
 export function CellEditor(props: EditorProps) {
   switch (props.field.type) {
     case 'date':
       return <DateEditor {...props} />;
+    case 'dateRange':
+      return <DateRangeEditor {...props} />;
+    case 'mention':
+      return <MentionEditor {...props} />;
     case 'select':
     case 'multiSelect':
       return <SelectEditor {...props} />;

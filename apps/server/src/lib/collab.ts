@@ -6,6 +6,7 @@ import type { Db } from '../db/client.js';
 import { page, pageVersion } from '../db/schema.js';
 import type { CurrentUser } from './access.js';
 import { newId } from './ids.js';
+import { docMentionKeys, syncMentions } from './mentions.js';
 import { requirePage } from './pages.js';
 import { canvasText, jsonToText, ydocToJson } from './ydoc.js';
 
@@ -73,6 +74,8 @@ export function createCollab(db: Db, log: (msg: string, err?: unknown) => void) 
             ...(lastAuthor ? { updatedById: lastAuthor } : {}),
           })
           .where(eq(page.id, documentName));
+        // Erwähnungen und Seitenlinks merken; neu Erwähnte benachrichtigen.
+        await syncMentions(db, documentName, 'doc', docMentionKeys(json), lastAuthor ?? null);
 
         // Canvas: keine Versionen (die Versionsansicht kennt nur Seiteninhalt).
         if (canvas) {
