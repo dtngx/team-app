@@ -1,4 +1,4 @@
-import { atLeast, type ModuleKey, type WorkspaceRole } from '@team-app/shared';
+import { atLeast, type ModuleKey, type TimeProjectDto, type WorkspaceRole } from '@team-app/shared';
 import { and, inArray, isNull } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { dbField, page, workspace } from '../db/schema.js';
@@ -86,3 +86,22 @@ export async function moduleRows(
 /** Wert eines Auswahlfelds (einzeln gespeichert oder als Liste). */
 export const selectValue = (v: unknown) =>
   typeof v === 'string' ? v : Array.isArray(v) && typeof v[0] === 'string' ? v[0] : null;
+
+/** Projekte zur Auswahl (Zeiten, Termine): eigene und hierher geteilte, die die Person lesen darf. */
+export async function projectOptions(
+  db: Db,
+  me: { id: string },
+  wsId: string,
+  role: WorkspaceRole,
+): Promise<TimeProjectDto[]> {
+  const rows = await moduleRows(db, me.id, wsId, role, 'projekte');
+  return rows.map((p) => ({
+    id: p.id,
+    title: p.title,
+    icon: p.icon,
+    nummer: typeof p.values.nummer === 'string' ? p.values.nummer : '',
+    workspaceId: p.workspaceId,
+    workspaceName: p.workspaceName,
+    done: ['abgeschlossen', 'verloren'].includes(selectValue(p.values.status) ?? ''),
+  }));
+}

@@ -17,7 +17,7 @@ import { activity, timeEntry, user } from '../db/schema.js';
 import { getRole, HttpError, type CurrentUser } from '../lib/access.js';
 import { newId } from '../lib/ids.js';
 import { ensureModule } from '../lib/modules.js';
-import { moduleRows, selectValue } from '../lib/moduleRows.js';
+import { projectOptions } from '../lib/moduleRows.js';
 import { current, type Guard } from './types.js';
 
 type WsParams = { Params: { id: string } };
@@ -49,19 +49,7 @@ async function role(db: Db, me: CurrentUser, wsId: string): Promise<WorkspaceRol
   return r;
 }
 
-/** Projekte zur Auswahl: eigene und hierher geteilte, die die Person lesen darf. */
-async function projectsFor(db: Db, me: CurrentUser, wsId: string, r: WorkspaceRole) {
-  const rows = await moduleRows(db, me.id, wsId, r, 'projekte');
-  return rows.map((p): TimeProjectDto => ({
-    id: p.id,
-    title: p.title,
-    icon: p.icon,
-    nummer: typeof p.values.nummer === 'string' ? p.values.nummer : '',
-    workspaceId: p.workspaceId,
-    workspaceName: p.workspaceName,
-    done: ['abgeschlossen', 'verloren'].includes(selectValue(p.values.status) ?? ''),
-  }));
-}
+const projectsFor = projectOptions;
 
 const toDto = (e: typeof timeEntry.$inferSelect): TimeEntryDto => ({
   id: e.id,
