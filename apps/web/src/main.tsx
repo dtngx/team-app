@@ -6,6 +6,7 @@ import './styles/app.css';
 import './styles/wiki.css';
 import './styles/database.css';
 import './styles/comments.css';
+import './styles/mentions.css';
 import './styles/times.css';
 import './styles/calendar.css';
 import './styles/rooms.css';

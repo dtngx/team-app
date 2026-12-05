@@ -45,6 +45,7 @@ const TYPE_GROUPS: { label: string; types: FieldType[] }[] = [
       'select',
       'multiSelect',
       'date',
+      'dateRange',
       'person',
       'checkbox',
       'url',
@@ -52,7 +53,7 @@ const TYPE_GROUPS: { label: string; types: FieldType[] }[] = [
       'phone',
     ],
   },
-  { label: t.db.typeGroups.link, types: ['relation', 'rollup', 'formula'] },
+  { label: t.db.typeGroups.link, types: ['mention', 'relation', 'rollup', 'formula'] },
   { label: t.db.typeGroups.auto, types: ['createdTime', 'createdBy', 'updatedTime', 'updatedBy'] },
 ];
 

@@ -45,7 +45,10 @@ export function displayText(field: FieldDto, c: CellDto | undefined): string {
       .join(', ');
   }
   if (c.t === 'number') return formatNumber(c.v, field.options.format, field.options.decimals);
-  if (c.t === 'date') return formatDate(field.options.time === false ? c.v.slice(0, 10) : c.v);
+  if (c.t === 'date') {
+    const f = (v: string) => formatDate(field.options.time === false ? v.slice(0, 10) : v);
+    return c.end ? `${f(c.v)} – ${f(c.end)}` : f(c.v);
+  }
   return cellText(c);
 }
 
@@ -53,7 +56,7 @@ const isEmpty = (c: CellDto | undefined) =>
   !c ||
   c.t === 'empty' ||
   (c.t === 'text' && !c.v) ||
-  ((c.t === 'select' || c.t === 'refs' || c.t === 'list') && !c.v.length);
+  ((c.t === 'select' || c.t === 'refs' || c.t === 'list' || c.t === 'mentions') && !c.v.length);
 
 const dayOf = (v: string) => v.slice(0, 10);
 
@@ -64,6 +67,7 @@ export function opsFor(type: FieldType): FilterOp[] {
     case 'rollup':
       return ['ist', 'istNicht', 'groesser', 'kleiner', 'leer', 'nichtLeer'];
     case 'date':
+    case 'dateRange':
     case 'createdTime':
     case 'updatedTime':
       return ['ist', 'vor', 'nach', 'leer', 'nichtLeer'];
@@ -73,6 +77,7 @@ export function opsFor(type: FieldType): FilterOp[] {
     case 'multiSelect':
     case 'person':
     case 'relation':
+    case 'mention':
     case 'createdBy':
     case 'updatedBy':
       return ['ist', 'istNicht', 'leer', 'nichtLeer'];
@@ -107,8 +112,13 @@ function matches(
       let hit: boolean;
       if (c?.t === 'select') hit = c.v.includes(String(value));
       else if (c?.t === 'refs') hit = c.v.some((r) => r.id === value || r.name.toLowerCase() === q);
+      else if (c?.t === 'mentions')
+        hit = c.v.some((r) => r.key === value || r.name.toLowerCase() === q);
       else if (c?.t === 'number') hit = c.v === Number(value);
-      else if (c?.t === 'date') hit = dayOf(c.v) === String(value);
+      else if (c?.t === 'date')
+        hit = c.end
+          ? dayOf(c.v) <= String(value) && String(value) <= dayOf(c.end)
+          : dayOf(c.v) === String(value);
       else hit = text === q;
       return op === 'ist' ? hit : !hit;
     }
@@ -119,7 +129,7 @@ function matches(
     case 'vor':
       return c?.t === 'date' && dayOf(c.v) < String(value);
     case 'nach':
-      return c?.t === 'date' && dayOf(c.v) > String(value);
+      return c?.t === 'date' && dayOf(c.end ?? c.v) > String(value);
     default:
       return true;
   }

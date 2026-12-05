@@ -133,7 +133,7 @@ function FilterValue({
       </select>
     );
   }
-  const date = ['date', 'createdTime', 'updatedTime'].includes(field.type);
+  const date = ['date', 'dateRange', 'createdTime', 'updatedTime'].includes(field.type);
   return (
     <input
       className="input sm rule-value"

@@ -369,6 +369,31 @@ export const pageComment = pgTable(
   (t) => [index().on(t.pageId, t.createdAt)],
 );
 
+/**
+ * Verweise einer Seite (oder eines Eintrags) auf Personen und Seiten:
+ * @Erwähnungen im Inhalt, in Kommentaren nicht, in Feldern eines Eintrags,
+ * außerdem [[Seitenlinks]] im Inhalt. Grundlage für „Erwähnt in“ und Benachrichtigungen.
+ */
+export const pageMention = pgTable(
+  'page_mention',
+  {
+    sourceId: text()
+      .notNull()
+      .references(() => page.id, { onDelete: 'cascade' }),
+    /** 'person' | 'page' */
+    targetKind: text().notNull(),
+    targetId: text().notNull(),
+    /** 'doc' (Seiteninhalt) oder die ID des Feldes. */
+    via: text().notNull(),
+    createdById: text().references(() => user.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.sourceId, t.targetKind, t.targetId, t.via] }),
+    index().on(t.targetKind, t.targetId),
+  ],
+);
+
 /** Benachrichtigung einer Person (bisher: Erwähnung in einem Kommentar). */
 export const notification = pgTable(
   'notification',
@@ -383,6 +408,8 @@ export const notification = pgTable(
       .notNull()
       .references(() => page.id, { onDelete: 'cascade' }),
     commentId: text().references(() => pageComment.id, { onDelete: 'cascade' }),
+    /** Erwähnung im Inhalt ('doc') oder in einem Feld (Feld-ID); null bei Kommentaren. */
+    via: text(),
     actorId: text().references(() => user.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
     readAt: timestamp({ withTimezone: true }),

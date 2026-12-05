@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { MentionRef, MentionSource } from './mentions';
 
 /* Begriffe, die Server und Web-Oberfläche teilen. */
 
@@ -219,17 +220,14 @@ export type UpdateAccessInput = z.input<typeof updateAccessInput>;
 
 /* ------------------------- Kommentare ------------------------- */
 
-/** Erwähnung im Kommentartext: „@[userId]“. */
-export const mentionPattern = /@\[([\w-]{1,64})\]/g;
-
 export const commentInput = z.object({ body: z.string().trim().min(1).max(10000) });
 
 export type CommentDto = {
   id: string;
   author: { id: string; name: string } | null;
   body: string;
-  /** Namen der erwähnten Personen (für die Anzeige). */
-  mentions: Record<string, string>;
+  /** Erwähnte Personen und Seiten (für die Anzeige), Schlüssel wie im Text. */
+  mentions: Record<string, MentionRef>;
   createdAt: string;
   editedAt: string | null;
   /** Darf bearbeiten bzw. löschen. */
@@ -240,14 +238,17 @@ export type CommentDto = {
 export type NotificationDto = {
   id: string;
   kind: 'mention';
+  /** Wo erwähnt: Kommentar, Seiteninhalt oder Feld eines Datenbankeintrags. */
+  source: MentionSource;
   page: { id: string; title: string; workspaceId: string; icon: string | null; kind: PageKind };
   actor: { id: string; name: string } | null;
-  /** Anfang des Kommentars, Erwähnungen als Namen. */
+  /** Anfang des Kommentars bzw. Feldname, Erwähnungen als Namen. */
   excerpt: string;
   createdAt: string;
   read: boolean;
 };
 
+export * from './mentions';
 export * from './database';
 export * from './formula';
 export * from './times';

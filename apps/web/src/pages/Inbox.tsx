@@ -48,7 +48,7 @@ export function InboxPage() {
                   void navigate({
                     to: '/w/$id/seite/$pageId',
                     params: { id: ws, pageId: n.page.id },
-                    hash: 'kommentare',
+                    hash: n.source === 'comment' ? 'kommentare' : undefined,
                   });
                 }}
               >
@@ -67,7 +67,12 @@ export function InboxPage() {
                       {n.page.title || t.db.untitled}
                     </span>
                   </span>
-                  <span className="inbox-excerpt">{n.excerpt}</span>
+                  {n.excerpt && (
+                    <span className="inbox-excerpt">
+                      <span className="inbox-source">{t.inbox.sources[n.source]}</span>
+                      {n.excerpt}
+                    </span>
+                  )}
                 </span>
                 <time dateTime={n.createdAt}>{ago(n.createdAt)}</time>
               </button>

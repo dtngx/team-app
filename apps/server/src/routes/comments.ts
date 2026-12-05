@@ -1,8 +1,10 @@
 import {
   atLeast,
   commentInput,
-  mentionPattern,
+  mentionKeys,
+  mentionsToText,
   type CommentDto,
+  type MentionSource,
   type NotificationDto,
   type PageKind,
   type RefOptionDto,
@@ -11,70 +13,18 @@ import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { AppContext } from '../app.js';
 import type { Db } from '../db/client.js';
-import { membership, notification, page, pageComment, pagePermission, user } from '../db/schema.js';
+import { dbField, notification, page, pageComment, user } from '../db/schema.js';
 import { HttpError } from '../lib/access.js';
 import { newId } from '../lib/ids.js';
-import { levelFor, loadChain, requirePage, type Chain, type Viewer } from '../lib/pages.js';
+import { notifyMentioned, readers, resolveMentions, viewerOf } from '../lib/mentions.js';
+import { levelFor, loadChain, requirePage } from '../lib/pages.js';
 import { current, type Guard } from './types.js';
 
 type IdParams = { Params: { id: string } };
 
-const mentionIds = (body: string) => [
-  ...new Set([...body.matchAll(mentionPattern)].map((m) => m[1]!)),
-];
-
-async function viewerOf(db: Db, userId: string): Promise<Viewer> {
-  const rows = await db
-    .select({ workspaceId: membership.workspaceId, role: membership.role })
-    .from(membership)
-    .where(eq(membership.userId, userId));
-  return { userId, roles: new Map(rows.map((r) => [r.workspaceId, r.role as 'admin' | 'member'])) };
-}
-
-/**
- * Personen, die eine Seite lesen dürfen (für @Erwähnungen): Mitglieder des Workspaces
- * und alle, an die die Seite oder eine darüber geteilt ist.
- */
-async function readers(db: Db, chain: Chain) {
-  const ws = new Set([chain[0]!.workspaceId]);
-  const direct = new Set<string>();
-  const grants = await db
-    .select()
-    .from(pagePermission)
-    .where(
-      inArray(
-        pagePermission.pageId,
-        chain.map((c) => c.id),
-      ),
-    );
-  for (const g of grants) (g.subjectType === 'workspace' ? ws : direct).add(g.subjectId);
-  const members = await db
-    .select({ userId: membership.userId })
-    .from(membership)
-    .where(inArray(membership.workspaceId, [...ws]));
-  const ids = [...new Set([...members.map((m) => m.userId), ...direct])];
-  if (!ids.length) return [];
-  const people = await db
-    .select({ id: user.id, name: user.name, email: user.email })
-    .from(user)
-    .where(and(inArray(user.id, ids), isNull(user.disabledAt)))
-    .orderBy(asc(user.name));
-  const out: typeof people = [];
-  for (const p of people) {
-    const level = await levelFor(db, await viewerOf(db, p.id), chain);
-    if (atLeast(level.level, 'read')) out.push(p);
-  }
-  return out;
-}
-
-async function names(db: Db, ids: string[]) {
-  if (!ids.length) return new Map<string, string>();
-  const rows = await db
-    .select({ id: user.id, name: user.name })
-    .from(user)
-    .where(inArray(user.id, ids));
-  return new Map(rows.map((r) => [r.id, r.name]));
-}
+const mentionIds = (body: string) => mentionKeys(body);
+/** Nur Personen (für Benachrichtigungen). */
+const personIds = (body: string) => mentionIds(body).filter((k) => !k.startsWith('p:'));
 
 /** Kommentare an Seiten und Erwähnungen mit Benachrichtigung. */
 export const commentRoutes =
@@ -98,13 +48,17 @@ export const commentRoutes =
         .leftJoin(user, eq(user.id, pageComment.authorId))
         .where(eq(pageComment.pageId, request.params.id))
         .orderBy(asc(pageComment.createdAt));
-      const mentioned = await names(db, [...new Set(rows.flatMap((r) => mentionIds(r.body)))]);
+      const mentioned = await resolveMentions(
+        db,
+        access.viewer,
+        rows.flatMap((r) => mentionIds(r.body)),
+      );
       return rows.map((r) => ({
         id: r.id,
         author: r.authorId ? { id: r.authorId, name: r.authorName ?? '–' } : null,
         body: r.body,
         mentions: Object.fromEntries(
-          mentionIds(r.body).map((id) => [id, mentioned.get(id) ?? 'Unbekannt']),
+          mentionIds(r.body).flatMap((k) => (mentioned[k] ? [[k, mentioned[k]]] : [])),
         ),
         createdAt: r.createdAt.toISOString(),
         editedAt: r.editedAt?.toISOString() ?? null,
@@ -123,22 +77,8 @@ export const commentRoutes =
       }));
     });
 
-    /** Erwähnte Personen benachrichtigen, sofern sie die Seite lesen dürfen. */
-    const notify = async (
-      pageId: string,
-      chain: Chain,
-      commentId: string,
-      actorId: string,
-      ids: string[],
-    ) => {
-      const targets = ids.filter((id) => id !== actorId);
-      if (!targets.length) return;
-      const allowed = new Set((await readers(db, chain)).map((p) => p.id));
-      const values = targets
-        .filter((id) => allowed.has(id))
-        .map((userId) => ({ id: newId(), userId, kind: 'mention', pageId, commentId, actorId }));
-      if (values.length) await db.insert(notification).values(values);
-    };
+    const notify = (pageId: string, commentId: string, actorId: string, ids: string[]) =>
+      notifyMentioned(db, pageId, null, ids, actorId, commentId);
 
     app.post<IdParams>('/pages/:id/comments', async (request, reply) => {
       const me = current(request);
@@ -146,7 +86,7 @@ export const commentRoutes =
       const { body } = commentInput.parse(request.body);
       const id = newId();
       await db.insert(pageComment).values({ id, pageId: request.params.id, authorId: me.id, body });
-      await notify(request.params.id, access.chain, id, me.id, mentionIds(body));
+      await notify(request.params.id, id, me.id, personIds(body));
       reply.status(201);
       return { id };
     });
@@ -160,7 +100,7 @@ export const commentRoutes =
     app.patch<IdParams>('/comments/:id', async (request) => {
       const me = current(request);
       const c = await loadComment(request.params.id);
-      const access = await requirePage(db, me, c.pageId, 'comment');
+      await requirePage(db, me, c.pageId, 'comment');
       if (c.authorId !== me.id) {
         throw new HttpError(403, 'forbidden', 'Nur eigene Kommentare lassen sich bearbeiten.');
       }
@@ -173,10 +113,9 @@ export const commentRoutes =
       const before = new Set(mentionIds(c.body));
       await notify(
         c.pageId,
-        access.chain,
         c.id,
         me.id,
-        mentionIds(body).filter((x) => !before.has(x)),
+        personIds(body).filter((x) => !before.has(x)),
       );
       return { ok: true };
     });
@@ -200,6 +139,7 @@ export const commentRoutes =
         .select({
           id: notification.id,
           kind: notification.kind,
+          commentId: notification.commentId,
           createdAt: notification.createdAt,
           readAt: notification.readAt,
           pageId: page.id,
@@ -210,6 +150,10 @@ export const commentRoutes =
           actorId: notification.actorId,
           actorName: user.name,
           body: pageComment.body,
+          via: notification.via,
+          contentText: page.contentText,
+          props: page.props,
+          parentId: page.parentId,
         })
         .from(notification)
         .innerJoin(page, eq(page.id, notification.pageId))
@@ -226,17 +170,44 @@ export const commentRoutes =
         if (chain.length && atLeast((await levelFor(db, viewer, chain)).level, 'read'))
           visible.push(r);
       }
-      const mentioned = await names(db, [
-        ...new Set(visible.flatMap((r) => mentionIds(r.body ?? ''))),
+      const mentioned = await resolveMentions(db, viewer, [
+        ...visible.flatMap((r) => mentionIds(r.body ?? '')),
+        ...visible.flatMap((r) => {
+          const v = r.via && r.via !== 'doc' ? r.props[r.via] : null;
+          return typeof v === 'string' ? mentionIds(v) : [];
+        }),
       ]);
+      const fieldIds = [
+        ...new Set(visible.flatMap((r) => (r.via && r.via !== 'doc' ? [r.via] : []))),
+      ];
+      const fieldNames = new Map(
+        fieldIds.length
+          ? (
+              await db
+                .select({ id: dbField.id, name: dbField.name })
+                .from(dbField)
+                .where(inArray(dbField.id, fieldIds))
+            ).map((f) => [f.id, f.name])
+          : [],
+      );
+      const myName = `@${me.name}`;
       return visible.map((r) => {
-        const text = (r.body ?? '').replace(
-          mentionPattern,
-          (_, id: string) => `@${mentioned.get(id) ?? 'Unbekannt'}`,
-        );
+        const source: MentionSource = r.commentId ? 'comment' : r.via === 'doc' ? 'page' : 'cell';
+        let text = '';
+        if (source === 'comment') text = mentionsToText(r.body ?? '', mentioned);
+        else if (source === 'page') {
+          // Zeile mit der Erwähnung aus dem Klartext der Seite.
+          const lines = r.contentText.split('\n');
+          text = lines.find((l) => l.includes(myName)) ?? '';
+        } else {
+          const v = r.props[r.via!];
+          const name = fieldNames.get(r.via!) ?? '';
+          text = typeof v === 'string' ? `${name}: ${mentionsToText(v, mentioned)}` : name;
+        }
         return {
           id: r.id,
           kind: 'mention',
+          source,
           page: {
             id: r.pageId,
             title: r.title,

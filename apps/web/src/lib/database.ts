@@ -70,10 +70,19 @@ function preview(field: FieldDto, v: CellInput, prev: CellDto | undefined): Cell
   }
   switch (field.type) {
     case 'text':
+      // Erwähnungen behalten ihre Namen, bis der Server neu gerechnet hat.
+      return typeof v === 'string'
+        ? { t: 'text', v, ...(prev?.t === 'text' && prev.m ? { m: prev.m } : {}) }
+        : prev;
     case 'url':
     case 'email':
     case 'phone':
       return typeof v === 'string' ? { t: 'text', v } : prev;
+    case 'dateRange': {
+      if (typeof v !== 'string') return prev;
+      const [a, b] = v.split('/');
+      return b && b !== a ? { t: 'date', v: a!, end: b } : { t: 'date', v: a! };
+    }
     case 'number':
       return typeof v === 'number' ? { t: 'number', v } : prev;
     case 'date':
@@ -207,7 +216,7 @@ export function useDatabaseActions(id: string) {
   });
 
   const createView = useMutation({
-    mutationFn: (input: { name: string; type: ViewType }) =>
+    mutationFn: (input: { name: string; type: ViewType; config?: Partial<ViewConfig> }) =>
       api<{ id: string }>(`${base}/views`, { method: 'POST', body: input }),
     onError,
     onSettled: refresh,

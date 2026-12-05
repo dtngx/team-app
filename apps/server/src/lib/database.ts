@@ -1,4 +1,5 @@
 import {
+  defaultViewConfig,
   evaluateFormula,
   FormulaError,
   formulaText,
@@ -9,6 +10,9 @@ import {
   type FieldType,
   type FormulaAst,
   type FormulaValue,
+  type MentionRef,
+  mentionKeys,
+  mentionsToText,
 } from '@team-app/shared';
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
@@ -44,7 +48,7 @@ export async function setupDatabase(db: Db, databaseId: string) {
     databaseId,
     name: 'Tabelle',
     type: 'table',
-    config: { filters: [], sorts: [], groupBy: null, hidden: [], order: [], widths: {} },
+    config: defaultViewConfig(),
     position: 0,
   });
 }
@@ -139,6 +143,25 @@ export async function loadUserNames(db: Db, graph: Map<string, DbData | null>) {
   return new Map(rows.map((r) => [r.id, r.name]));
 }
 
+/** Alle Erwähnungen in Text- und Erwähnungsfeldern (zum Auflösen der Namen). */
+export function collectMentionKeys(graph: Map<string, DbData | null>) {
+  const keys = new Set<string>();
+  for (const d of graph.values()) {
+    if (!d) continue;
+    for (const f of d.fields) {
+      if (f.type !== 'text' && f.type !== 'mention') continue;
+      for (const r of d.rows) {
+        const v = r.props[f.id];
+        if (f.type === 'text' && typeof v === 'string' && v.includes('@['))
+          mentionKeys(v).forEach((k) => keys.add(k));
+        if (f.type === 'mention' && Array.isArray(v))
+          v.forEach((k) => typeof k === 'string' && keys.add(k));
+      }
+    }
+  }
+  return keys;
+}
+
 /* ------------------------------------------------------------------ */
 /* Berechnen                                                          */
 /* ------------------------------------------------------------------ */
@@ -147,8 +170,9 @@ const DAY = 86_400_000;
 
 function toFormula(c: CellDto, field: FieldDto): FormulaValue {
   switch (c.t) {
-    case 'number':
     case 'text':
+      return c.m ? mentionsToText(c.v, c.m) : c.v;
+    case 'number':
     case 'bool':
       return c.v;
     case 'date':
@@ -158,6 +182,7 @@ function toFormula(c: CellDto, field: FieldDto): FormulaValue {
       return field.type === 'select' ? (names[0] ?? null) : names;
     }
     case 'refs':
+    case 'mentions':
       return c.v.map((r) => r.name);
     case 'list':
       return c.v;
@@ -181,7 +206,11 @@ function fromFormula(v: FormulaValue): CellDto {
 }
 
 /** Rechnet alle Zellen einer Datenbank aus (Relationen, Rollups, Formeln). */
-export function createComputer(graph: Map<string, DbData | null>, names: Map<string, string>) {
+export function createComputer(
+  graph: Map<string, DbData | null>,
+  names: Map<string, string>,
+  refs: Record<string, MentionRef> = {},
+) {
   const memo = new Map<string, CellDto>();
   const visiting = new Set<string>();
   const asts = new Map<string, FormulaAst | Error>();
@@ -228,11 +257,28 @@ export function createComputer(graph: Map<string, DbData | null>, names: Map<str
     switch (field.type) {
       case 'title':
         return row.title ? { t: 'text', v: row.title } : { t: 'empty' };
-      case 'text':
+      case 'text': {
+        if (typeof v !== 'string' || !v) return { t: 'empty' };
+        if (!v.includes('@[')) return { t: 'text', v };
+        const m = Object.fromEntries(
+          mentionKeys(v).flatMap((k) => (refs[k] ? [[k, refs[k]]] : [])),
+        );
+        return Object.keys(m).length ? { t: 'text', v, m } : { t: 'text', v };
+      }
       case 'url':
       case 'email':
       case 'phone':
         return typeof v === 'string' && v ? { t: 'text', v } : { t: 'empty' };
+      case 'dateRange': {
+        if (typeof v !== 'string' || !v) return { t: 'empty' };
+        const [start, end] = v.split('/');
+        return end && end !== start ? { t: 'date', v: start!, end } : { t: 'date', v: start! };
+      }
+      case 'mention': {
+        const keys = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+        const list = keys.flatMap((k) => (refs[k] ? [refs[k]] : []));
+        return list.length ? { t: 'mentions', v: list } : { t: 'empty' };
+      }
       case 'number':
         return typeof v === 'number' ? { t: 'number', v } : { t: 'empty' };
       case 'date':
@@ -347,6 +393,8 @@ export function createComputer(graph: Map<string, DbData | null>, names: Map<str
 /* Werte prüfen                                                       */
 /* ------------------------------------------------------------------ */
 
+const DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/;
+
 const bad = (field: FieldDto, msg: string) =>
   new HttpError(400, 'invalid_value', `${field.name}: ${msg}`);
 
@@ -385,10 +433,20 @@ export function normalizeValue(field: FieldDto, input: unknown): unknown {
       return n;
     }
     case 'date': {
-      if (typeof input !== 'string' || !/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(input)) {
+      if (typeof input !== 'string' || !DATE.test(input)) {
         throw bad(field, 'Datum erwartet.');
       }
       return input;
+    }
+    case 'dateRange': {
+      // „Beginn/Ende“; ein einzelnes Datum ist ein Zeitraum von einem Tag.
+      const parts = typeof input === 'string' ? input.split('/') : [];
+      if (!parts.length || parts.length > 2 || !parts.every((p) => DATE.test(p))) {
+        throw bad(field, 'Zeitraum erwartet.');
+      }
+      const [a, b = a] = parts as [string, string?];
+      const [start, end] = a! <= b! ? [a!, b!] : [b!, a!];
+      return start === end ? start : `${start}/${end}`;
     }
     case 'checkbox':
       if (typeof input !== 'boolean') throw bad(field, 'Ja/Nein erwartet.');
@@ -408,7 +466,8 @@ export function normalizeValue(field: FieldDto, input: unknown): unknown {
       return ids.length ? [...new Set(ids as string[])] : undefined;
     }
     case 'person':
-    case 'relation': {
+    case 'relation':
+    case 'mention': {
       const ids = Array.isArray(input) ? input : [input];
       if (!ids.every((x) => typeof x === 'string')) throw bad(field, 'Ungültige Auswahl.');
       return ids.length ? [...new Set(ids as string[])] : undefined;
