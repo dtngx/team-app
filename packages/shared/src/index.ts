@@ -160,6 +160,8 @@ export type PageTreeDto = {
 export type PageCrumbDto = { id: string; title: string; icon: string | null };
 export type PageDto = PageNodeDto & {
   workspaceName: string;
+  /** Gesetzt bei der Datenbank eines festen Moduls (z. B. 'projekte'). */
+  module: string | null;
   crumbs: PageCrumbDto[];
   createdBy: string | null;
   updatedBy: string | null;
@@ -214,6 +216,37 @@ export type RecentPageDto = PageCrumbDto & {
 };
 export type FileDto = { id: string; url: string; name: string; mime: string; size: number };
 export type UpdateAccessInput = z.input<typeof updateAccessInput>;
+
+/* ------------------------- Kommentare ------------------------- */
+
+/** Erwähnung im Kommentartext: „@[userId]“. */
+export const mentionPattern = /@\[([\w-]{1,64})\]/g;
+
+export const commentInput = z.object({ body: z.string().trim().min(1).max(10000) });
+
+export type CommentDto = {
+  id: string;
+  author: { id: string; name: string } | null;
+  body: string;
+  /** Namen der erwähnten Personen (für die Anzeige). */
+  mentions: Record<string, string>;
+  createdAt: string;
+  editedAt: string | null;
+  /** Darf bearbeiten bzw. löschen. */
+  canEdit: boolean;
+  canDelete: boolean;
+};
+
+export type NotificationDto = {
+  id: string;
+  kind: 'mention';
+  page: { id: string; title: string; workspaceId: string; icon: string | null; kind: PageKind };
+  actor: { id: string; name: string } | null;
+  /** Anfang des Kommentars, Erwähnungen als Namen. */
+  excerpt: string;
+  createdAt: string;
+  read: boolean;
+};
 
 export * from './database';
 export * from './formula';

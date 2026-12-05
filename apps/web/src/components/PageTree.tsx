@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { t } from '../i18n';
+import { PageIcon } from '../lib/icons';
 import { childrenOf, usePageActions, usePageTree } from '../lib/pages';
 import { toast } from '../lib/toast';
 
@@ -205,25 +206,7 @@ function isAncestor(byId: Map<string, PageNodeDto>, ancestor: string, id?: strin
   return false;
 }
 
-export function PageIcon({
-  icon,
-  kind,
-  size = 16,
-}: {
-  icon: string | null;
-  kind?: string;
-  size?: number;
-}) {
-  return icon ? (
-    <span className="emoji" style={{ fontSize: size - 2, width: size }}>
-      {icon}
-    </span>
-  ) : kind === 'database' ? (
-    <Table2 size={size} />
-  ) : (
-    <FileText size={size} />
-  );
-}
+export { PageIcon } from '../lib/icons';
 
 function TreeItem(props: {
   page: PageNodeDto;

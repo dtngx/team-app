@@ -61,6 +61,7 @@ export async function loadFields(db: Db, databaseId: string): Promise<FieldDto[]
     type: f.type as FieldType,
     options: f.options as FieldOptions,
     position: f.position,
+    ...(f.key ? { locked: true, key: f.key } : {}),
   }));
 }
 
@@ -253,9 +254,21 @@ export function createComputer(graph: Map<string, DbData | null>, names: Map<str
       }
       case 'relation': {
         if (field.options.databaseId && graph.get(field.options.databaseId) === null) {
-          return { t: 'error', v: 'Kein Zugriff auf die verknüpfte Datenbank' };
+          const linked = Array.isArray(v) && v.length > 0;
+          return linked ? { t: 'locked' } : { t: 'empty' };
         }
-        const refs = related(row, field).map((r) => ({ id: r.id, name: r.title }));
+        // Verknüpfte Aufgaben: erledigt oder nicht (für Fortschritt „2/5“).
+        const target = graph.get(field.options.databaseId ?? '');
+        const status = target?.fields.find((f) => f.key === 'status');
+        const done = status?.options.choices?.some((c) => c.id === 'erledigt') ? status : null;
+        const refs = related(row, field).map((r) => {
+          const ref: { id: string; name: string; done?: boolean } = { id: r.id, name: r.title };
+          if (done) {
+            const sv = r.props[done.id];
+            ref.done = sv === 'erledigt' || (Array.isArray(sv) && sv.includes('erledigt'));
+          }
+          return ref;
+        });
         return refs.length ? { t: 'refs', v: refs } : { t: 'empty' };
       }
       case 'createdTime':
@@ -295,7 +308,7 @@ export function createComputer(graph: Map<string, DbData | null>, names: Map<str
     const rel = data.fields.find((f) => f.id === field.options.relationFieldId);
     if (!rel || rel.type !== 'relation') return { t: 'error', v: 'Relation fehlt' };
     const target = rel.options.databaseId ? graph.get(rel.options.databaseId) : null;
-    if (!target) return { t: 'error', v: 'Kein Zugriff auf die verknüpfte Datenbank' };
+    if (!target) return { t: 'locked' };
     const rows = related(row, rel);
     const fn = field.options.fn ?? 'anzahl';
     if (fn === 'anzahl') return { t: 'number', v: rows.length };

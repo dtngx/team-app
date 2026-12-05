@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { PageAccessLevel } from './index';
 
 /* Datenbanken: Felder, Einträge, Ansichten. Begriffe für Server und Oberfläche. */
 
@@ -190,7 +191,15 @@ export type FieldDto = {
   type: FieldType;
   options: FieldOptions;
   position: number;
+  /** Festes Feld eines Moduls: nicht löschbar. */
+  locked?: boolean;
+  /** Schlüssel des festen Felds (z. B. „status“). */
+  key?: string;
 };
+
+/** Feste Module: je Workspace eine Datenbank mit festen und freien Feldern. */
+export const moduleKeys = ['projekte', 'kontakte', 'aufgaben'] as const;
+export type ModuleKey = (typeof moduleKeys)[number];
 export type ViewDto = {
   id: string;
   name: string;
@@ -206,9 +215,12 @@ export type CellDto =
   | { t: 'bool'; v: boolean }
   | { t: 'date'; v: string }
   | { t: 'select'; v: string[] }
-  | { t: 'refs'; v: { id: string; name: string }[] }
+  /** done: Aufgabe erledigt (nur bei Verknüpfungen auf Aufgaben). */
+  | { t: 'refs'; v: { id: string; name: string; done?: boolean }[] }
   | { t: 'list'; v: string[] }
   | { t: 'error'; v: string }
+  /** Verknüpfte Einträge vorhanden, aber ohne Leserecht auf die Zieldatenbank. */
+  | { t: 'locked' }
   | { t: 'empty' };
 
 export type RowDto = {
@@ -222,6 +234,10 @@ export type RowDto = {
 export type DatabaseDto = {
   id: string;
   workspaceId: string;
+  /** Festes Modul (Projekte, Kontakte, Aufgaben) oder null. */
+  module: string | null;
+  /** Recht an der Datenbank; 'none', wenn nur einzelne Einträge geteilt sind. */
+  level: PageAccessLevel;
   title: string;
   fields: FieldDto[];
   views: ViewDto[];
@@ -231,6 +247,16 @@ export type DatabaseDto = {
     string,
     { title: string; fields: { id: string; name: string; type: FieldType }[] }
   >;
+};
+
+/** Modul eines anderen Workspaces, das hierher geteilt ist (ganz oder einzelne Einträge). */
+export type SharedModuleDto = {
+  databaseId: string;
+  workspaceId: string;
+  workspaceName: string;
+  level: PageAccessLevel;
+  /** Sichtbare Einträge. */
+  count: number;
 };
 
 export type RefOptionDto = { id: string; name: string; detail?: string };

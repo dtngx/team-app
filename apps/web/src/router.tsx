@@ -12,8 +12,10 @@ import { ApiError } from './lib/api';
 import { meQuery } from './lib/queries';
 import { AccountPage } from './pages/Account';
 import { AdminPage } from './pages/Admin';
+import { InboxPage } from './pages/Inbox';
 import { InvitationPage } from './pages/Invitation';
 import { MembersPage } from './pages/Members';
+import { ModulePage } from './pages/Module';
 import { SignInPage } from './pages/SignIn';
 import { StartPage } from './pages/Start';
 import { TwoFactorSetupPage } from './pages/TwoFactorSetup';
@@ -72,6 +74,11 @@ const appRoute = createRoute({
   component: Shell,
 });
 
+const inboxRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/eingang',
+  component: InboxPage,
+});
 const startRoute = createRoute({ getParentRoute: () => appRoute, path: '/', component: StartPage });
 const membersRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -88,6 +95,21 @@ const pageRoute = createRoute({
   path: '/w/$id/seite/$pageId',
   // Editor erst laden, wenn eine Seite geöffnet wird.
   component: lazyRouteComponent(() => import('./pages/PageView'), 'PageViewPage'),
+});
+const projectsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/w/$id/projekte',
+  component: () => <ModulePage module="projekte" />,
+});
+const contactsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/w/$id/kontakte',
+  component: () => <ModulePage module="kontakte" />,
+});
+const tasksRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/w/$id/aufgaben',
+  component: () => <ModulePage module="aufgaben" />,
 });
 const trashRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -118,6 +140,10 @@ const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     startRoute,
     pageRoute,
+    projectsRoute,
+    contactsRoute,
+    tasksRoute,
+    inboxRoute,
     trashRoute,
     membersRoute,
     wsSettingsRoute,

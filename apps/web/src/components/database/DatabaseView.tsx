@@ -28,6 +28,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../../i18n';
 import { errorText } from '../../lib/api';
+import { PageIcon } from '../../lib/icons';
 import { useDatabase, useDatabaseActions, type CellInput } from '../../lib/database';
 import { applyView, choicesOf, visibleFields, type Group } from '../../lib/dbview';
 import { toast } from '../../lib/toast';
@@ -44,6 +45,17 @@ import {
 import { FieldMenu, NewFieldMenu } from './FieldMenu';
 import { Floating } from './Floating';
 import { FieldsMenu, FilterMenu, GroupMenu, SortMenu } from './ViewMenus';
+
+/** Auf Karten mit Feldnamen, weil der Wert allein nicht verständlich ist. */
+const LABELED = new Set([
+  'number',
+  'rollup',
+  'formula',
+  'date',
+  'text',
+  'createdTime',
+  'updatedTime',
+]);
 
 const VIEW_KEY = (id: string) => `db-view:${id}`;
 const VIEW_ICONS: Record<ViewType, typeof Table2> = { table: Table2, board: Kanban };
@@ -84,7 +96,10 @@ function DatabaseBody({ d, wsId, editable }: { d: DatabaseDto; wsId: string; edi
       return '';
     }
   });
-  const view = d.views.find((v) => v.id === viewId) ?? d.views[0]!;
+  // Ohne Bearbeitungsrecht gelten Filter und Sortierung nur lokal.
+  const [local, setLocal] = useState<Record<string, Partial<ViewConfig>>>({});
+  const stored = d.views.find((v) => v.id === viewId) ?? d.views[0]!;
+  const view = editable ? stored : { ...stored, config: { ...stored.config, ...local[stored.id] } };
   const selectView = (v: string) => {
     setViewId(v);
     try {
@@ -102,7 +117,9 @@ function DatabaseBody({ d, wsId, editable }: { d: DatabaseDto; wsId: string; edi
   const fields = useMemo(() => visibleFields(d.fields, view), [d.fields, view]);
 
   const setConfig = (c: Partial<ViewConfig>) =>
-    editable && actions.updateView.mutate({ viewId: view.id, config: { ...view.config, ...c } });
+    editable
+      ? actions.updateView.mutate({ viewId: view.id, config: { ...view.config, ...c } })
+      : setLocal((l) => ({ ...l, [view.id]: { ...l[view.id], ...c } }));
 
   const openRow = (rowId: string) =>
     void navigate({ to: '/w/$id/seite/$pageId', params: { id: wsId, pageId: rowId } });
@@ -231,33 +248,36 @@ function DatabaseBody({ d, wsId, editable }: { d: DatabaseDto; wsId: string; edi
               <Search />
             </button>
           )}
+          {/* Filter, Sortierung und Gruppen auch ohne Bearbeitungsrecht (dann nur lokal). */}
+          <>
+            <button
+              className={`tool${filterCount ? ' active' : ''}`}
+              onClick={(e) => setPop({ kind: 'filter', el: e.currentTarget })}
+            >
+              <ListFilter size={14} />
+              <span className="tool-label">{t.db.filter}</span>
+              {filterCount > 0 && <span className="tool-count">{filterCount}</span>}
+            </button>
+            <button
+              className={`tool${sortCount ? ' active' : ''}`}
+              onClick={(e) => setPop({ kind: 'sort', el: e.currentTarget })}
+            >
+              <ArrowUpDown size={14} />
+              <span className="tool-label">{t.db.sort}</span>
+              {sortCount > 0 && <span className="tool-count">{sortCount}</span>}
+            </button>
+            <button
+              className={`tool${groupField && view.type === 'table' ? ' active' : ''}`}
+              onClick={(e) => setPop({ kind: 'group', el: e.currentTarget })}
+            >
+              <Rows3 size={14} />
+              <span className="tool-label">
+                {view.type === 'board' ? (groupField?.name ?? t.db.columnsBy) : t.db.group}
+              </span>
+            </button>
+          </>
           {editable && (
             <>
-              <button
-                className={`tool${filterCount ? ' active' : ''}`}
-                onClick={(e) => setPop({ kind: 'filter', el: e.currentTarget })}
-              >
-                <ListFilter size={14} />
-                <span className="tool-label">{t.db.filter}</span>
-                {filterCount > 0 && <span className="tool-count">{filterCount}</span>}
-              </button>
-              <button
-                className={`tool${sortCount ? ' active' : ''}`}
-                onClick={(e) => setPop({ kind: 'sort', el: e.currentTarget })}
-              >
-                <ArrowUpDown size={14} />
-                <span className="tool-label">{t.db.sort}</span>
-                {sortCount > 0 && <span className="tool-count">{sortCount}</span>}
-              </button>
-              <button
-                className={`tool${groupField && view.type === 'table' ? ' active' : ''}`}
-                onClick={(e) => setPop({ kind: 'group', el: e.currentTarget })}
-              >
-                <Rows3 size={14} />
-                <span className="tool-label">
-                  {view.type === 'board' ? (groupField?.name ?? t.db.columnsBy) : t.db.group}
-                </span>
-              </button>
               <button
                 className="icon-btn"
                 title={t.db.fields}
@@ -563,7 +583,7 @@ function TableView(props: {
           >
             {f.type === 'title' ? (
               <>
-                {row.icon && <span className="emoji row-icon">{row.icon}</span>}
+                {row.icon && <PageIcon icon={row.icon} size={15} fallback={false} />}
                 <span className={`title-text${row.title ? '' : ' placeholder'}`}>
                   {row.title || t.db.untitled}
                 </span>
@@ -757,7 +777,8 @@ function BoardView(props: {
     props.setValue(row, field, v);
   };
 
-  const groups = result.groups.filter((g) => g.key || g.rows.length || field.type !== 'checkbox');
+  // Leere Spalte „Ohne …“ nur beim Ziehen zeigen.
+  const groups = result.groups.filter((g) => g.key || g.rows.length || drag);
 
   return (
     <div className="board">
@@ -793,7 +814,7 @@ function BoardView(props: {
                 onClick={() => props.openRow(row.id)}
               >
                 <div className="card-title">
-                  {row.icon && <span className="emoji">{row.icon}</span>}
+                  {row.icon && <PageIcon icon={row.icon} size={15} fallback={false} />}
                   <span className={row.title ? '' : 'placeholder'}>
                     {row.title || t.db.untitled}
                   </span>
@@ -810,7 +831,10 @@ function BoardView(props: {
                           {f.name}
                         </span>
                       ) : (
-                        <CellView field={f} cell={c} wsId={props.wsId} />
+                        <>
+                          {LABELED.has(f.type) && <span className="card-label">{f.name}</span>}
+                          <CellView field={f} cell={c} wsId={props.wsId} />
+                        </>
                       )}
                     </div>
                   );

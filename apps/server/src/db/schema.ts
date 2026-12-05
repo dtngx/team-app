@@ -213,6 +213,8 @@ export const page = pgTable(
     ownerId: text().references(() => user.id, { onDelete: 'cascade' }),
     /** 'page' | 'database' | 'row' (Eintrag einer Datenbank, parent = Datenbank) */
     kind: text().notNull().default('page'),
+    /** Feste Module ('projekte', 'kontakte' …): eine Datenbank je Workspace. */
+    module: text(),
     title: text().notNull().default(''),
     icon: text(),
     position: doublePrecision().notNull().default(0),
@@ -236,6 +238,7 @@ export const page = pgTable(
   (t) => [
     index().on(t.workspaceId),
     index().on(t.parentId),
+    uniqueIndex('page_module').on(t.workspaceId, t.module),
     index('page_search').using(
       'gin',
       sql`to_tsvector('german', ${t.title} || ' ' || ${t.contentText})`,
@@ -315,6 +318,8 @@ export const dbField = pgTable(
       .references(() => page.id, { onDelete: 'cascade' }),
     name: text().notNull(),
     type: text().notNull(),
+    /** Feste Felder eines Moduls (nicht löschbar), z. B. 'nummer'. */
+    key: text(),
     options: jsonb()
       .$type<Record<string, unknown>>()
       .notNull()
@@ -342,4 +347,45 @@ export const dbView = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index().on(t.databaseId)],
+);
+
+/* ------------------------------------------------------------------ */
+/* Kommentare und Benachrichtigungen                                  */
+/* ------------------------------------------------------------------ */
+
+/** Kommentar zu einer Seite. Erwähnungen stehen im Text als „@[userId]“. */
+export const pageComment = pgTable(
+  'page_comment',
+  {
+    id: text().primaryKey(),
+    pageId: text()
+      .notNull()
+      .references(() => page.id, { onDelete: 'cascade' }),
+    authorId: text().references(() => user.id, { onDelete: 'set null' }),
+    body: text().notNull(),
+    createdAt: createdAt(),
+    editedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index().on(t.pageId, t.createdAt)],
+);
+
+/** Benachrichtigung einer Person (bisher: Erwähnung in einem Kommentar). */
+export const notification = pgTable(
+  'notification',
+  {
+    id: text().primaryKey(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    /** 'mention' */
+    kind: text().notNull(),
+    pageId: text()
+      .notNull()
+      .references(() => page.id, { onDelete: 'cascade' }),
+    commentId: text().references(() => pageComment.id, { onDelete: 'cascade' }),
+    actorId: text().references(() => user.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    readAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index().on(t.userId, t.createdAt)],
 );

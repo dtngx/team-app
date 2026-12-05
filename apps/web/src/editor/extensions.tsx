@@ -31,6 +31,7 @@ import {
   Table,
 } from 'lucide-react';
 import { t } from '../i18n';
+import { PageIcon } from '../lib/icons';
 import { pageTitles, searchPages } from '../lib/pages';
 import { toast } from '../lib/toast';
 import { renderSuggest, type MenuItem } from './suggest';
@@ -130,7 +131,7 @@ function PageLinkView({ node }: ReactNodeViewProps) {
           params={{ id: data.workspaceId, pageId: id }}
           className="page-link"
         >
-          {data.icon ? <span className="emoji">{data.icon}</span> : <FileText size={14} />}
+          <PageIcon icon={data.icon} size={14} />
           <span>{title}</span>
         </Link>
       ) : (
@@ -472,7 +473,7 @@ export const PageLinkSuggest = Extension.create({
             key: h.id,
             label: h.title || t.wiki.untitled,
             hint: h.workspaceName,
-            icon: h.icon ? <span className="emoji">{h.icon}</span> : <FileText />,
+            icon: <PageIcon icon={h.icon} />,
             run: (e, r) =>
               e
                 .chain()

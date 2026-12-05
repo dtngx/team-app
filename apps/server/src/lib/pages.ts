@@ -119,16 +119,17 @@ export async function loadChain(db: Db, pageId: string) {
     restricted: boolean;
     created_by_id: string | null;
     kind: string;
+    module: string | null;
     title: string;
     icon: string | null;
     deleted_at: string | null;
     depth: number;
   }>(sql`
     with recursive chain as (
-      select id, workspace_id, parent_id, owner_id, restricted, created_by_id, kind, title, icon, deleted_at, 0 as depth
+      select id, workspace_id, parent_id, owner_id, restricted, created_by_id, kind, module, title, icon, deleted_at, 0 as depth
       from page where id = ${pageId}
       union all
-      select p.id, p.workspace_id, p.parent_id, p.owner_id, p.restricted, p.created_by_id, p.kind, p.title, p.icon, p.deleted_at, c.depth + 1
+      select p.id, p.workspace_id, p.parent_id, p.owner_id, p.restricted, p.created_by_id, p.kind, p.module, p.title, p.icon, p.deleted_at, c.depth + 1
       from page p join chain c on p.id = c.parent_id
       where c.depth < 200
     )
@@ -141,6 +142,7 @@ export async function loadChain(db: Db, pageId: string) {
     restricted: r.restricted,
     createdById: r.created_by_id,
     kind: r.kind as 'page' | 'database' | 'row',
+    module: r.module,
     title: r.title,
     icon: r.icon,
     deletedAt: r.deleted_at,
@@ -200,6 +202,7 @@ export async function loadWorkspacePages(db: Db, workspaceIds: string[]) {
     .select({
       ...rowColumns,
       kind: page.kind,
+      module: page.module,
       title: page.title,
       icon: page.icon,
       position: page.position,
@@ -252,4 +255,28 @@ export async function descendantIds(db: Db, pageId: string) {
     )
     select id from sub`);
   return [...res].map((r) => r.id);
+}
+
+/**
+ * Zugriff auf eine Datenbank: Recht an der Datenbank selbst und an jedem Eintrag.
+ * Einträge können einzeln geteilt sein; dann ist die Datenbank auch ohne eigenes
+ * Leserecht sichtbar, aber nur mit diesen Einträgen.
+ */
+export async function databaseAccess(db: Db, viewer: Viewer, databaseId: string) {
+  const chain = await loadChain(db, databaseId);
+  const head = chain[0];
+  if (!head || head.deletedAt || head.kind !== 'database') return null;
+  const rows = await db
+    .select(rowColumns)
+    .from(page)
+    .where(and(eq(page.parentId, databaseId), eq(page.kind, 'row'), isNull(page.deletedAt)));
+  const ids = [...chain.map((c) => c.id), ...rows.map((r) => r.id)];
+  const grants = await db.select().from(pagePermission).where(inArray(pagePermission.pageId, ids));
+  const levels = resolveLevels([...chain, ...rows], grants, viewer);
+  const level = levels.get(databaseId)!.level;
+  const rowLevels = new Map(rows.map((r) => [r.id, levels.get(r.id)!.level]));
+  const readable =
+    atLeast(level, 'read') || [...rowLevels.values()].some((l) => atLeast(l, 'read'));
+  if (!readable) return null;
+  return { chain, level, rowLevels };
 }

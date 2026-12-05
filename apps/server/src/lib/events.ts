@@ -1,14 +1,14 @@
 import { sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import type { CurrentUser } from './access.js';
-import { requirePage } from './pages.js';
+import { databaseAccess, loadViewer } from './pages.js';
 
 type Socket = { send: (data: string) => void; readyState: number };
 type Client = { socket: Socket; user: CurrentUser; topics: Set<string> };
 
 /**
  * Live-Aktualisierung von Datenbanken.
- * Die Oberfläche abonniert Datenbanken (mit Leserecht) und lädt nach, wenn sich etwas ändert.
+ * Die Oberfläche abonniert Datenbanken (mit Leserecht oder geteilten Einträgen) und lädt nach, wenn sich etwas ändert.
  * Es werden nur IDs verschickt, keine Inhalte; Rechte prüft der normale Abruf.
  */
 export function createEvents(db: Db) {
@@ -39,12 +39,11 @@ export function createEvents(db: Db) {
             return;
           }
           if (msg.type !== 'sub' || client.topics.size >= 100) return;
-          try {
-            await requirePage(db, user, msg.id, 'read');
-            client.topics.add(msg.id);
-          } catch {
-            /* kein Zugriff: still ignorieren */
-          }
+          // Leserecht an der Datenbank oder an einzeln geteilten Einträgen; sonst still ignorieren.
+          const access = await databaseAccess(db, await loadViewer(db, user), msg.id).catch(
+            () => null,
+          );
+          if (access) client.topics.add(msg.id);
         },
         close() {
           clients.delete(client);

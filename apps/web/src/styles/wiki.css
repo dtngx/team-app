@@ -210,9 +210,12 @@
   margin-bottom: 10px;
 }
 .page-icon {
+  display: grid;
+  place-items: center;
+  color: var(--c1);
   font-size: 44px;
   line-height: 1;
-  padding: 4px;
+  padding: 6px;
   border-radius: var(--r-md);
   margin-left: -4px;
 }
@@ -264,19 +267,29 @@
 .page-meta .badge {
   color: var(--c2);
 }
-.emoji-grid {
+.icon-grid {
   display: grid;
-  grid-template-columns: repeat(8, 30px);
+  grid-template-columns: repeat(9, 32px);
   gap: 2px;
   padding: 4px;
 }
-.emoji-grid button {
-  font-size: 18px;
-  height: 30px;
-  border-radius: var(--r-sm);
+.icon-grid button {
+  display: grid;
+  place-items: center;
+  height: 32px;
+  border-radius: var(--r-md);
+  color: var(--c2);
 }
-.emoji-grid button:hover {
+.icon-grid button:hover {
   background: var(--active);
+  color: var(--c0);
+}
+.icon-grid button.on {
+  background: var(--selected);
+  color: var(--accent);
+}
+.page-ic {
+  flex: none;
 }
 
 /* ---------- Seitenpanel (Verlauf) ---------- */

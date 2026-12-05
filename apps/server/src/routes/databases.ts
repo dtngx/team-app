@@ -3,6 +3,7 @@ import {
   createFieldInput,
   createRowInput,
   createViewInput,
+  moduleKeys,
   FormulaError,
   parseFormula,
   renameRef,
@@ -14,6 +15,7 @@ import {
   type FieldOptions,
   type RefOptionDto,
   type RowDto,
+  type SharedModuleDto,
   type ViewConfig,
   type ViewDto,
   type ViewType,
@@ -22,7 +24,7 @@ import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { AppContext } from '../app.js';
 import type { Db } from '../db/client.js';
-import { dbField, dbView, membership, page, user } from '../db/schema.js';
+import { dbField, dbView, membership, page, user, workspace } from '../db/schema.js';
 import { HttpError, type CurrentUser } from '../lib/access.js';
 import {
   createComputer,
@@ -33,7 +35,15 @@ import {
 } from '../lib/database.js';
 import type { Events } from '../lib/events.js';
 import { newId } from '../lib/ids.js';
-import { loadViewer, loadWorkspacePages, requirePage, resolveLevels } from '../lib/pages.js';
+import { ensureModule } from '../lib/modules.js';
+import {
+  databaseAccess,
+  loadViewer,
+  loadWorkspacePages,
+  requirePage,
+  resolveLevels,
+  workspacesWithSharesFor,
+} from '../lib/pages.js';
 import { current, type Guard } from './types.js';
 
 type DbParams = { Params: { id: string } };
@@ -88,7 +98,9 @@ export const databaseRoutes =
     /* --------------------------- Lesen --------------------------- */
 
     const buildDto = async (me: CurrentUser, id: string): Promise<DatabaseDto> => {
-      const access = await requireDatabase(db, me, id, 'read');
+      const viewer = await loadViewer(db, me);
+      const access = await databaseAccess(db, viewer, id);
+      if (!access) throw notFound();
       const graph = await loadGraph(db, id, (target) => canRead(db, me, target));
       const data = graph.get(id)!;
       const names = await loadUserNames(db, graph);
@@ -98,7 +110,11 @@ export const databaseRoutes =
         .from(dbView)
         .where(eq(dbView.databaseId, id))
         .orderBy(asc(dbView.position), asc(dbView.createdAt));
-      const rows: RowDto[] = data.rows.map((r) => ({
+      // Ohne Leserecht an der Datenbank nur die einzeln geteilten Einträge.
+      const visible = atLeast(access.level, 'read')
+        ? data.rows
+        : data.rows.filter((r) => atLeast(access.rowLevels.get(r.id) ?? 'none', 'read'));
+      const rows: RowDto[] = visible.map((r) => ({
         id: r.id,
         title: r.title,
         icon: r.icon,
@@ -116,6 +132,8 @@ export const databaseRoutes =
       return {
         id,
         workspaceId: access.chain[0]!.workspaceId,
+        level: access.level,
+        module: access.chain[0]!.module,
         title: data.title,
         fields: data.fields,
         views: views.map((v) => ({
@@ -178,6 +196,75 @@ export const databaseRoutes =
         )
         .map((r) => ({ id: r.id, name: r.title, detail: r.icon ?? undefined }));
     });
+
+    /** Datenbank eines festen Moduls (wird beim ersten Öffnen angelegt). */
+    app.get<{ Params: { id: string; module: string } }>(
+      '/workspaces/:id/modules/:module',
+      async (request) => {
+        const me = current(request);
+        const viewer = await loadViewer(db, me);
+        const module = moduleKeys.find((m) => m === request.params.module);
+        if (!viewer.roles.has(request.params.id) || !module) throw notFound();
+        const id = await ensureModule(db, request.params.id, module);
+        await requireDatabase(db, me, id, 'read');
+        return { id };
+      },
+    );
+
+    /**
+     * Module anderer Workspaces, die mit diesem Workspace oder der Person geteilt sind
+     * (ganz oder einzelne Einträge). Eigene Workspaces zählen nicht als geteilt.
+     */
+    app.get<{ Params: { id: string; module: string } }>(
+      '/workspaces/:id/modules/:module/shared',
+      async (request): Promise<SharedModuleDto[]> => {
+        const me = current(request);
+        const viewer = await loadViewer(db, me);
+        const role = viewer.roles.get(request.params.id);
+        const module = moduleKeys.find((m) => m === request.params.module);
+        if (!role || !module) throw notFound();
+        // Nur Freigaben an diesen Workspace oder an die Person selbst.
+        const scoped = { userId: me.id, roles: new Map([[request.params.id, role]]) };
+        const others = (await workspacesWithSharesFor(db, scoped)).filter(
+          (w) => !viewer.roles.has(w),
+        );
+        const { rows, grants } = await loadWorkspacePages(db, others);
+        const levels = resolveLevels(rows, grants, scoped);
+        const out: SharedModuleDto[] = [];
+        for (const d of rows) {
+          if (d.kind !== 'database' || d.module !== module) continue;
+          const level = levels.get(d.id)!.level;
+          const count = rows.filter(
+            (r) =>
+              r.parentId === d.id &&
+              r.kind === 'row' &&
+              atLeast(atLeast(level, 'read') ? level : levels.get(r.id)!.level, 'read'),
+          ).length;
+          if (!count && !atLeast(level, 'read')) continue;
+          out.push({
+            databaseId: d.id,
+            workspaceId: d.workspaceId,
+            workspaceName: '',
+            level,
+            count,
+          });
+        }
+        if (out.length) {
+          const names = await db
+            .select({ id: workspace.id, name: workspace.name })
+            .from(workspace)
+            .where(
+              inArray(
+                workspace.id,
+                out.map((o) => o.workspaceId),
+              ),
+            );
+          for (const o of out)
+            o.workspaceName = names.find((n) => n.id === o.workspaceId)?.name ?? '';
+        }
+        return out.sort((a, b) => a.workspaceName.localeCompare(b.workspaceName, 'de'));
+      },
+    );
 
     /* -------------------------- Einträge -------------------------- */
 
@@ -505,6 +592,7 @@ export const databaseRoutes =
       const { id, fieldId } = request.params;
       const { field } = await requireField(me, id, fieldId);
       if (field.type === 'title') throw invalid('Das Namensfeld bleibt.');
+      if (field.locked) throw invalid('Feste Felder eines Moduls bleiben erhalten.');
       const remove = [{ db: id, field: fieldId }];
       if (field.type === 'relation' && field.options.reverseFieldId && field.options.databaseId) {
         remove.push({ db: field.options.databaseId, field: field.options.reverseFieldId });

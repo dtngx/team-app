@@ -1,0 +1,249 @@
+/* ================================================================== */
+/* Kommentare, Erwähnungen, Eingang                                   */
+/* ================================================================== */
+
+.comments {
+  margin-top: 48px;
+  padding-top: 20px;
+  border-top: 1px solid var(--edge);
+}
+.comments-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  color: var(--c2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.comments-title .count {
+  color: var(--c3);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.comment {
+  display: flex;
+  gap: 12px;
+  padding: 10px 0;
+}
+.comment > .av {
+  width: 26px;
+  height: 26px;
+  font-size: 10.5px;
+  margin-top: 1px;
+}
+.comment-main {
+  flex: 1;
+  min-width: 0;
+}
+.comment-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 22px;
+  font-size: 13px;
+}
+.comment-head b {
+  color: var(--c0);
+  font-weight: 600;
+}
+.comment-head time,
+.comment-edited {
+  color: var(--c3);
+  font-size: 12.5px;
+}
+.comment-tools {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.comment:hover .comment-tools,
+.comment-tools:focus-within {
+  opacity: 1;
+}
+.comment-body {
+  margin: 2px 0 0;
+  color: var(--c1);
+  font-size: 14.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mention {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: color-mix(in oklch, var(--accent) 11%, transparent);
+  color: var(--accent);
+  font-weight: 500;
+}
+.mention.me {
+  background: color-mix(in oklch, var(--accent) 20%, transparent);
+}
+
+/* Eingabe */
+.comment.new {
+  padding-top: 14px;
+}
+.composer {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-md);
+  background: var(--s0);
+  transition: border-color 0.12s;
+}
+.composer.open,
+.composer:focus-within {
+  border-color: color-mix(in oklch, var(--accent) 55%, var(--edge));
+}
+.comment-main .composer {
+  margin-top: 6px;
+}
+.composer textarea {
+  display: block;
+  width: 100%;
+  min-height: 38px;
+  padding: 9px 12px;
+  border: 0;
+  background: none;
+  color: var(--c0);
+  font: inherit;
+  font-size: 14.5px;
+  line-height: 1.5;
+  resize: none;
+  outline: none;
+}
+.composer textarea::placeholder {
+  color: var(--c3);
+}
+.composer-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 8px 12px;
+}
+.composer-hint {
+  margin-right: auto;
+  color: var(--c4, var(--c3));
+  font-size: 12px;
+}
+.mention-item .av {
+  margin-right: 2px;
+}
+.mention-item .mention-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mention-item.active {
+  background: var(--hover);
+}
+
+/* Seitenleiste: ungelesene Benachrichtigungen */
+.nav-badge {
+  min-width: 18px;
+  height: 18px;
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Eingang */
+.inbox {
+  max-width: 760px;
+}
+.inbox-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.inbox-empty {
+  color: var(--c3);
+  font-size: 14px;
+}
+.inbox-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--edge);
+}
+.inbox-list li {
+  border-bottom: 1px solid var(--edge);
+}
+.inbox-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 10px 14px 22px;
+  text-align: left;
+}
+.inbox-item:hover {
+  background: var(--hover);
+}
+.inbox-item.unread::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 23px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.inbox-item > .av {
+  width: 26px;
+  height: 26px;
+  font-size: 10.5px;
+}
+.inbox-main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+.inbox-line {
+  color: var(--c2);
+  font-size: 13.5px;
+}
+.inbox-line b {
+  color: var(--c0);
+  font-weight: 600;
+}
+.inbox-page {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--c0);
+  font-weight: 500;
+}
+.inbox-excerpt {
+  overflow: hidden;
+  color: var(--c2);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inbox-item:not(.unread) .inbox-excerpt {
+  color: var(--c3);
+}
+.inbox-item time {
+  flex: none;
+  color: var(--c3);
+  font-size: 12.5px;
+}

@@ -108,7 +108,8 @@ export const pageRoutes =
       });
       // Einträge von Datenbanken erscheinen nicht im Baum.
       const pages: PageNodeDto[] = own.rows
-        .filter((r) => r.kind !== 'row' && atLeast(levels.get(r.id)!.level, 'read'))
+        // Module (Projekte, Kontakte …) stehen unter „Module“, nicht im Baum.
+        .filter((r) => r.kind !== 'row' && !r.module && atLeast(levels.get(r.id)!.level, 'read'))
         .map((r) => toNode(r, levels.get(r.id)));
 
       // Geteilt: Seiten anderer Workspaces, freigegeben für diesen Workspace oder mich.
@@ -133,7 +134,7 @@ export const pageRoutes =
       const shared = other.rows
         .filter((r) => {
           const lv = otherLevels.get(r.id)!;
-          return r.kind !== 'row' && atLeast(lv.level, 'read') && lv.owner !== me.id;
+          return r.kind !== 'row' && !r.module && atLeast(lv.level, 'read') && lv.owner !== me.id;
         })
         .map((r) => ({
           ...toNode(r, otherLevels.get(r.id)),
@@ -238,6 +239,7 @@ export const pageRoutes =
         .select({
           id: page.id,
           kind: page.kind,
+          module: page.module,
           workspaceId: page.workspaceId,
           parentId: page.parentId,
           title: page.title,
@@ -276,6 +278,7 @@ export const pageRoutes =
       return {
         id: row!.id,
         kind: row!.kind as PageDto['kind'],
+        module: row!.module,
         workspaceId: row!.workspaceId,
         parentId: row!.parentId,
         title: row!.title,
@@ -299,6 +302,9 @@ export const pageRoutes =
       const access = await requirePage(db, me, request.params.id, 'edit');
       const input = updatePageInput.parse(request.body);
       if (input.title === undefined && input.icon === undefined) return { ok: true };
+      if (access.chain[0]!.module && input.title !== undefined) {
+        throw new HttpError(400, 'module_fixed', 'Module behalten ihren Namen.');
+      }
       await db
         .update(page)
         .set({ ...input, updatedById: me.id, updatedAt: new Date() })
@@ -314,8 +320,8 @@ export const pageRoutes =
       const access = await requirePage(db, me, id, 'edit');
       const self = access.chain[0]!;
       const input = movePageInput.parse(request.body);
-      if (self.kind === 'row') {
-        throw new HttpError(400, 'invalid_move', 'Einträge bleiben in ihrer Datenbank.');
+      if (self.kind === 'row' || self.module) {
+        throw new HttpError(400, 'invalid_move', 'Einträge und Module bleiben an ihrem Platz.');
       }
       let ownerId: string | null = null;
       if (input.parentId) {
@@ -355,6 +361,8 @@ export const pageRoutes =
       const id = request.params.id;
       const access = await requirePage(db, me, id, 'edit');
       const self = access.chain[0]!;
+      if (self.module)
+        throw new HttpError(400, 'module_fixed', 'Module können nicht gelöscht werden.');
       // Einträge einer Datenbank darf löschen, wer sie bearbeiten darf.
       if (self.kind !== 'row' && !atLeast(access.level, 'full')) {
         throw new HttpError(403, 'forbidden', 'Löschen braucht Vollzugriff auf die Seite.');
