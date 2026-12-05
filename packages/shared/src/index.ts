@@ -115,6 +115,8 @@ export const createPageInput = z.object({
   private: z.boolean().default(false),
   title: pageTitle.default(''),
   icon: pageIcon.default(null),
+  /** 'database' legt eine Datenbank mit Namensfeld und Tabellenansicht an. */
+  kind: z.enum(['page', 'database']).default('page'),
 });
 export const updatePageInput = z.object({ title: pageTitle.optional(), icon: pageIcon.optional() });
 export const movePageInput = z.object({
@@ -133,8 +135,10 @@ export const updateAccessInput = z.object({
   grants: z.array(pageGrantInput).max(100),
 });
 
+export type PageKind = 'page' | 'database' | 'row';
 export type PageNodeDto = {
   id: string;
+  kind: PageKind;
   workspaceId: string;
   parentId: string | null;
   title: string;
@@ -210,3 +214,6 @@ export type RecentPageDto = PageCrumbDto & {
 };
 export type FileDto = { id: string; url: string; name: string; mime: string; size: number };
 export type UpdateAccessInput = z.input<typeof updateAccessInput>;
+
+export * from './database';
+export * from './formula';

@@ -211,9 +211,16 @@ export const page = pgTable(
     parentId: text().references((): AnyPgColumn => page.id, { onDelete: 'cascade' }),
     /** Gesetzt bei persönlichen Seiten („Meine Seiten“); Unterseiten erben das. */
     ownerId: text().references(() => user.id, { onDelete: 'cascade' }),
+    /** 'page' | 'database' | 'row' (Eintrag einer Datenbank, parent = Datenbank) */
+    kind: text().notNull().default('page'),
     title: text().notNull().default(''),
     icon: text(),
     position: doublePrecision().notNull().default(0),
+    /** Werte der Felder bei Einträgen, nach Feld-ID. */
+    props: jsonb()
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     /** Eingeschränkt: Workspace-Mitglieder haben hier (und darunter) keinen Standardzugriff. */
     restricted: boolean().notNull().default(false),
     ydoc: bytea(),
@@ -293,4 +300,46 @@ export const file = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index().on(t.pageId)],
+);
+
+/* ------------------------------------------------------------------ */
+/* Datenbanken: Felder und Ansichten (Einträge sind Seiten mit kind=row) */
+/* ------------------------------------------------------------------ */
+
+export const dbField = pgTable(
+  'db_field',
+  {
+    id: text().primaryKey(),
+    databaseId: text()
+      .notNull()
+      .references(() => page.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    type: text().notNull(),
+    options: jsonb()
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    position: doublePrecision().notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.databaseId)],
+);
+
+export const dbView = pgTable(
+  'db_view',
+  {
+    id: text().primaryKey(),
+    databaseId: text()
+      .notNull()
+      .references(() => page.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    type: text().notNull(),
+    config: jsonb()
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    position: doublePrecision().notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.databaseId)],
 );

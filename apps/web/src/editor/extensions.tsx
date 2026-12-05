@@ -14,6 +14,7 @@ import {
   CheckSquare,
   Code,
   FilePlus,
+  Table2,
   FileText,
   Heading1,
   Heading2,
@@ -39,7 +40,7 @@ export type EditorCtx = {
   pageId: string;
   workspaceId: string;
   upload: (file: File) => Promise<FileDto>;
-  createSubpage: () => Promise<{ id: string; workspaceId: string }>;
+  createSubpage: (kind?: 'page' | 'database') => Promise<{ id: string; workspaceId: string }>;
 };
 
 /* --------------------------- Hinweis-Block --------------------------- */
@@ -368,6 +369,25 @@ function slashItems(ctx: EditorCtx | null): MenuItem[] {
         run: (e, r) => {
           e.chain().focus().deleteRange(r).run();
           void ctx.createSubpage().then((p) =>
+            e
+              .chain()
+              .focus()
+              .insertContent([
+                { type: 'pageLink', attrs: { id: p.id, title: '' } },
+                { type: 'text', text: ' ' },
+              ])
+              .run(),
+          );
+        },
+      },
+      {
+        key: 'database',
+        label: s.database,
+        icon: <Table2 />,
+        group: insert,
+        run: (e, r) => {
+          e.chain().focus().deleteRange(r).run();
+          void ctx.createSubpage('database').then((p) =>
             e
               .chain()
               .focus()

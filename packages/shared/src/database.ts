@@ -1,0 +1,295 @@
+import { z } from 'zod';
+
+/* Datenbanken: Felder, Einträge, Ansichten. Begriffe für Server und Oberfläche. */
+
+export const fieldTypes = [
+  'title',
+  'text',
+  'number',
+  'date',
+  'select',
+  'multiSelect',
+  'person',
+  'checkbox',
+  'url',
+  'email',
+  'phone',
+  'relation',
+  'rollup',
+  'formula',
+  'createdTime',
+  'createdBy',
+  'updatedTime',
+  'updatedBy',
+] as const;
+export type FieldType = (typeof fieldTypes)[number];
+
+/** Felder, deren Wert die App berechnet (nicht direkt bearbeitbar). */
+export const computedTypes: FieldType[] = [
+  'rollup',
+  'formula',
+  'createdTime',
+  'createdBy',
+  'updatedTime',
+  'updatedBy',
+];
+
+export const optionColors = [
+  'grau',
+  'braun',
+  'orange',
+  'gelb',
+  'gruen',
+  'blau',
+  'lila',
+  'rosa',
+  'rot',
+] as const;
+export type OptionColor = (typeof optionColors)[number];
+
+export const rollupFns = [
+  'anzahl',
+  'summe',
+  'mittelwert',
+  'min',
+  'max',
+  'liste',
+  'frueheste',
+  'spaeteste',
+] as const;
+export type RollupFn = (typeof rollupFns)[number];
+
+export const numberFormats = ['zahl', 'euro', 'prozent', 'stunden'] as const;
+export type NumberFormat = (typeof numberFormats)[number];
+
+const choice = z.object({
+  id: z.string().min(1).max(40),
+  name: z.string().trim().min(1).max(80),
+  color: z.enum(optionColors),
+});
+export type Choice = z.infer<typeof choice>;
+
+export const fieldOptions = z
+  .object({
+    format: z.enum(numberFormats).optional(),
+    decimals: z.number().int().min(0).max(6).optional(),
+    time: z.boolean().optional(),
+    choices: z.array(choice).max(200).optional(),
+    databaseId: z.string().optional(),
+    reverseFieldId: z.string().nullable().optional(),
+    relationFieldId: z.string().optional(),
+    targetFieldId: z.string().optional(),
+    fn: z.enum(rollupFns).optional(),
+    expr: z.string().max(4000).optional(),
+  })
+  .strict();
+export type FieldOptions = z.infer<typeof fieldOptions>;
+
+const fieldName = z.string().trim().min(1, 'Bitte einen Namen eingeben.').max(80);
+
+export const createFieldInput = z.object({
+  name: fieldName,
+  type: z.enum(fieldTypes).refine((t) => t !== 'title', 'Titel gibt es nur einmal.'),
+  options: fieldOptions.default({}),
+  /** Nur Relation: Gegenfeld in der Zieldatenbank anlegen (beidseitig). */
+  twoWay: z.boolean().default(true),
+});
+export const updateFieldInput = z.object({
+  name: fieldName.optional(),
+  options: fieldOptions.optional(),
+  position: z.number().finite().optional(),
+});
+
+/** Werte, wie die Oberfläche sie schickt. null leert ein Feld. */
+export const cellInput = z.union([
+  z.string().max(10_000),
+  z.number().finite(),
+  z.boolean(),
+  z.array(z.string().max(100)).max(500),
+  z.null(),
+]);
+export const createRowInput = z.object({
+  title: z.string().max(200).default(''),
+  values: z.record(z.string(), cellInput).default({}),
+  position: z.number().finite().optional(),
+});
+export const updateRowInput = z.object({
+  title: z.string().max(200).optional(),
+  icon: z.string().max(16).nullable().optional(),
+  values: z.record(z.string(), cellInput).optional(),
+  position: z.number().finite().optional(),
+});
+
+/* ------------------------------ Ansichten ------------------------------ */
+
+export const viewTypes = ['table', 'board'] as const;
+export type ViewType = (typeof viewTypes)[number];
+
+export const filterOps = [
+  'enthaelt',
+  'enthaeltNicht',
+  'ist',
+  'istNicht',
+  'leer',
+  'nichtLeer',
+  'groesser',
+  'kleiner',
+  'vor',
+  'nach',
+  'angehakt',
+  'nichtAngehakt',
+] as const;
+export type FilterOp = (typeof filterOps)[number];
+
+const viewConfig = z.object({
+  filters: z
+    .array(
+      z.object({
+        fieldId: z.string(),
+        op: z.enum(filterOps),
+        value: z.union([z.string(), z.number(), z.boolean(), z.null()]).default(null),
+      }),
+    )
+    .max(20)
+    .default([]),
+  sorts: z
+    .array(z.object({ fieldId: z.string(), dir: z.enum(['asc', 'desc']) }))
+    .max(5)
+    .default([]),
+  /** Tabelle: optional gruppieren; Board: Spalten nach diesem Feld. */
+  groupBy: z.string().nullable().default(null),
+  hidden: z.array(z.string()).default([]),
+  order: z.array(z.string()).default([]),
+  widths: z.record(z.string(), z.number().min(60).max(800)).default({}),
+});
+export type ViewConfig = z.infer<typeof viewConfig>;
+
+export const createViewInput = z.object({
+  name: z.string().trim().min(1).max(60),
+  type: z.enum(viewTypes),
+  config: viewConfig.default({
+    filters: [],
+    sorts: [],
+    groupBy: null,
+    hidden: [],
+    order: [],
+    widths: {},
+  }),
+});
+export const updateViewInput = z.object({
+  name: z.string().trim().min(1).max(60).optional(),
+  config: viewConfig.optional(),
+  position: z.number().finite().optional(),
+});
+
+/* ------------------------------ Antworten ------------------------------ */
+
+export type FieldDto = {
+  id: string;
+  name: string;
+  type: FieldType;
+  options: FieldOptions;
+  position: number;
+};
+export type ViewDto = {
+  id: string;
+  name: string;
+  type: ViewType;
+  config: ViewConfig;
+  position: number;
+};
+
+/** Berechneter Zellwert für die Anzeige. */
+export type CellDto =
+  | { t: 'text'; v: string }
+  | { t: 'number'; v: number }
+  | { t: 'bool'; v: boolean }
+  | { t: 'date'; v: string }
+  | { t: 'select'; v: string[] }
+  | { t: 'refs'; v: { id: string; name: string }[] }
+  | { t: 'list'; v: string[] }
+  | { t: 'error'; v: string }
+  | { t: 'empty' };
+
+export type RowDto = {
+  id: string;
+  title: string;
+  icon: string | null;
+  position: number;
+  cells: Record<string, CellDto>;
+};
+
+export type DatabaseDto = {
+  id: string;
+  workspaceId: string;
+  title: string;
+  fields: FieldDto[];
+  views: ViewDto[];
+  rows: RowDto[];
+  /** Titel der Zieldatenbanken von Relationen. */
+  databases: Record<
+    string,
+    { title: string; fields: { id: string; name: string; type: FieldType }[] }
+  >;
+};
+
+export type RefOptionDto = { id: string; name: string; detail?: string };
+
+/* ------------------------------ Hilfen ------------------------------ */
+
+/** Zahl deutsch formatieren. */
+export function formatNumber(v: number, format: NumberFormat = 'zahl', decimals?: number) {
+  const d = decimals ?? (format === 'euro' ? 2 : undefined);
+  const opts: Intl.NumberFormatOptions = {
+    minimumFractionDigits: d,
+    maximumFractionDigits: d ?? 10,
+  };
+  if (format === 'euro')
+    return v.toLocaleString('de-DE', { ...opts, style: 'currency', currency: 'EUR' });
+  if (format === 'prozent') return `${(v * 100).toLocaleString('de-DE', opts)} %`;
+  if (format === 'stunden') return `${v.toLocaleString('de-DE', opts)} h`;
+  return v.toLocaleString('de-DE', opts);
+}
+
+/** Datumswert (YYYY-MM-DD oder mit Uhrzeit) deutsch anzeigen. */
+export function formatDate(v: string) {
+  const d = new Date(v.length === 10 ? `${v}T00:00:00Z` : v);
+  if (Number.isNaN(d.getTime())) return v;
+  return v.length === 10
+    ? d.toLocaleDateString('de-DE', {
+        timeZone: 'UTC',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      })
+    : d.toLocaleString('de-DE', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+}
+
+/** Text einer Zelle (für Suche, Filter „enthält“, Export). */
+export function cellText(c: CellDto | undefined): string {
+  if (!c) return '';
+  switch (c.t) {
+    case 'text':
+    case 'error':
+      return c.v;
+    case 'number':
+      return String(c.v);
+    case 'bool':
+      return c.v ? 'ja' : '';
+    case 'date':
+      return formatDate(c.v);
+    case 'select':
+    case 'list':
+      return c.v.join(', ');
+    case 'refs':
+      return c.v.map((r) => r.name).join(', ');
+    default:
+      return '';
+  }
+}

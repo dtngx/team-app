@@ -118,16 +118,17 @@ export async function loadChain(db: Db, pageId: string) {
     owner_id: string | null;
     restricted: boolean;
     created_by_id: string | null;
+    kind: string;
     title: string;
     icon: string | null;
     deleted_at: string | null;
     depth: number;
   }>(sql`
     with recursive chain as (
-      select id, workspace_id, parent_id, owner_id, restricted, created_by_id, title, icon, deleted_at, 0 as depth
+      select id, workspace_id, parent_id, owner_id, restricted, created_by_id, kind, title, icon, deleted_at, 0 as depth
       from page where id = ${pageId}
       union all
-      select p.id, p.workspace_id, p.parent_id, p.owner_id, p.restricted, p.created_by_id, p.title, p.icon, p.deleted_at, c.depth + 1
+      select p.id, p.workspace_id, p.parent_id, p.owner_id, p.restricted, p.created_by_id, p.kind, p.title, p.icon, p.deleted_at, c.depth + 1
       from page p join chain c on p.id = c.parent_id
       where c.depth < 200
     )
@@ -139,6 +140,7 @@ export async function loadChain(db: Db, pageId: string) {
     ownerId: r.owner_id,
     restricted: r.restricted,
     createdById: r.created_by_id,
+    kind: r.kind as 'page' | 'database' | 'row',
     title: r.title,
     icon: r.icon,
     deletedAt: r.deleted_at,
@@ -197,6 +199,7 @@ export async function loadWorkspacePages(db: Db, workspaceIds: string[]) {
   const rows = await db
     .select({
       ...rowColumns,
+      kind: page.kind,
       title: page.title,
       icon: page.icon,
       position: page.position,
