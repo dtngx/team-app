@@ -160,6 +160,8 @@ export type PageTreeDto = {
 export type PageCrumbDto = { id: string; title: string; icon: string | null };
 export type PageDto = PageNodeDto & {
   workspaceName: string;
+  /** Gesetzt bei der Datenbank eines festen Moduls (z. B. 'projekte'). */
+  module: string | null;
   crumbs: PageCrumbDto[];
   createdBy: string | null;
   updatedBy: string | null;

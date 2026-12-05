@@ -14,6 +14,7 @@ import { AccountPage } from './pages/Account';
 import { AdminPage } from './pages/Admin';
 import { InvitationPage } from './pages/Invitation';
 import { MembersPage } from './pages/Members';
+import { ModulePage } from './pages/Module';
 import { SignInPage } from './pages/SignIn';
 import { StartPage } from './pages/Start';
 import { TwoFactorSetupPage } from './pages/TwoFactorSetup';
@@ -89,6 +90,16 @@ const pageRoute = createRoute({
   // Editor erst laden, wenn eine Seite geöffnet wird.
   component: lazyRouteComponent(() => import('./pages/PageView'), 'PageViewPage'),
 });
+const projectsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/w/$id/projekte',
+  component: () => <ModulePage module="projekte" />,
+});
+const contactsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/w/$id/kontakte',
+  component: () => <ModulePage module="kontakte" />,
+});
 const trashRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/w/$id/papierkorb',
@@ -118,6 +129,8 @@ const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     startRoute,
     pageRoute,
+    projectsRoute,
+    contactsRoute,
     trashRoute,
     membersRoute,
     wsSettingsRoute,

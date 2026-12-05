@@ -359,3 +359,75 @@ describe('Datenbanken', () => {
     expect(res.statusCode).toBe(400);
   });
 });
+
+describe('Module Projekte und Kontakte', () => {
+  it('legt Module beim ersten Öffnen an, mit festen Feldern und Relation zum Bauherrn', async () => {
+    const W = ws['KEKS ARCHITEKTEN'];
+    const p1 = (await get(`/api/workspaces/${W}/modules/projekte`, users.anna)).json() as {
+      id: string;
+    };
+    const p2 = (await get(`/api/workspaces/${W}/modules/projekte`, users.kevin)).json() as {
+      id: string;
+    };
+    expect(p2.id).toBe(p1.id);
+    const k = (await get(`/api/workspaces/${W}/modules/kontakte`, users.kevin)).json() as {
+      id: string;
+    };
+
+    const projekte = await load(p1.id);
+    expect(projekte.fields.map((f) => f.name)).toContain('Projektnummer');
+    expect(projekte.fields.filter((f) => f.locked).length).toBe(11);
+    expect(projekte.views.map((v) => v.type)).toEqual(['table', 'board']);
+    const bauherr = field(projekte, 'Bauherr');
+    expect(bauherr.options.databaseId).toBe(k.id);
+    const kontakte = await load(k.id);
+    expect(field(kontakte, 'Projekte').options.reverseFieldId).toBe(bauherr.id);
+
+    // Kontakt anlegen und als Bauherr verknüpfen
+    const kontakt = await ok(
+      send('POST', `/api/databases/${k.id}/rows`, users.anna, { title: 'Familie Berger' }),
+      201,
+    );
+    await ok(
+      send('POST', `/api/databases/${p1.id}/rows`, users.anna, {
+        title: 'Haus am See',
+        values: { [bauherr.id]: [kontakt.id], [field(projekte, 'Projektnummer').id]: '2301' },
+      }),
+      201,
+    );
+    const k2 = await load(k.id);
+    const refs = cell(k2, 'Familie Berger', 'Projekte');
+    expect(refs?.t === 'refs' && refs.v.map((r) => r.name)).toEqual(['Haus am See']);
+
+    // Feste Felder bleiben, freie kommen dazu
+    const del = await send('DELETE', `/api/databases/${p1.id}/fields/${bauherr.id}`, users.kevin);
+    expect(del.statusCode).toBe(400);
+    await ok(
+      send('POST', `/api/databases/${p1.id}/fields`, users.anna, {
+        name: 'Grundstück m²',
+        type: 'number',
+      }),
+      201,
+    );
+    const free = field(await load(p1.id), 'Grundstück m²');
+    expect(free.locked).toBeUndefined();
+    await ok(send('DELETE', `/api/databases/${p1.id}/fields/${free.id}`, users.anna));
+
+    // Modul selbst: nicht löschen, nicht umbenennen, nicht im Baum
+    expect((await send('DELETE', `/api/pages/${p1.id}`, users.kevin)).statusCode).toBe(400);
+    expect(
+      (await send('PATCH', `/api/pages/${p1.id}`, users.kevin, { title: 'X' })).statusCode,
+    ).toBe(400);
+    const tree = (await get(`/api/workspaces/${W}/pages`, users.kevin)).json() as {
+      pages: { id: string }[];
+    };
+    expect(tree.pages.some((p) => p.id === p1.id || p.id === k.id)).toBe(false);
+    const detail = (await get(`/api/pages/${p1.id}`, users.kevin)).json() as { module: string };
+    expect(detail.module).toBe('projekte');
+
+    // Andere Workspaces
+    expect((await get(`/api/workspaces/${W}/modules/projekte`, users.bob)).statusCode).toBe(404);
+    expect((await get(`/api/databases/${p1.id}`, users.bob)).statusCode).toBe(404);
+    expect((await get(`/api/workspaces/${W}/modules/unbekannt`, users.kevin)).statusCode).toBe(404);
+  });
+});

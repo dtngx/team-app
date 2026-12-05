@@ -28,6 +28,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../../i18n';
 import { errorText } from '../../lib/api';
+import { PageIcon } from '../../lib/icons';
 import { useDatabase, useDatabaseActions, type CellInput } from '../../lib/database';
 import { applyView, choicesOf, visibleFields, type Group } from '../../lib/dbview';
 import { toast } from '../../lib/toast';
@@ -44,6 +45,17 @@ import {
 import { FieldMenu, NewFieldMenu } from './FieldMenu';
 import { Floating } from './Floating';
 import { FieldsMenu, FilterMenu, GroupMenu, SortMenu } from './ViewMenus';
+
+/** Auf Karten mit Feldnamen, weil der Wert allein nicht verständlich ist. */
+const LABELED = new Set([
+  'number',
+  'rollup',
+  'formula',
+  'date',
+  'text',
+  'createdTime',
+  'updatedTime',
+]);
 
 const VIEW_KEY = (id: string) => `db-view:${id}`;
 const VIEW_ICONS: Record<ViewType, typeof Table2> = { table: Table2, board: Kanban };
@@ -563,7 +575,7 @@ function TableView(props: {
           >
             {f.type === 'title' ? (
               <>
-                {row.icon && <span className="emoji row-icon">{row.icon}</span>}
+                {row.icon && <PageIcon icon={row.icon} size={15} fallback={false} />}
                 <span className={`title-text${row.title ? '' : ' placeholder'}`}>
                   {row.title || t.db.untitled}
                 </span>
@@ -757,7 +769,8 @@ function BoardView(props: {
     props.setValue(row, field, v);
   };
 
-  const groups = result.groups.filter((g) => g.key || g.rows.length || field.type !== 'checkbox');
+  // Leere Spalte „Ohne …“ nur beim Ziehen zeigen.
+  const groups = result.groups.filter((g) => g.key || g.rows.length || drag);
 
   return (
     <div className="board">
@@ -793,7 +806,7 @@ function BoardView(props: {
                 onClick={() => props.openRow(row.id)}
               >
                 <div className="card-title">
-                  {row.icon && <span className="emoji">{row.icon}</span>}
+                  {row.icon && <PageIcon icon={row.icon} size={15} fallback={false} />}
                   <span className={row.title ? '' : 'placeholder'}>
                     {row.title || t.db.untitled}
                   </span>
@@ -810,7 +823,10 @@ function BoardView(props: {
                           {f.name}
                         </span>
                       ) : (
-                        <CellView field={f} cell={c} wsId={props.wsId} />
+                        <>
+                          {LABELED.has(f.type) && <span className="card-label">{f.name}</span>}
+                          <CellView field={f} cell={c} wsId={props.wsId} />
+                        </>
                       )}
                     </div>
                   );

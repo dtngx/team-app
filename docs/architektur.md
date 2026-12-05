@@ -59,6 +59,15 @@ Instanz-Admins sehen Inhalte fremder Workspaces nur, wenn sie dort Mitglied sind
 - Live: WebSocket `/api/events`. Die Oberfläche abonniert Datenbanken (mit Leserecht); bei Änderungen kommt nur „geändert“, danach lädt sie neu. Betroffen sind auch Datenbanken, die per Relation darauf zeigen.
 - Einträge löschen und wiederherstellen darf, wer die Datenbank bearbeiten darf; die Datenbank selbst braucht Vollzugriff.
 
+## Module Projekte und Kontakte
+
+- Je Workspace eine Datenbank „Projekte“ und eine „Kontakte“ (`page.module`, eindeutig je Workspace), angelegt beim ersten Aufruf (`GET /api/workspaces/:id/modules/:module`). Definition in `apps/server/src/lib/modules.ts`.
+- Feste Felder tragen einen Schlüssel (`db_field.key`) und sind gesperrt: nicht löschbar, umbenennen und Optionen ändern ist erlaubt. Eigene Felder kommen frei dazu.
+- Projekte: Projektnummer (frei), Status, Leistungsphasen (LP 1–9), Bauherr (Relation zu Kontakten, Gegenfeld „Projekte“), Projektleitung, Team, Ort, Beginn, Ende, Honorar.
+- Kontakte: Art (Person/Firma), Kategorie, Firma, Funktion, E-Mail, Telefon, Mobil, Adresse, Website.
+- Modul-Datenbanken erscheinen nicht im Seitenbaum, sondern unter „Module“ (`/w/:id/projekte`, `/w/:id/kontakte`); sie lassen sich weder umbenennen, verschieben noch löschen.
+- Icons von Seiten und Einträgen sind Vektor-Icons (`i:<name>`, Lucide), keine Emojis.
+
 ## Rechte
 
 - Instanz-Admins sehen und verwalten alle Workspaces und Personen.

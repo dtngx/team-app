@@ -213,6 +213,8 @@ export const page = pgTable(
     ownerId: text().references(() => user.id, { onDelete: 'cascade' }),
     /** 'page' | 'database' | 'row' (Eintrag einer Datenbank, parent = Datenbank) */
     kind: text().notNull().default('page'),
+    /** Feste Module ('projekte', 'kontakte' …): eine Datenbank je Workspace. */
+    module: text(),
     title: text().notNull().default(''),
     icon: text(),
     position: doublePrecision().notNull().default(0),
@@ -236,6 +238,7 @@ export const page = pgTable(
   (t) => [
     index().on(t.workspaceId),
     index().on(t.parentId),
+    uniqueIndex('page_module').on(t.workspaceId, t.module),
     index('page_search').using(
       'gin',
       sql`to_tsvector('german', ${t.title} || ' ' || ${t.contentText})`,
@@ -315,6 +318,8 @@ export const dbField = pgTable(
       .references(() => page.id, { onDelete: 'cascade' }),
     name: text().notNull(),
     type: text().notNull(),
+    /** Feste Felder eines Moduls (nicht löschbar), z. B. 'nummer'. */
+    key: text(),
     options: jsonb()
       .$type<Record<string, unknown>>()
       .notNull()

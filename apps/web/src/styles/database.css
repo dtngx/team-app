@@ -939,6 +939,11 @@ a.ref:hover {
   color: var(--c2);
   font-size: 12.5px;
 }
+.card-label {
+  flex: none;
+  margin-right: 8px;
+  color: var(--c3);
+}
 .card-prop .chips {
   flex-wrap: wrap;
 }
@@ -1121,4 +1126,21 @@ a.ref:hover {
   .rule-value {
     grid-column: 1 / 2;
   }
+}
+
+/* ---------- Module (Projekte, Kontakte) ---------- */
+.module-head {
+  max-width: 760px;
+}
+.page-title.module-title {
+  margin: 0;
+  padding-top: 0;
+}
+.module-sub {
+  margin: 2px 0 0;
+  color: var(--c3);
+  font-size: 13.5px;
+}
+.locked-note {
+  padding-top: 6px;
 }

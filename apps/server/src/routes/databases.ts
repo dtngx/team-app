@@ -3,6 +3,7 @@ import {
   createFieldInput,
   createRowInput,
   createViewInput,
+  moduleKeys,
   FormulaError,
   parseFormula,
   renameRef,
@@ -33,6 +34,7 @@ import {
 } from '../lib/database.js';
 import type { Events } from '../lib/events.js';
 import { newId } from '../lib/ids.js';
+import { ensureModule } from '../lib/modules.js';
 import { loadViewer, loadWorkspacePages, requirePage, resolveLevels } from '../lib/pages.js';
 import { current, type Guard } from './types.js';
 
@@ -178,6 +180,20 @@ export const databaseRoutes =
         )
         .map((r) => ({ id: r.id, name: r.title, detail: r.icon ?? undefined }));
     });
+
+    /** Datenbank eines festen Moduls (wird beim ersten Öffnen angelegt). */
+    app.get<{ Params: { id: string; module: string } }>(
+      '/workspaces/:id/modules/:module',
+      async (request) => {
+        const me = current(request);
+        const viewer = await loadViewer(db, me);
+        const module = moduleKeys.find((m) => m === request.params.module);
+        if (!viewer.roles.has(request.params.id) || !module) throw notFound();
+        const id = await ensureModule(db, request.params.id, module);
+        await requireDatabase(db, me, id, 'read');
+        return { id };
+      },
+    );
 
     /* -------------------------- Einträge -------------------------- */
 
@@ -505,6 +521,7 @@ export const databaseRoutes =
       const { id, fieldId } = request.params;
       const { field } = await requireField(me, id, fieldId);
       if (field.type === 'title') throw invalid('Das Namensfeld bleibt.');
+      if (field.locked) throw invalid('Feste Felder eines Moduls bleiben erhalten.');
       const remove = [{ db: id, field: fieldId }];
       if (field.type === 'relation' && field.options.reverseFieldId && field.options.databaseId) {
         remove.push({ db: field.options.databaseId, field: field.options.reverseFieldId });

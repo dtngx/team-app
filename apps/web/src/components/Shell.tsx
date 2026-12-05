@@ -52,8 +52,6 @@ export const useTopBar = () => useContext(TopBarContext);
 /** Module, die in späteren Phasen kommen (in der Leiste schon sichtbar). */
 const SOON = [
   { label: t.nav.tasks, icon: CheckSquare, phase: 2 },
-  { label: t.nav.projects, icon: Folder, phase: 2 },
-  { label: t.nav.contacts, icon: User, phase: 2 },
   { label: t.nav.calendar, icon: Calendar, phase: 3 },
   { label: t.nav.times, icon: Clock, phase: 3 },
   { label: t.nav.costs, icon: Receipt, phase: 3 },
@@ -207,6 +205,18 @@ export function Shell() {
           {current && <PageTree workspaceId={current.id} />}
 
           <div className="grp">{t.nav.modules}</div>
+          {current && (
+            <>
+              <Link to="/w/$id/projekte" params={{ id: current.id }} className="nav">
+                <Folder />
+                {t.nav.projects}
+              </Link>
+              <Link to="/w/$id/kontakte" params={{ id: current.id }} className="nav">
+                <User />
+                {t.nav.contacts}
+              </Link>
+            </>
+          )}
           {SOON.map(({ label, icon: Icon, phase }) => (
             <span key={label} className="nav soon" title={t.nav.phase(phase)}>
               <Icon />
@@ -300,7 +310,7 @@ export function Shell() {
 }
 
 function crumbFor(pathname: string): { title: string; inWorkspace: boolean } | null {
-  if (pathname.includes('/seite/')) return null;
+  if (/\/seite\/|\/(projekte|kontakte)$/.test(pathname)) return null;
   if (pathname.endsWith('/papierkorb')) return { title: t.nav.trash, inWorkspace: true };
   if (pathname.endsWith('/mitglieder')) return { title: t.nav.members, inWorkspace: true };
   if (pathname.endsWith('/einstellungen')) return { title: t.nav.settings, inWorkspace: true };

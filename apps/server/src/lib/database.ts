@@ -61,6 +61,7 @@ export async function loadFields(db: Db, databaseId: string): Promise<FieldDto[]
     type: f.type as FieldType,
     options: f.options as FieldOptions,
     position: f.position,
+    ...(f.key ? { locked: true } : {}),
   }));
 }
 

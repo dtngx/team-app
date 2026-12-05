@@ -268,6 +268,12 @@ export const de = {
     linkNone: 'Keine Seite gefunden',
     missingPage: 'Seite nicht verfügbar',
   },
+  modules: {
+    projectsSub: (ws: string) =>
+      `Alle Projekte von ${ws}. Feste Felder plus eigene Felder nach Bedarf.`,
+    contactsSub: (ws: string) => `Bauherren, Fachplaner, Behörden und Firmen von ${ws}.`,
+    fixedField: 'Festes Feld des Moduls',
+  },
   db: {
     newDatabase: 'Neue Datenbank',
     addDatabase: 'Datenbank hinzufügen',

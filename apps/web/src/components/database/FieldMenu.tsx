@@ -27,6 +27,7 @@ import {
 import { useRef, useState } from 'react';
 import { t } from '../../i18n';
 import { errorText } from '../../lib/api';
+import { PageIcon } from '../../lib/icons';
 import { useDatabaseActions, useDatabaseList } from '../../lib/database';
 import { nextColor } from '../../lib/dbview';
 import { toast } from '../../lib/toast';
@@ -139,7 +140,7 @@ export function NewFieldMenu({
                   void create('relation', { databaseId: x.id }, x.name || t.db.types.relation)
                 }
               >
-                <span className="emoji">{x.detail ?? '▦'}</span>
+                <PageIcon icon={x.detail} kind="database" size={15} />
                 {x.name || t.db.untitled}
                 {x.id === d.id && <small>diese</small>}
               </button>
@@ -239,7 +240,11 @@ export function FieldMenu({
           {t.db.hide}
         </button>
       )}
+      {field.locked && field.type !== 'title' && (
+        <div className="pop-meta locked-note">{t.modules.fixedField}</div>
+      )}
       {field.type !== 'title' &&
+        !field.locked &&
         (confirm ? (
           <div className="confirm-row">
             <span>{t.db.deleteFieldConfirm(field.name)}</span>

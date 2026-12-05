@@ -190,7 +190,13 @@ export type FieldDto = {
   type: FieldType;
   options: FieldOptions;
   position: number;
+  /** Festes Feld eines Moduls: nicht löschbar. */
+  locked?: boolean;
 };
+
+/** Feste Module: je Workspace eine Datenbank mit festen und freien Feldern. */
+export const moduleKeys = ['projekte', 'kontakte'] as const;
+export type ModuleKey = (typeof moduleKeys)[number];
 export type ViewDto = {
   id: string;
   name: string;

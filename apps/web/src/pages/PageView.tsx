@@ -1,6 +1,6 @@
 import { atLeast, type PageDto } from '@team-app/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { Link, Navigate, useNavigate, useParams } from '@tanstack/react-router';
 import { Clock, Eye, Link2, Lock, MoreHorizontal, Trash2, Users, WifiOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import '../styles/editor.css';
@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 import { DatabaseView } from '../components/database/DatabaseView';
 import { RowProperties } from '../components/database/RowProperties';
 import { HistoryPanel } from '../components/HistoryPanel';
-import { Menu, PageIcon } from '../components/PageTree';
+import { Menu } from '../components/PageTree';
 import { ShareDialog } from '../components/ShareDialog';
 import { useTopBar } from '../components/Shell';
 import { PageEditor, type CollabStatus, type EditorHandle, type Peer } from '../editor/Editor';
@@ -19,49 +19,7 @@ import { useMe } from '../lib/queries';
 import { ago } from '../lib/time';
 import { toast } from '../lib/toast';
 import { avatarColor, initials } from '../lib/workspace';
-
-const EMOJIS = [
-  '📄',
-  '📝',
-  '📌',
-  '📁',
-  '🗂️',
-  '📐',
-  '✏️',
-  '🏗️',
-  '🏠',
-  '🏢',
-  '🧱',
-  '🪵',
-  '🗺️',
-  '🌳',
-  '☀️',
-  '🧰',
-  '📅',
-  '✅',
-  '💡',
-  '⭐',
-  '🎯',
-  '🧭',
-  '📊',
-  '📈',
-  '💶',
-  '🧾',
-  '👥',
-  '🤝',
-  '📞',
-  '✉️',
-  '🖨️',
-  '📷',
-  '🎨',
-  '🔍',
-  '🔒',
-  '⚙️',
-  '🚧',
-  '❗',
-  '❓',
-  '📎',
-];
+import { iconValue, PAGE_ICONS, PageIcon } from '../lib/icons';
 
 export function PageViewPage() {
   const { id: wsId, pageId } = useParams({ from: '/app/w/$id/seite/$pageId' });
@@ -77,6 +35,16 @@ export function PageViewPage() {
     );
   }
   if (!page) return null;
+  // Datenbank eines Moduls: eigene Ansicht unter Projekte/Kontakte
+  if (page.module === 'projekte' || page.module === 'kontakte') {
+    return (
+      <Navigate
+        to={page.module === 'projekte' ? '/w/$id/projekte' : '/w/$id/kontakte'}
+        params={{ id: page.workspaceId }}
+        replace
+      />
+    );
+  }
   return <PageBody key={page.id} page={page} wsId={wsId} />;
 }
 
@@ -235,7 +203,7 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
                   onClick={() => editable && setIconMenu(true)}
                   disabled={!editable}
                 >
-                  {page.icon}
+                  <PageIcon icon={page.icon} size={40} />
                 </button>
               ) : (
                 editable && (
@@ -249,16 +217,18 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
                   onClose={() => setIconMenu(false)}
                   style={{ left: 0, right: 'auto', top: 44 }}
                 >
-                  <div className="emoji-grid">
-                    {EMOJIS.map((e) => (
+                  <div className="icon-grid">
+                    {Object.entries(PAGE_ICONS).map(([name, Icon]) => (
                       <button
-                        key={e}
+                        key={name}
+                        title={name}
+                        className={page.icon === iconValue(name) ? 'on' : undefined}
                         onClick={() => {
                           setIconMenu(false);
-                          actions.update.mutate({ id: page.id, icon: e });
+                          actions.update.mutate({ id: page.id, icon: iconValue(name) });
                         }}
                       >
-                        {e}
+                        <Icon size={18} />
                       </button>
                     ))}
                   </div>
