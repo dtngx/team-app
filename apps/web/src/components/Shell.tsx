@@ -9,6 +9,7 @@ import {
   DoorOpen,
   Folder,
   Home,
+  Inbox,
   LogOut,
   Menu,
   Moon,
@@ -35,6 +36,7 @@ import { authClient } from '../lib/auth-client';
 import { useMe } from '../lib/queries';
 import { applyTheme, isDark } from '../lib/theme';
 import { avatarColor, initials, pickWorkspace, rememberWorkspace } from '../lib/workspace';
+import { useNotifications } from '../lib/comments';
 import { searchPages, usePageActions } from '../lib/pages';
 import { PageTree } from './PageTree';
 import { Palette, type PaletteItem } from './Palette';
@@ -51,7 +53,6 @@ export const useTopBar = () => useContext(TopBarContext);
 
 /** Module, die in späteren Phasen kommen (in der Leiste schon sichtbar). */
 const SOON = [
-  { label: t.nav.tasks, icon: CheckSquare, phase: 2 },
   { label: t.nav.calendar, icon: Calendar, phase: 3 },
   { label: t.nav.times, icon: Clock, phase: 3 },
   { label: t.nav.costs, icon: Receipt, phase: 3 },
@@ -164,6 +165,8 @@ export function Shell() {
   }, [workspaces, current, me, dark]);
 
   const crumb = crumbFor(pathname);
+  const { data: notes } = useNotifications();
+  const unread = notes?.filter((n) => !n.read).length ?? 0;
 
   if (!me) return null;
   return (
@@ -201,6 +204,11 @@ export function Shell() {
             <Home />
             {t.nav.start}
           </Link>
+          <Link to="/eingang" className="nav">
+            <Inbox />
+            {t.nav.inbox}
+            {unread > 0 && <span className="nav-badge">{unread}</span>}
+          </Link>
 
           {current && <PageTree workspaceId={current.id} />}
 
@@ -214,6 +222,10 @@ export function Shell() {
               <Link to="/w/$id/kontakte" params={{ id: current.id }} className="nav">
                 <User />
                 {t.nav.contacts}
+              </Link>
+              <Link to="/w/$id/aufgaben" params={{ id: current.id }} className="nav">
+                <CheckSquare />
+                {t.nav.tasks}
               </Link>
             </>
           )}
@@ -310,7 +322,8 @@ export function Shell() {
 }
 
 function crumbFor(pathname: string): { title: string; inWorkspace: boolean } | null {
-  if (/\/seite\/|\/(projekte|kontakte)$/.test(pathname)) return null;
+  if (/\/seite\/|\/(projekte|kontakte|aufgaben)$/.test(pathname)) return null;
+  if (pathname === '/eingang') return { title: t.nav.inbox, inWorkspace: false };
   if (pathname.endsWith('/papierkorb')) return { title: t.nav.trash, inWorkspace: true };
   if (pathname.endsWith('/mitglieder')) return { title: t.nav.members, inWorkspace: true };
   if (pathname.endsWith('/einstellungen')) return { title: t.nav.settings, inWorkspace: true };

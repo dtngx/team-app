@@ -7,7 +7,7 @@ import type {
   ViewConfig,
   ViewType,
 } from '@team-app/shared';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { dbField, dbView, page } from '../db/schema.js';
 import { newId } from './ids.js';
@@ -17,7 +17,14 @@ import { newId } from './ids.js';
  * und beliebigen freien Feldern. Angelegt beim ersten Öffnen.
  */
 
-type FixedField = { key: string; name: string; type: FieldType; options?: FieldOptions };
+type FixedField = {
+  key: string;
+  name: string;
+  type: FieldType;
+  options?: FieldOptions;
+  /** Relation: Ziel-Modul (oder dasselbe) und Gegenfeld dort. */
+  relation?: { target: ModuleKey; reverseKey: string; reverseName: string };
+};
 type FixedView = {
   name: string;
   type: ViewType;
@@ -25,6 +32,8 @@ type FixedView = {
   groupByKey?: string;
   sortKey?: string;
   hiddenKeys?: string[];
+  /** Nur Einträge ohne übergeordneten Eintrag (Unteraufgaben ausblenden). */
+  topLevel?: boolean;
 };
 
 const choice = (id: string, name: string, color: OptionColor): Choice => ({ id, name, color });
@@ -59,7 +68,12 @@ export const MODULES: Record<
           choices: Array.from({ length: 9 }, (_, i) => choice(`lp${i + 1}`, `LP ${i + 1}`, 'grau')),
         },
       },
-      { key: 'bauherr', name: 'Bauherr', type: 'relation' },
+      {
+        key: 'bauherr',
+        name: 'Bauherr',
+        type: 'relation',
+        relation: { target: 'kontakte', reverseKey: 'projekte', reverseName: 'Projekte' },
+      },
       { key: 'leitung', name: 'Projektleitung', type: 'person' },
       { key: 'team', name: 'Team', type: 'person' },
       { key: 'ort', name: 'Ort', type: 'text' },
@@ -120,7 +134,70 @@ export const MODULES: Record<
       },
     ],
   },
+  aufgaben: {
+    title: 'Aufgaben',
+    fields: [
+      {
+        key: 'status',
+        name: 'Status',
+        type: 'select',
+        options: {
+          choices: [
+            choice('offen', 'Offen', 'grau'),
+            choice('arbeit', 'In Arbeit', 'blau'),
+            choice('wartet', 'Wartet', 'gelb'),
+            choice('erledigt', 'Erledigt', 'gruen'),
+          ],
+        },
+      },
+      { key: 'zustaendig', name: 'Zuständig', type: 'person' },
+      { key: 'faellig', name: 'Fällig', type: 'date' },
+      {
+        key: 'prioritaet',
+        name: 'Priorität',
+        type: 'select',
+        options: {
+          choices: [
+            choice('hoch', 'Hoch', 'rot'),
+            choice('mittel', 'Mittel', 'orange'),
+            choice('niedrig', 'Niedrig', 'grau'),
+          ],
+        },
+      },
+      {
+        key: 'projekt',
+        name: 'Projekt',
+        type: 'relation',
+        relation: { target: 'projekte', reverseKey: 'aufgaben', reverseName: 'Aufgaben' },
+      },
+      {
+        key: 'oberaufgabe',
+        name: 'Übergeordnet',
+        type: 'relation',
+        relation: { target: 'aufgaben', reverseKey: 'unteraufgaben', reverseName: 'Unteraufgaben' },
+      },
+    ],
+    views: [
+      {
+        name: 'Alle Aufgaben',
+        type: 'table',
+        sortKey: 'faellig',
+        hiddenKeys: ['oberaufgabe'],
+        topLevel: true,
+      },
+      {
+        name: 'Nach Status',
+        type: 'board',
+        groupByKey: 'status',
+        hiddenKeys: ['prioritaet', 'oberaufgabe'],
+        topLevel: true,
+      },
+    ],
+  },
 };
+
+/** Gegenfelder, die in einem anderen Modul entstehen, dort in Ansichten ausblenden. */
+const HIDE_REVERSE = new Set(['aufgaben']);
 
 const emptyConfig: ViewConfig = {
   filters: [],
@@ -147,9 +224,15 @@ export async function ensureModule(
 ): Promise<string> {
   const existing = await find(db, workspaceId, module);
   if (existing) return existing;
-  // Projekte verknüpfen Bauherren aus den Kontakten.
-  const kontakte = module === 'projekte' ? await ensureModule(db, workspaceId, 'kontakte') : null;
   const def = MODULES[module];
+  // Zielmodule der Relationen zuerst (z. B. Kontakte vor Projekten).
+  const targets = new Map<ModuleKey, string>();
+  for (const f of def.fields) {
+    const target = f.relation?.target;
+    if (target && target !== module && !targets.has(target)) {
+      targets.set(target, await ensureModule(db, workspaceId, target));
+    }
+  }
   const id = newId();
   try {
     await db.transaction(async (tx) => {
@@ -157,26 +240,37 @@ export async function ensureModule(
         .insert(page)
         .values({ id, workspaceId, kind: 'database', module, title: def.title, position: 0 });
       const ids = new Map<string, string>();
-      for (const [i, f] of [
-        { key: 'name', name: 'Name', type: 'title' as FieldType },
-        ...def.fields,
-      ].entries()) {
-        const fieldId = newId();
-        ids.set(f.key, fieldId);
-        let options: FieldOptions = (f as FixedField).options ?? {};
-        if (f.type === 'relation' && kontakte) {
-          // Gegenfeld „Projekte“ in den Kontakten
+      const fields: FixedField[] = [{ key: 'name', name: 'Name', type: 'title' }, ...def.fields];
+      for (const f of fields) ids.set(f.key, newId());
+      // Gegenfelder im selben Modul (z. B. Unteraufgaben) kommen ans Ende.
+      let position = 0;
+      for (const f of fields) {
+        const fieldId = ids.get(f.key)!;
+        let options: FieldOptions = f.options ?? {};
+        if (f.relation) {
+          const target = f.relation.target === module ? id : targets.get(f.relation.target)!;
           const reverseId = newId();
-          options = { databaseId: kontakte, reverseFieldId: reverseId };
+          options = { databaseId: target, reverseFieldId: reverseId };
+          const [last] = await tx
+            .select({ max: sql<number | null>`max(${dbField.position})` })
+            .from(dbField)
+            .where(eq(dbField.databaseId, target));
           await tx.insert(dbField).values({
             id: reverseId,
-            databaseId: kontakte,
-            name: 'Projekte',
+            databaseId: target,
+            name: f.relation.reverseName,
             type: 'relation',
-            key: 'projekte',
+            key: f.relation.reverseKey,
             options: { databaseId: id, reverseFieldId: fieldId },
-            position: 100,
+            // Im selben Modul direkt nach dem Namen (Fortschritt der Unteraufgaben).
+            position: target === id ? 1 : (last?.max ?? 0) + 1,
           });
+          if (target !== id && HIDE_REVERSE.has(f.relation.reverseKey)) {
+            await tx.execute(sql`
+              update db_view set config = jsonb_set(config, '{hidden}',
+                coalesce(config->'hidden', '[]'::jsonb) || jsonb_build_array(${reverseId}::text))
+              where database_id = ${target}`);
+          }
         }
         await tx.insert(dbField).values({
           id: fieldId,
@@ -185,7 +279,8 @@ export async function ensureModule(
           type: f.type,
           key: f.key,
           options,
-          position: i,
+          // Platz 1 bleibt für ein Gegenfeld im selben Modul.
+          position: position === 0 ? position++ : ++position,
         });
       }
       for (const [i, v] of def.views.entries()) {
@@ -197,6 +292,9 @@ export async function ensureModule(
             ? [{ fieldId: ids.get(v.sortKey)!, dir: 'asc' }]
             : [{ fieldId: ids.get('name')!, dir: 'asc' }],
           hidden: (v.hiddenKeys ?? []).map((k) => ids.get(k)!).filter(Boolean),
+          filters: v.topLevel
+            ? [{ fieldId: ids.get('oberaufgabe')!, op: 'leer', value: null }]
+            : [],
         };
         await tx
           .insert(dbView)

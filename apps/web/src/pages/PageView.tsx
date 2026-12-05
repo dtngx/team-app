@@ -7,6 +7,7 @@ import '../styles/editor.css';
 import { createPortal } from 'react-dom';
 import { DatabaseView } from '../components/database/DatabaseView';
 import { RowProperties } from '../components/database/RowProperties';
+import { Comments } from '../components/Comments';
 import { HistoryPanel } from '../components/HistoryPanel';
 import { Menu } from '../components/PageTree';
 import { ShareDialog } from '../components/ShareDialog';
@@ -38,11 +39,11 @@ export function PageViewPage() {
   if (!page) return null;
   // Datenbank eines Moduls: eigene Ansicht unter Projekte/Kontakte. Geteilte Module
   // anderer Büros erscheinen dort im eigenen Workspace unter „Geteilt“.
-  if (page.module === 'projekte' || page.module === 'kontakte') {
+  if (page.module === 'projekte' || page.module === 'kontakte' || page.module === 'aufgaben') {
     const own = me?.workspaces.some((w) => w.id === page.workspaceId);
     return (
       <Navigate
-        to={page.module === 'projekte' ? '/w/$id/projekte' : '/w/$id/kontakte'}
+        to={`/w/$id/${page.module}`}
         params={{ id: own ? page.workspaceId : wsId }}
         replace
       />
@@ -325,6 +326,7 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
               onPeers={setPeers}
             />
           )}
+          {!isDatabase && <Comments pageId={page.id} canComment={atLeast(page.level, 'comment')} />}
         </article>
         {history && (
           <HistoryPanel

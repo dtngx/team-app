@@ -348,3 +348,44 @@ export const dbView = pgTable(
   },
   (t) => [index().on(t.databaseId)],
 );
+
+/* ------------------------------------------------------------------ */
+/* Kommentare und Benachrichtigungen                                  */
+/* ------------------------------------------------------------------ */
+
+/** Kommentar zu einer Seite. Erwähnungen stehen im Text als „@[userId]“. */
+export const pageComment = pgTable(
+  'page_comment',
+  {
+    id: text().primaryKey(),
+    pageId: text()
+      .notNull()
+      .references(() => page.id, { onDelete: 'cascade' }),
+    authorId: text().references(() => user.id, { onDelete: 'set null' }),
+    body: text().notNull(),
+    createdAt: createdAt(),
+    editedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index().on(t.pageId, t.createdAt)],
+);
+
+/** Benachrichtigung einer Person (bisher: Erwähnung in einem Kommentar). */
+export const notification = pgTable(
+  'notification',
+  {
+    id: text().primaryKey(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    /** 'mention' */
+    kind: text().notNull(),
+    pageId: text()
+      .notNull()
+      .references(() => page.id, { onDelete: 'cascade' }),
+    commentId: text().references(() => pageComment.id, { onDelete: 'cascade' }),
+    actorId: text().references(() => user.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    readAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index().on(t.userId, t.createdAt)],
+);

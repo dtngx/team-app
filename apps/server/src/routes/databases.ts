@@ -133,6 +133,7 @@ export const databaseRoutes =
         id,
         workspaceId: access.chain[0]!.workspaceId,
         level: access.level,
+        module: access.chain[0]!.module,
         title: data.title,
         fields: data.fields,
         views: views.map((v) => ({

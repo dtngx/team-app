@@ -12,6 +12,7 @@ import { ApiError } from './lib/api';
 import { meQuery } from './lib/queries';
 import { AccountPage } from './pages/Account';
 import { AdminPage } from './pages/Admin';
+import { InboxPage } from './pages/Inbox';
 import { InvitationPage } from './pages/Invitation';
 import { MembersPage } from './pages/Members';
 import { ModulePage } from './pages/Module';
@@ -73,6 +74,11 @@ const appRoute = createRoute({
   component: Shell,
 });
 
+const inboxRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/eingang',
+  component: InboxPage,
+});
 const startRoute = createRoute({ getParentRoute: () => appRoute, path: '/', component: StartPage });
 const membersRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -99,6 +105,11 @@ const contactsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/w/$id/kontakte',
   component: () => <ModulePage module="kontakte" />,
+});
+const tasksRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/w/$id/aufgaben',
+  component: () => <ModulePage module="aufgaben" />,
 });
 const trashRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -131,6 +142,8 @@ const routeTree = rootRoute.addChildren([
     pageRoute,
     projectsRoute,
     contactsRoute,
+    tasksRoute,
+    inboxRoute,
     trashRoute,
     membersRoute,
     wsSettingsRoute,

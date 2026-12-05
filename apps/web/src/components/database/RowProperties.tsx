@@ -8,6 +8,7 @@ import { choicesOf } from '../../lib/dbview';
 import { CellEditor, CellView, CheckboxCell, FieldIcon } from './Cell';
 import { FieldMenu, NewFieldMenu } from './FieldMenu';
 import { SharedBadge } from './SharedBadge';
+import { Subtasks } from './Subtasks';
 
 /** Eigenschaften eines Datenbank-Eintrags oben auf seiner Seite. */
 export function RowProperties({
@@ -34,7 +35,15 @@ export function RowProperties({
   if (!d) return <div className="props props-loading" />;
   const row = d.rows.find((r) => r.id === rowId);
   if (!row) return null;
-  const fields = d.fields.filter((f) => f.type !== 'title');
+  const tasks = d.module === 'aufgaben';
+  // Unteraufgaben stehen bei Aufgaben als eigene Liste unter den Eigenschaften.
+  const fields = d.fields.filter(
+    (f) =>
+      f.type !== 'title' &&
+      !(tasks && f.key === 'unteraufgaben') &&
+      // „Übergeordnet“ nur bei Unteraufgaben zeigen.
+      !(tasks && f.key === 'oberaufgabe' && row.cells[f.id]?.t !== 'refs'),
+  );
   // Felder ändern braucht Bearbeitungsrecht an der Datenbank, nicht nur am Eintrag.
   const schema = editable && atLeast(d.level, 'edit');
 
@@ -102,6 +111,8 @@ export function RowProperties({
           {t.db.addField}
         </button>
       )}
+
+      {tasks && <Subtasks d={d} row={row} wsId={wsId} editable={editable} />}
 
       {editing && editField && (
         <CellEditor
