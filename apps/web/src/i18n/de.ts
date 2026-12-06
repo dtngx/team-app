@@ -1062,6 +1062,13 @@ export const de = {
     empty: 'Noch keine Versionen. Beim Bearbeiten entsteht etwa alle 10 Minuten eine.',
     restore: 'Diese Version wiederherstellen',
     restored: 'Version wiederhergestellt.',
+    confirmTitle: 'Version wiederherstellen?',
+    confirmText: (when: string, who: string) =>
+      `Der Inhalt der Seite wird durch die Version vom ${when}${who ? ` (${who})` : ''} ersetzt.`,
+    confirmKeep:
+      'Der aktuelle Stand wird vorher als Version gesichert und bleibt im Verlauf erhalten.',
+    confirmOk: 'Wiederherstellen',
+    cancel: 'Abbrechen',
     current: 'Aktueller Stand',
     close: 'Schließen',
   },
