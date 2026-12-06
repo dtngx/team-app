@@ -736,6 +736,7 @@ export const pageRoutes =
           id: pageVersion.id,
           createdAt: pageVersion.createdAt,
           authorIds: pageVersion.authorIds,
+          restoredFrom: pageVersion.restoredFrom,
         })
         .from(pageVersion)
         .where(eq(pageVersion.pageId, request.params.id))
@@ -746,19 +747,34 @@ export const pageRoutes =
         id: r.id,
         createdAt: r.createdAt.toISOString(),
         authors: r.authorIds.map((a) => names.get(a) ?? '–'),
+        restoredFrom: r.restoredFrom?.toISOString() ?? null,
       }));
     });
 
     /* Aktuellen Stand als Version sichern, bevor eine ältere wiederhergestellt wird. */
-    app.post<IdParams>('/pages/:id/versions', async (request) => {
-      const me = current(request);
-      const access = await requirePage(db, me, request.params.id, 'edit');
-      if (access.chain[0]!.kind === 'canvas') {
-        throw new HttpError(400, 'invalid_input', 'Ein Canvas hat keine Versionen.');
-      }
-      const created = await collab.snapshot(request.params.id, me.id);
-      return { ok: true, created };
-    });
+    app.post<IdParams & { Body: { versionId?: unknown } | null }>(
+      '/pages/:id/versions',
+      async (request) => {
+        const me = current(request);
+        const access = await requirePage(db, me, request.params.id, 'edit');
+        if (access.chain[0]!.kind === 'canvas') {
+          throw new HttpError(400, 'invalid_input', 'Ein Canvas hat keine Versionen.');
+        }
+        // Version, die gleich wiederhergestellt wird (für die Bezeichnung im Verlauf).
+        const versionId = request.body?.versionId;
+        let restoredFrom: Date | null = null;
+        if (typeof versionId === 'string') {
+          const [v] = await db
+            .select({ createdAt: pageVersion.createdAt })
+            .from(pageVersion)
+            .where(and(eq(pageVersion.id, versionId), eq(pageVersion.pageId, request.params.id)));
+          if (!v) throw new HttpError(404, 'not_found', 'Version nicht gefunden.');
+          restoredFrom = v.createdAt;
+        }
+        const created = await collab.snapshot(request.params.id, me.id, restoredFrom);
+        return { ok: true, created };
+      },
+    );
 
     app.get<{ Params: { id: string; versionId: string } }>(
       '/pages/:id/versions/:versionId',
@@ -779,6 +795,7 @@ export const pageRoutes =
           id: row.id,
           createdAt: row.createdAt.toISOString(),
           authors: row.authorIds.map((a) => names.get(a) ?? '–'),
+          restoredFrom: row.restoredFrom?.toISOString() ?? null,
           title: row.title,
           content: row.content,
         };

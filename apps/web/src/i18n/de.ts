@@ -1068,6 +1068,7 @@ export const de = {
     confirmKeep:
       'Der aktuelle Stand wird vorher als Version gesichert und bleibt im Verlauf erhalten.',
     confirmOk: 'Wiederherstellen',
+    beforeRestore: (when: string) => `Vor Wiederherstellung von ${when}`,
     cancel: 'Abbrechen',
     current: 'Aktueller Stand',
     close: 'Schließen',

@@ -1,6 +1,6 @@
 import type { PageDto, PageVersionDetailDto } from '@team-app/shared';
 import { useQuery } from '@tanstack/react-query';
-import { X } from 'lucide-react';
+import { RotateCcw, X } from 'lucide-react';
 import { useState } from 'react';
 import { Preview } from '../editor/Preview';
 import { t } from '../i18n';
@@ -32,7 +32,7 @@ export function HistoryPanel(props: {
     if (!detail || busy) return;
     setBusy(true);
     try {
-      await snapshotVersion(props.page.id);
+      await snapshotVersion(props.page.id, detail.id);
       props.onRestore(detail);
       setConfirm(false);
     } catch (e) {
@@ -59,6 +59,12 @@ export function HistoryPanel(props: {
               onClick={() => setSelected(v.id)}
             >
               <span>{t.time.dateTime(new Date(v.createdAt))}</span>
+              {v.restoredFrom && (
+                <small className="version-note">
+                  <RotateCcw />
+                  {t.history.beforeRestore(t.time.dateTime(new Date(v.restoredFrom)))}
+                </small>
+              )}
               <small>{v.authors.join(', ')}</small>
             </button>
           </li>
