@@ -4,9 +4,30 @@
 
 /* Griff mit Plus-Knopf links neben jedem Block */
 .drag-handle {
+  /* Abstand zum Block, damit nichts über Text, Listenzeichen oder Kästchen liegt */
+  padding-right: 10px;
+}
+.drag-handle .dh-row {
   display: flex;
   align-items: center;
+  gap: 1px;
+}
+/* Am Telefon ist links kein Platz für den Griff; Blöcke kommen dort über „/“ */
+@media (hover: none) and (max-width: 760px) {
+  .drag-handle {
+    display: none;
+  }
+}
+/* In rechten Spalten: senkrecht und deckend, damit nichts über Fuge oder Nachbarspalte liegt */
+.drag-handle[data-compact] {
   padding-right: 4px;
+}
+.drag-handle[data-compact] .dh-row {
+  flex-direction: column;
+  background: var(--s1);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-md);
+  padding: 1px;
 }
 .drag-handle .dh-btn {
   display: grid;
@@ -15,15 +36,16 @@
   height: 24px;
   color: var(--c4);
   border-radius: var(--r-sm);
+  cursor: pointer;
 }
-.drag-handle .dh-btn.grip {
+.drag-handle .dh-move {
   cursor: grab;
 }
 .drag-handle .dh-btn:hover {
   background: var(--hover);
   color: var(--c2);
 }
-.drag-handle[data-dragging='true'] .dh-btn.grip {
+.drag-handle[data-dragging='true'] .dh-move {
   cursor: grabbing;
 }
 
@@ -611,4 +633,21 @@ body.col-resizing * {
 }
 .task-progress[data-complete='true'] .tp-label {
   color: var(--green);
+}
+
+.block-menu .bm-seg.two {
+  grid-template-columns: repeat(2, 1fr);
+}
+/* Kleine Vorschau der Form im Block-Menü */
+.block-menu .bm-seg .bm-check {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 6px;
+  vertical-align: -1px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+}
+.block-menu .bm-seg .bm-check.circle {
+  border-radius: 50%;
 }

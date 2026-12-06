@@ -16,6 +16,7 @@ import {
   Info,
   List,
   ListOrdered,
+  Move,
   Pilcrow,
   Plus,
   Quote,
@@ -25,29 +26,72 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../i18n';
-import type { ProgressStyle } from './tasklist';
+import type { CheckShape, ProgressStyle } from './tasklist';
 import { addColumnBeside, deleteBlock, MAX_COLUMNS, moveBlock, unwrapColumnsAt } from './columns';
 
 type Target = { node: PmNode; pos: number };
 
-/** Kinder von Hinweis und Zitat werden mit ihrem Block gezogen, Spalten selbst nie einzeln. */
+/**
+ * Greifbar sind nur Blöcke auf oberster Ebene und Blöcke in Spalten.
+ * Listen, Hinweise, Zitate und Tabellen werden immer als Ganzes verschoben, nie einzelne Zeilen.
+ * Ersetzt die Standardregeln der Erweiterung, die Listen nur zeilenweise greifen lassen.
+ */
 const nestedRules = [
   {
-    id: 'columnsAndContainers',
+    id: 'wholeBlocks',
     evaluate: ({ node, parent }: { node: PmNode; parent: PmNode | null }) => {
       if (node.type.name === 'column') return 1000;
       const p = parent?.type.name;
-      if (p === 'callout' || p === 'blockquote') return 1000;
-      return 0;
+      return p === 'doc' || p === 'column' ? 0 : 1000;
     },
   },
 ];
 
-/** Griff links neben jedem Block: ziehen zum Verschieben (auch in Spalten), klicken für das Block-Menü. */
+const HANDLE_H = 24;
+
+/** Griff mittig zur ersten Textzeile des Blocks ausrichten (Überschriften sind höher). */
+function firstLineOffset(dom: Element | null) {
+  if (!dom) return 0;
+  const line = dom.matches('p, h1, h2, h3, pre')
+    ? dom
+    : dom.querySelector('p, h1, h2, h3, pre, .tp-label');
+  if (!line) return 0;
+  const lh = parseFloat(getComputedStyle(line).lineHeight);
+  if (!Number.isFinite(lh)) return 0;
+  const top = line.getBoundingClientRect().top - dom.getBoundingClientRect().top;
+  return Math.max(0, Math.round(top + (lh - HANDLE_H) / 2));
+}
+
+/**
+ * Bedienelemente links neben jedem Block: Plus (Block darunter), Sechs-Punkte (Block-Menü)
+ * und ein eigener Griff zum Verschieben. Nur der Griff startet das Ziehen.
+ */
 export function BlockHandle({ editor }: { editor: Editor }) {
   const target = useRef<Target | null>(null);
   const menuOpen = useRef(false);
+  const fromGrip = useRef(false);
   const [menu, setMenu] = useState<{ target: Target; rect: DOMRect } | null>(null);
+  const row = useRef<HTMLDivElement>(null);
+
+  // Ziehen nur über den Griff: das Element der Erweiterung ist als Ganzes draggable.
+  useEffect(() => {
+    const onDragStart = (e: DragEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el?.classList?.contains('drag-handle') && !fromGrip.current) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    };
+    const onUp = () => (fromGrip.current = false);
+    document.addEventListener('dragstart', onDragStart, true);
+    document.addEventListener('pointerup', onUp, true);
+    document.addEventListener('dragend', onUp, true);
+    return () => {
+      document.removeEventListener('dragstart', onDragStart, true);
+      document.removeEventListener('pointerup', onUp, true);
+      document.removeEventListener('dragend', onUp, true);
+    };
+  }, []);
 
   const close = () => {
     menuOpen.current = false;
@@ -89,30 +133,51 @@ export function BlockHandle({ editor }: { editor: Editor }) {
       <DragHandle
         editor={editor}
         className="drag-handle"
-        nested={{ rules: nestedRules, edgeDetection: 'none' }}
+        nested={{ rules: nestedRules, defaultRules: false, edgeDetection: 'none' }}
         onNodeChange={({ node, pos }) => {
-          if (!menuOpen.current) target.current = node ? { node, pos } : null;
+          if (menuOpen.current) return;
+          target.current = node ? { node, pos } : null;
+          // Direkt am DOM, ohne Neu-Rendern (sonst baut sich der Griff ständig neu auf).
+          if (node && row.current) {
+            // Rechte Spalten haben nur eine schmale Fuge: dort steht der Griff senkrecht.
+            const $p = editor.state.doc.resolve(pos);
+            const compact = $p.parent.type.name === 'column' && $p.index($p.depth - 1) > 0;
+            row.current.parentElement?.toggleAttribute('data-compact', compact);
+            const dy = compact ? 0 : firstLineOffset(editor.view.nodeDOM(pos) as Element | null);
+            row.current.style.marginTop = `${dy}px`;
+          }
         }}
       >
-        <button
-          type="button"
-          className="dh-btn"
-          title={t.wiki.block.add}
-          aria-label={t.wiki.block.add}
-          onClick={addBelow}
-          draggable={false}
-        >
-          <Plus size={16} />
-        </button>
-        <button
-          type="button"
-          className="dh-btn grip"
-          title={t.wiki.block.handle}
-          aria-label={t.wiki.block.handle}
-          onClick={openMenu}
-        >
-          <GripVertical size={16} />
-        </button>
+        <div className="dh-row" ref={row}>
+          <button
+            type="button"
+            className="dh-btn"
+            title={t.wiki.block.add}
+            aria-label={t.wiki.block.add}
+            onClick={addBelow}
+          >
+            <Plus size={16} />
+          </button>
+          <button
+            type="button"
+            className="dh-btn"
+            title={t.wiki.block.handle}
+            aria-label={t.wiki.block.handle}
+            aria-haspopup="menu"
+            onClick={openMenu}
+          >
+            <GripVertical size={16} />
+          </button>
+          <span
+            className="dh-btn dh-move"
+            title={t.wiki.block.drag}
+            aria-label={t.wiki.block.drag}
+            role="button"
+            onPointerDown={() => (fromGrip.current = true)}
+          >
+            <Move size={14} />
+          </span>
+        </div>
       </DragHandle>
       {menu && <BlockMenu editor={editor} {...menu} onClose={close} />}
     </>
@@ -208,7 +273,7 @@ function BlockMenu(props: { editor: Editor; target: Target; rect: DOMRect; onClo
   const isColumns = node.type.name === 'columns';
   const group = inColumn ? $pos.node($pos.depth - 1) : isColumns ? node : null;
   const canTurn = node.isTextblock;
-  // Checkliste (auch wenn ein einzelner Punkt gegriffen wurde): Fortschrittsanzeige wählen.
+  // Checkliste: Fortschrittsanzeige und Form der Kästchen wählen.
   const listPos =
     node.type.name === 'taskList'
       ? target.pos
@@ -217,9 +282,10 @@ function BlockMenu(props: { editor: Editor; target: Target; rect: DOMRect; onClo
         : null;
   const list = listPos !== null ? editor.state.doc.nodeAt(listPos) : null;
   const progress = (list?.attrs.progress ?? null) as ProgressStyle;
-  const setProgress = (p: ProgressStyle) => {
+  const shape = (list?.attrs.shape ?? 'box') as CheckShape;
+  const setListAttr = (attrs: Record<string, unknown>) => {
     if (listPos === null || !list) return onClose();
-    apply(editor.state.tr.setNodeMarkup(listPos, undefined, { ...list.attrs, progress: p }));
+    apply(editor.state.tr.setNodeMarkup(listPos, undefined, { ...list.attrs, ...attrs }));
   };
   const active = activeKey(node);
 
@@ -294,8 +360,28 @@ function BlockMenu(props: { editor: Editor; target: Target; rect: DOMRect; onClo
                 type="button"
                 className={progress === v ? 'on' : undefined}
                 aria-pressed={progress === v}
-                onClick={() => setProgress(v)}
+                onClick={() => setListAttr({ progress: v })}
               >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="bm-label">{t.wiki.progress.shape}</div>
+          <div className="bm-seg two" role="group">
+            {(
+              [
+                ['box', t.wiki.progress.box],
+                ['circle', t.wiki.progress.circle],
+              ] as const
+            ).map(([v, label]) => (
+              <button
+                key={v}
+                type="button"
+                className={shape === v ? 'on' : undefined}
+                aria-pressed={shape === v}
+                onClick={() => setListAttr({ shape: v })}
+              >
+                <span className={`bm-check ${v}`} aria-hidden="true" />
                 {label}
               </button>
             ))}
