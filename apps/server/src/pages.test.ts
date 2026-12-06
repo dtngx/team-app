@@ -282,5 +282,34 @@ describe('Seiten', () => {
       await get(`/api/pages/${child}/versions/${versions[0]!.id}`, users.anna)
     ).json() as PageVersionDetailDto;
     expect(JSON.stringify(v.content)).toContain('Februar');
+
+    // Vor dem Wiederherstellen: aktueller Stand gleich letzter Version, keine doppelte.
+    const same = await send('POST', `/api/pages/${child}/versions`, users.kevin);
+    expect(same.json()).toEqual({ ok: true, created: false });
+    // Nach einer Änderung wird der aktuelle Stand als Version gesichert.
+    const conn2 = await collab.openDirectConnection(child, {
+      user: { id: ids.kevin } as CollabContext['user'],
+    });
+    await conn2.transact((doc) => {
+      const p = new Y.XmlElement('paragraph');
+      const text = new Y.XmlText();
+      text.insert(0, 'Neuer Absatz');
+      p.insert(0, [text]);
+      doc.getXmlFragment('default').push([p]);
+    });
+    // Live-Stand der geöffneten Seite, auch wenn noch nicht gespeichert.
+    expect(await collab.snapshot(child, ids.kevin)).toBe(true);
+    expect(await collab.snapshot(child, ids.kevin)).toBe(false);
+    await conn2.disconnect();
+    const after = (
+      await get(`/api/pages/${child}/versions`, users.anna)
+    ).json() as PageVersionDto[];
+    expect(after.length).toBeGreaterThanOrEqual(2);
+    const newest = (
+      await get(`/api/pages/${child}/versions/${after[0]!.id}`, users.anna)
+    ).json() as PageVersionDetailDto;
+    expect(JSON.stringify(newest.content)).toContain('Neuer Absatz');
+    // Ohne Zugriff nicht.
+    expect((await send('POST', `/api/pages/${child}/versions`, users.bob)).statusCode).toBe(404);
   });
 });

@@ -738,6 +738,17 @@ export const pageRoutes =
       }));
     });
 
+    /* Aktuellen Stand als Version sichern, bevor eine ältere wiederhergestellt wird. */
+    app.post<IdParams>('/pages/:id/versions', async (request) => {
+      const me = current(request);
+      const access = await requirePage(db, me, request.params.id, 'edit');
+      if (access.chain[0]!.kind === 'canvas') {
+        throw new HttpError(400, 'invalid_input', 'Ein Canvas hat keine Versionen.');
+      }
+      const created = await collab.snapshot(request.params.id, me.id);
+      return { ok: true, created };
+    });
+
     app.get<{ Params: { id: string; versionId: string } }>(
       '/pages/:id/versions/:versionId',
       async (request): Promise<PageVersionDetailDto> => {

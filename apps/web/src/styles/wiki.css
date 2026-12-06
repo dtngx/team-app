@@ -569,7 +569,10 @@
     border-left: 0;
     border-top: 1px solid var(--edge);
     border-radius: 12px 12px 0 0;
-    z-index: 36;
+    /* über der Tabbar (36), unter Dialogen (40) */
+    z-index: 38;
+    padding-bottom: env(safe-area-inset-bottom);
+    box-shadow: 0 -12px 40px -12px rgb(0 0 0 / 0.25);
   }
   .top .tools .btn.ghost {
     padding: 0 6px;
@@ -609,4 +612,14 @@
   .recent-card:active {
     background: var(--hover);
   }
+}
+
+/* Bestätigung (z. B. Version wiederherstellen) */
+.confirm-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.confirm-text.muted {
+  font-size: 13px;
 }

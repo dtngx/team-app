@@ -1,4 +1,5 @@
 import { Hocuspocus } from '@hocuspocus/server';
+import { isDeepStrictEqual } from 'node:util';
 import { atLeast } from '@team-app/shared';
 import { desc, eq } from 'drizzle-orm';
 import * as Y from 'yjs';
@@ -24,7 +25,7 @@ export function createCollab(db: Db, log: (msg: string, err?: unknown) => void) 
   /** Wer seit der letzten Version an einer Seite gearbeitet hat. */
   const authors = new Map<string, Set<string>>();
 
-  return new Hocuspocus<CollabContext>({
+  const hocuspocus = new Hocuspocus<CollabContext>({
     name: 'team-app',
     quiet: true,
     debounce: 2000,
@@ -112,6 +113,44 @@ export function createCollab(db: Db, log: (msg: string, err?: unknown) => void) 
       }
     },
   });
+
+  /**
+   * Aktuellen Stand einer Seite als Version sichern (z. B. vor dem Wiederherstellen).
+   * Nimmt den Live-Stand, falls die Seite gerade bearbeitet wird, sonst den gespeicherten.
+   * Ist der Stand gleich der letzten Version, entsteht keine neue.
+   */
+  async function snapshot(pageId: string, actorId: string): Promise<boolean> {
+    const [row] = await db
+      .select({ title: page.title, ydoc: page.ydoc, kind: page.kind })
+      .from(page)
+      .where(eq(page.id, pageId));
+    if (!row || row.kind === 'canvas') return false;
+    let doc: Y.Doc | undefined = hocuspocus.documents.get(pageId);
+    if (!doc) {
+      doc = new Y.Doc();
+      if (row.ydoc) Y.applyUpdate(doc, row.ydoc);
+    }
+    const json = ydocToJson(doc);
+    const [last] = await db
+      .select({ title: pageVersion.title, content: pageVersion.content })
+      .from(pageVersion)
+      .where(eq(pageVersion.pageId, pageId))
+      .orderBy(desc(pageVersion.createdAt))
+      .limit(1);
+    if (last && last.title === row.title && isDeepStrictEqual(last.content, json)) return false;
+    const set = authors.get(pageId);
+    await db.insert(pageVersion).values({
+      id: newId(),
+      pageId,
+      title: row.title,
+      content: json,
+      authorIds: set?.size ? [...set] : [actorId],
+    });
+    authors.delete(pageId);
+    return true;
+  }
+
+  return Object.assign(hocuspocus, { snapshot });
 }
 
 export type Collab = ReturnType<typeof createCollab>;

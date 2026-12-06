@@ -60,6 +60,10 @@ export const useVersions = (id: string) =>
 export const fetchVersion = (pageId: string, versionId: string) =>
   api<PageVersionDetailDto>(`/api/pages/${pageId}/versions/${versionId}`);
 
+/** Aktuellen Stand als Version sichern (vor dem Wiederherstellen einer älteren). */
+export const snapshotVersion = (pageId: string) =>
+  api<{ ok: true; created: boolean }>(`/api/pages/${pageId}/versions`, { method: 'POST' });
+
 export const useTrash = (ws: string) =>
   useQuery({
     queryKey: keys.trash(ws),

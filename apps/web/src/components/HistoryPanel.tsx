@@ -4,7 +4,10 @@ import { X } from 'lucide-react';
 import { useState } from 'react';
 import { Preview } from '../editor/Preview';
 import { t } from '../i18n';
-import { fetchVersion, useVersions } from '../lib/pages';
+import { errorText } from '../lib/api';
+import { fetchVersion, snapshotVersion, useVersions } from '../lib/pages';
+import { toast } from '../lib/toast';
+import { Dialog } from './Dialog';
 
 /** Verlauf einer Seite: Versionen ansehen und wiederherstellen. */
 export function HistoryPanel(props: {
@@ -21,6 +24,23 @@ export function HistoryPanel(props: {
     enabled: Boolean(selected),
     staleTime: Infinity,
   });
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  /* Erst den aktuellen Stand sichern, dann wiederherstellen. */
+  const restore = async () => {
+    if (!detail || busy) return;
+    setBusy(true);
+    try {
+      await snapshotVersion(props.page.id);
+      props.onRestore(detail);
+      setConfirm(false);
+    } catch (e) {
+      toast(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <aside className="side-panel" aria-label={t.history.title}>
@@ -47,13 +67,42 @@ export function HistoryPanel(props: {
       {detail && selected && (
         <div className="version-preview">
           {props.canRestore && (
-            <button className="btn primary wide" onClick={() => props.onRestore(detail)}>
+            <button className="btn primary wide" onClick={() => setConfirm(true)}>
               {t.history.restore}
             </button>
           )}
           <h3 className="preview-title">{detail.title || t.wiki.untitled}</h3>
           <Preview content={detail.content} />
         </div>
+      )}
+      {confirm && detail && (
+        <Dialog
+          title={t.history.confirmTitle}
+          onClose={() => !busy && setConfirm(false)}
+          foot={
+            <>
+              <button className="btn ghost" disabled={busy} onClick={() => setConfirm(false)}>
+                {t.history.cancel}
+              </button>
+              <button
+                className="btn primary"
+                disabled={busy}
+                autoFocus
+                onClick={() => void restore()}
+              >
+                {t.history.confirmOk}
+              </button>
+            </>
+          }
+        >
+          <p className="confirm-text">
+            {t.history.confirmText(
+              t.time.dateTime(new Date(detail.createdAt)),
+              detail.authors.join(', '),
+            )}
+          </p>
+          <p className="confirm-text muted">{t.history.confirmKeep}</p>
+        </Dialog>
       )}
     </aside>
   );
