@@ -10,6 +10,7 @@ import { DatabaseView } from '../components/database/DatabaseView';
 import { RowProperties } from '../components/database/RowProperties';
 import { Backlinks } from '../components/Backlinks';
 import { Comments } from '../components/Comments';
+import { MentionSourceProvider, type MentionSource } from '../components/TaskFromMention';
 import { HistoryPanel } from '../components/HistoryPanel';
 import { Menu } from '../components/PageTree';
 import { ShareDialog } from '../components/ShareDialog';
@@ -94,6 +95,18 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
   const isRow = page.kind === 'row';
   const isCanvas = page.kind === 'canvas';
   const isSnippet = page.kind === 'snippet';
+  // Quelle für „Aufgabe anlegen“ an Personen-Erwähnungen (Text, Canvas, Kommentare).
+  const mentionSource: MentionSource | null = isSnippet
+    ? null
+    : {
+        sourceId: page.id,
+        workspaceId: me?.workspaces.some((w) => w.id === page.workspaceId)
+          ? page.workspaceId
+          : wsId,
+        title,
+        icon: page.icon,
+        kind: page.kind,
+      };
   const shareSnippet = useShareSnippet();
   // Snippet-Freigabe: persönlich = privat, Freigabe an die Instanz = Instanz, sonst Büro.
   const snippetScope: SnippetScope = page.private
@@ -373,34 +386,36 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
               editable={editable}
             />
           )}
-          {isCanvas ? (
-            <Suspense fallback={<div className="canvas-board canvas-loading" />}>
-              <CanvasBoard
-                pageId={page.id}
+          <MentionSourceProvider value={isDatabase ? null : mentionSource}>
+            {isCanvas ? (
+              <Suspense fallback={<div className="canvas-board canvas-loading" />}>
+                <CanvasBoard
+                  pageId={page.id}
+                  editable={editable}
+                  canComment={atLeast(page.level, 'comment')}
+                  user={{ id: me?.user.id ?? '', name: me?.user.name ?? '', color: userColor }}
+                  onStatus={(s, synced) => setStatus({ s, synced })}
+                  onPeers={setPeers}
+                  onPreview={(png) => void savePreview(page.id, png)}
+                />
+              </Suspense>
+            ) : isDatabase ? (
+              <DatabaseView id={page.id} wsId={wsId} editable={editable} />
+            ) : (
+              <PageEditor
+                ref={editorRef}
+                ctx={ctx}
                 editable={editable}
-                canComment={atLeast(page.level, 'comment')}
-                user={{ id: me?.user.id ?? '', name: me?.user.name ?? '', color: userColor }}
+                user={{ name: me?.user.name ?? '', color: userColor }}
                 onStatus={(s, synced) => setStatus({ s, synced })}
                 onPeers={setPeers}
-                onPreview={(png) => void savePreview(page.id, png)}
               />
-            </Suspense>
-          ) : isDatabase ? (
-            <DatabaseView id={page.id} wsId={wsId} editable={editable} />
-          ) : (
-            <PageEditor
-              ref={editorRef}
-              ctx={ctx}
-              editable={editable}
-              user={{ name: me?.user.name ?? '', color: userColor }}
-              onStatus={(s, synced) => setStatus({ s, synced })}
-              onPeers={setPeers}
-            />
-          )}
-          {!isSnippet && <Backlinks pageId={page.id} />}
-          {!isDatabase && !isCanvas && !isSnippet && (
-            <Comments pageId={page.id} canComment={atLeast(page.level, 'comment')} />
-          )}
+            )}
+            {!isSnippet && <Backlinks pageId={page.id} />}
+            {!isDatabase && !isCanvas && !isSnippet && (
+              <Comments pageId={page.id} canComment={atLeast(page.level, 'comment')} />
+            )}
+          </MentionSourceProvider>
         </article>
         {history && (
           <HistoryPanel

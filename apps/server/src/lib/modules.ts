@@ -169,6 +169,8 @@ export const MODULES: Record<
           ],
         },
       },
+      // Wo die Aufgabe herkommt (z. B. Seite oder Canvas mit der @Erwähnung).
+      { key: 'quelle', name: 'Quelle', type: 'mention' },
       {
         key: 'projekt',
         name: 'Projekt',
@@ -194,7 +196,7 @@ export const MODULES: Record<
         name: 'Nach Status',
         type: 'board',
         groupByKey: 'status',
-        hiddenKeys: ['prioritaet', 'oberaufgabe'],
+        hiddenKeys: ['prioritaet', 'oberaufgabe', 'quelle'],
         topLevel: true,
       },
     ],

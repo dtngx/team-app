@@ -167,7 +167,7 @@ export function Comments({ pageId, canComment }: { pageId: string; canComment: b
               />
             ) : (
               <p className="comment-body">
-                <MentionText text={c.body} refs={c.mentions} />
+                <MentionText text={c.body} refs={c.mentions} actions />
               </p>
             )}
           </div>

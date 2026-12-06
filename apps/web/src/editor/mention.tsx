@@ -35,7 +35,7 @@ export const Mention = Node.create({
   addNodeView: () => ReactNodeViewRenderer(MentionView),
 });
 
-function MentionView({ node, selected }: ReactNodeViewProps) {
+function MentionView({ node, selected, editor, getPos }: ReactNodeViewProps) {
   const id = node.attrs.id as string;
   const kind = node.attrs.kind as 'person' | 'page';
   const label = (node.attrs.label as string) || t.comments.unknown;
@@ -59,12 +59,21 @@ function MentionView({ node, selected }: ReactNodeViewProps) {
             workspaceId: data.workspaceId,
           }
         : { key: pageKey(id), kind, id, name: label, hidden: !isLoading };
+  // Text des Absatzes als Vorschlag für „Aufgabe anlegen“.
+  const blockText = () => {
+    const pos = getPos();
+    if (typeof pos !== 'number') return '';
+    const $pos = editor.state.doc.resolve(pos);
+    return $pos.parent.textBetween(0, $pos.parent.content.size, ' ', (n) =>
+      n.type.name === 'mention' ? `@${n.attrs.label as string}` : '',
+    );
+  };
   return (
     <NodeViewWrapper as="span" className={`mention-wrap${selected ? ' sel' : ''}`}>
       {kind === 'page' && isLoading ? (
         <span className="mention m-page">{label}</span>
       ) : (
-        <MentionChip r={ref} plain />
+        <MentionChip r={ref} plain text={kind === 'person' ? blockText() : undefined} />
       )}
     </NodeViewWrapper>
   );
