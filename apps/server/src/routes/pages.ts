@@ -27,6 +27,7 @@ import type { Events } from '../lib/events.js';
 import { newId } from '../lib/ids.js';
 import {
   descendantIds,
+  INSTANCE_GRANT,
   loadChain,
   loadViewer,
   loadWorkspacePages,
@@ -527,15 +528,17 @@ export const pageRoutes =
       const me = current(request);
       const access = await requirePage(db, me, request.params.id, 'read');
       const self = access.chain[0]!;
-      const grants = await db
-        .select()
-        .from(pagePermission)
-        .where(
-          inArray(
-            pagePermission.pageId,
-            access.chain.map((c) => c.id),
-          ),
-        );
+      const grants = (
+        await db
+          .select()
+          .from(pagePermission)
+          .where(
+            inArray(
+              pagePermission.pageId,
+              access.chain.map((c) => c.id),
+            ),
+          )
+      ).filter((g) => g.subjectType !== INSTANCE_GRANT.subjectType);
 
       const wsIds = grants.filter((g) => g.subjectType === 'workspace').map((g) => g.subjectId);
       const userIds = grants.filter((g) => g.subjectType === 'user').map((g) => g.subjectId);
@@ -665,7 +668,15 @@ export const pageRoutes =
           .update(page)
           .set({ restricted: access.owner ? false : input.restricted })
           .where(eq(page.id, id));
-        await tx.delete(pagePermission).where(eq(pagePermission.pageId, id));
+        // Freigabe an die ganze Instanz (Snippets) bleibt; sie wird hier nicht verwaltet.
+        await tx
+          .delete(pagePermission)
+          .where(
+            and(
+              eq(pagePermission.pageId, id),
+              ne(pagePermission.subjectType, INSTANCE_GRANT.subjectType),
+            ),
+          );
         if (list.length) {
           await tx
             .insert(pagePermission)
