@@ -25,6 +25,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../i18n';
+import type { ProgressStyle } from './tasklist';
 import { addColumnBeside, deleteBlock, MAX_COLUMNS, moveBlock, unwrapColumnsAt } from './columns';
 
 type Target = { node: PmNode; pos: number };
@@ -207,6 +208,19 @@ function BlockMenu(props: { editor: Editor; target: Target; rect: DOMRect; onClo
   const isColumns = node.type.name === 'columns';
   const group = inColumn ? $pos.node($pos.depth - 1) : isColumns ? node : null;
   const canTurn = node.isTextblock;
+  // Checkliste (auch wenn ein einzelner Punkt gegriffen wurde): Fortschrittsanzeige wählen.
+  const listPos =
+    node.type.name === 'taskList'
+      ? target.pos
+      : node.type.name === 'taskItem' && $pos.parent.type.name === 'taskList'
+        ? $pos.before($pos.depth)
+        : null;
+  const list = listPos !== null ? editor.state.doc.nodeAt(listPos) : null;
+  const progress = (list?.attrs.progress ?? null) as ProgressStyle;
+  const setProgress = (p: ProgressStyle) => {
+    if (listPos === null || !list) return onClose();
+    apply(editor.state.tr.setNodeMarkup(listPos, undefined, { ...list.attrs, progress: p }));
+  };
   const active = activeKey(node);
 
   const turnInto = (run: (e: Editor) => unknown) => {
@@ -258,6 +272,31 @@ function BlockMenu(props: { editor: Editor; target: Target; rect: DOMRect; onClo
                 onClick={() => turnInto(x.run)}
               >
                 {x.icon}
+              </button>
+            ))}
+          </div>
+          <hr />
+        </>
+      )}
+      {list && (
+        <>
+          <div className="bm-label">{t.wiki.progress.title}</div>
+          <div className="bm-seg" role="group">
+            {(
+              [
+                [null, t.wiki.progress.off],
+                ['bar', t.wiki.progress.bar],
+                ['ring', t.wiki.progress.ring],
+              ] as const
+            ).map(([v, label]) => (
+              <button
+                key={label}
+                type="button"
+                className={progress === v ? 'on' : undefined}
+                aria-pressed={progress === v}
+                onClick={() => setProgress(v)}
+              >
+                {label}
               </button>
             ))}
           </div>

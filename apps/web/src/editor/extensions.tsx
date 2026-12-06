@@ -15,6 +15,9 @@ import {
   Code,
   Columns2,
   Columns3,
+  Contact,
+  Globe,
+  Video as VideoIcon,
   FilePlus,
   Table2,
   FileText,
@@ -37,6 +40,7 @@ import { PageIcon } from '../lib/icons';
 import { pageTitles, searchPages } from '../lib/pages';
 import { toast } from '../lib/toast';
 import { renderSuggest, type MenuItem } from './suggest';
+import { focusNewEmbed, isVideoFile } from './embeds';
 
 /** Was der Editor von der Seite braucht (Hochladen, Unterseiten anlegen). */
 export type EditorCtx = {
@@ -189,7 +193,9 @@ export async function insertFiles(editor: Editor, ctx: EditorCtx, files: File[],
       const res = await ctx.upload(f);
       const node = res.mime.startsWith('image/')
         ? { type: 'image', attrs: { src: res.url, alt: res.name } }
-        : { type: 'fileAttachment', attrs: { src: res.url, name: res.name, size: res.size } };
+        : isVideoFile(f)
+          ? { type: 'video', attrs: { src: res.url, name: res.name } }
+          : { type: 'fileAttachment', attrs: { src: res.url, name: res.name, size: res.size } };
       const chain = editor.chain().focus();
       if (pos !== undefined) chain.insertContentAt(pos, node);
       else chain.insertContent(node);
@@ -366,6 +372,37 @@ function slashItems(ctx: EditorCtx | null): MenuItem[] {
           .deleteRange(r)
           .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
           .run(),
+    },
+    {
+      key: 'weblink',
+      label: s.webLink,
+      hint: 'URL',
+      icon: <Globe />,
+      group: insert,
+      run: (e, r) => {
+        focusNewEmbed();
+        e.chain().focus().deleteRange(r).insertContent({ type: 'linkCard' }).run();
+      },
+    },
+    {
+      key: 'kontakt',
+      label: s.contact,
+      icon: <Contact />,
+      group: insert,
+      run: (e, r) => {
+        focusNewEmbed();
+        e.chain().focus().deleteRange(r).insertContent({ type: 'contactCard' }).run();
+      },
+    },
+    {
+      key: 'video youtube vimeo',
+      label: s.video,
+      icon: <VideoIcon />,
+      group: insert,
+      run: (e, r) => {
+        focusNewEmbed();
+        e.chain().focus().deleteRange(r).insertContent({ type: 'video' }).run();
+      },
     },
     {
       key: 'link',

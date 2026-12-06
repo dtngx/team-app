@@ -88,6 +88,9 @@ const BLOCKS = new Set([
   'tableCell',
   'tableHeader',
   'callout',
+  'linkCard',
+  'contactCard',
+  'video',
 ]);
 
 /** Klartext für die Suche: Blöcke durch Zeilenumbrüche getrennt. */
@@ -97,6 +100,13 @@ export function jsonToText(node: PmNode): string {
     if (n.text) parts.push(n.text);
     if (n.type === 'pageLink' && typeof n.attrs?.title === 'string') parts.push(n.attrs.title);
     if (n.type === 'mention' && typeof n.attrs?.label === 'string') parts.push(`@${n.attrs.label}`);
+    // Blöcke ohne Text: Name, Titel bzw. Adresse für die Suche.
+    if (n.type === 'linkCard' || n.type === 'contactCard' || n.type === 'video') {
+      for (const k of ['label', 'title', 'host', 'name']) {
+        const v = n.attrs?.[k];
+        if (typeof v === 'string' && v) parts.push(`${v} `);
+      }
+    }
     for (const c of n.content ?? []) walk(c);
     if (BLOCKS.has(n.type)) parts.push('\n');
   };

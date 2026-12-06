@@ -13,6 +13,7 @@ import { adminRoutes } from './routes/admin.js';
 import { commentRoutes } from './routes/comments.js';
 import { snippetRoutes } from './routes/snippets.js';
 import { mentionRoutes } from './routes/mentions.js';
+import { blockRoutes } from './routes/blocks.js';
 import { timeRoutes } from './routes/times.js';
 import { calendarRoutes } from './routes/calendar.js';
 import { roomRoutes } from './routes/rooms.js';
@@ -136,6 +137,7 @@ export async function buildApp(ctx: AppContext) {
   await app.register(commentRoutes(ctx, requireUser()), { prefix: '/api' });
   await app.register(snippetRoutes(ctx, requireUser()), { prefix: '/api' });
   await app.register(mentionRoutes(ctx, requireUser()), { prefix: '/api' });
+  await app.register(blockRoutes(ctx, requireUser()), { prefix: '/api' });
   await app.register(timeRoutes(ctx, requireUser()), { prefix: '/api' });
   /* Outlook-Abgleich: alle 5 Minuten, außer in Tests */
   const outlook = createOutlook({
