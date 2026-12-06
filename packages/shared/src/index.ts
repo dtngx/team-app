@@ -276,7 +276,13 @@ export type PageAccessDto = {
     users: { id: string; name: string; email: string }[];
   };
 };
-export type PageVersionDto = { id: string; createdAt: string; authors: string[] };
+export type PageVersionDto = {
+  id: string;
+  createdAt: string;
+  authors: string[];
+  /** Vor dem Wiederherstellen gesichert: Zeitpunkt der wiederhergestellten Version. */
+  restoredFrom: string | null;
+};
 export type PageVersionDetailDto = PageVersionDto & {
   title: string;
   content: Record<string, unknown>;

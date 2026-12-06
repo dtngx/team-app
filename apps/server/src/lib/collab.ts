@@ -117,9 +117,14 @@ export function createCollab(db: Db, log: (msg: string, err?: unknown) => void) 
   /**
    * Aktuellen Stand einer Seite als Version sichern (z. B. vor dem Wiederherstellen).
    * Nimmt den Live-Stand, falls die Seite gerade bearbeitet wird, sonst den gespeicherten.
-   * Ist der Stand gleich der letzten Version, entsteht keine neue.
+   * Ist der Stand gleich der letzten Version, entsteht keine neue; die letzte wird dann
+   * mit `restoredFrom` gekennzeichnet.
    */
-  async function snapshot(pageId: string, actorId: string): Promise<boolean> {
+  async function snapshot(
+    pageId: string,
+    actorId: string,
+    restoredFrom: Date | null = null,
+  ): Promise<boolean> {
     const [row] = await db
       .select({ title: page.title, ydoc: page.ydoc, kind: page.kind })
       .from(page)
@@ -132,12 +137,17 @@ export function createCollab(db: Db, log: (msg: string, err?: unknown) => void) 
     }
     const json = ydocToJson(doc);
     const [last] = await db
-      .select({ title: pageVersion.title, content: pageVersion.content })
+      .select({ id: pageVersion.id, title: pageVersion.title, content: pageVersion.content })
       .from(pageVersion)
       .where(eq(pageVersion.pageId, pageId))
       .orderBy(desc(pageVersion.createdAt))
       .limit(1);
-    if (last && last.title === row.title && isDeepStrictEqual(last.content, json)) return false;
+    if (last && last.title === row.title && isDeepStrictEqual(last.content, json)) {
+      if (restoredFrom) {
+        await db.update(pageVersion).set({ restoredFrom }).where(eq(pageVersion.id, last.id));
+      }
+      return false;
+    }
     const set = authors.get(pageId);
     await db.insert(pageVersion).values({
       id: newId(),
@@ -145,6 +155,7 @@ export function createCollab(db: Db, log: (msg: string, err?: unknown) => void) 
       title: row.title,
       content: json,
       authorIds: set?.size ? [...set] : [actorId],
+      restoredFrom,
     });
     authors.delete(pageId);
     return true;

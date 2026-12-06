@@ -284,8 +284,19 @@ describe('Seiten', () => {
     expect(JSON.stringify(v.content)).toContain('Februar');
 
     // Vor dem Wiederherstellen: aktueller Stand gleich letzter Version, keine doppelte.
-    const same = await send('POST', `/api/pages/${child}/versions`, users.kevin);
+    const same = await send('POST', `/api/pages/${child}/versions`, users.kevin, {
+      versionId: versions[0]!.id,
+    });
     expect(same.json()).toEqual({ ok: true, created: false });
+    // Dann wird die letzte Version als Stand vor der Wiederherstellung gekennzeichnet.
+    const marked = (
+      await get(`/api/pages/${child}/versions`, users.anna)
+    ).json() as PageVersionDto[];
+    expect(marked[0]!.restoredFrom).toBe(versions[0]!.createdAt);
+    expect(
+      (await send('POST', `/api/pages/${child}/versions`, users.kevin, { versionId: 'gibtsnicht' }))
+        .statusCode,
+    ).toBe(404);
     // Nach einer Änderung wird der aktuelle Stand als Version gesichert.
     const conn2 = await collab.openDirectConnection(child, {
       user: { id: ids.kevin } as CollabContext['user'],
@@ -298,7 +309,7 @@ describe('Seiten', () => {
       doc.getXmlFragment('default').push([p]);
     });
     // Live-Stand der geöffneten Seite, auch wenn noch nicht gespeichert.
-    expect(await collab.snapshot(child, ids.kevin)).toBe(true);
+    expect(await collab.snapshot(child, ids.kevin, new Date(versions[0]!.createdAt))).toBe(true);
     expect(await collab.snapshot(child, ids.kevin)).toBe(false);
     await conn2.disconnect();
     const after = (
@@ -309,6 +320,7 @@ describe('Seiten', () => {
       await get(`/api/pages/${child}/versions/${after[0]!.id}`, users.anna)
     ).json() as PageVersionDetailDto;
     expect(JSON.stringify(newest.content)).toContain('Neuer Absatz');
+    expect(newest.restoredFrom).toBe(versions[0]!.createdAt);
     // Ohne Zugriff nicht.
     expect((await send('POST', `/api/pages/${child}/versions`, users.bob)).statusCode).toBe(404);
   });
