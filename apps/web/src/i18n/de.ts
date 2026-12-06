@@ -74,8 +74,6 @@ export const de = {
     themeLight: 'Hell',
     themeDark: 'Dunkel',
     menu: 'Menü',
-    more: 'Mehr',
-    back: 'Zurück',
     phase: (n: number) => `Phase ${n}`,
     noWorkspace: 'Kein Workspace',
   },
