@@ -2,6 +2,7 @@ import type { MembershipDto } from '@team-app/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import {
+  ArrowLeft,
   Calendar,
   CheckSquare,
   ChevronsUpDown,
@@ -12,6 +13,7 @@ import {
   Inbox,
   LogOut,
   Menu,
+  MoreHorizontal,
   Moon,
   PenTool,
   TextQuote,
@@ -317,6 +319,16 @@ export function Shell() {
             >
               <Menu />
             </button>
+            {!isTabRoot(pathname) && (
+              <button
+                className="icon-btn back-btn"
+                onClick={() => history.back()}
+                aria-label={t.nav.back}
+                title={t.nav.back}
+              >
+                <ArrowLeft />
+              </button>
+            )}
             {crumb ? (
               <div className="crumb">
                 {current && crumb.inWorkspace ? `${current.name} / ` : ''}
@@ -326,6 +338,14 @@ export function Shell() {
               <div className="crumb" ref={setCrumbEl} />
             )}
             <div className="tools" ref={setToolsEl} />
+            <button
+              className="icon-btn m-search"
+              onClick={() => setPaletteOpen(true)}
+              aria-label={t.nav.search}
+              title={t.nav.search}
+            >
+              <Search />
+            </button>
           </header>
           <div className="content">
             <TopBarContext.Provider value={{ crumb: crumbEl, tools: toolsEl }}>
@@ -333,7 +353,14 @@ export function Shell() {
             </TopBarContext.Provider>
           </div>
         </main>
+        <TabBar
+          workspaceId={current?.id}
+          unread={unread}
+          moreOpen={sideOpen}
+          onMore={() => setSideOpen((o) => !o)}
+        />
       </div>
+      {sideOpen && <div className="side-scrim" onClick={() => setSideOpen(false)} />}
       {paletteOpen && (
         <Palette
           items={paletteItems}
@@ -345,6 +372,61 @@ export function Shell() {
       <SnippetDialogHost />
       <Toasts />
     </WorkspaceContext.Provider>
+  );
+}
+
+/** Seiten, die direkt über die Tableiste erreichbar sind (dort kein Zurück-Knopf). */
+function isTabRoot(pathname: string) {
+  return (
+    pathname === '/' ||
+    pathname === '/eingang' ||
+    /^\/w\/[^/]+\/(aufgaben|kalender)$/.test(pathname)
+  );
+}
+
+/** Tableiste unten auf dem Telefon: die wichtigsten Bereiche, „Mehr“ öffnet die Seitenleiste. */
+function TabBar(props: {
+  workspaceId?: string;
+  unread: number;
+  moreOpen: boolean;
+  onMore: () => void;
+}) {
+  const { workspaceId: id } = props;
+  return (
+    <nav className="tabbar" aria-label={t.nav.menu}>
+      <Link to="/" className="tab" activeOptions={{ exact: true }}>
+        <Home />
+        <span>{t.nav.start}</span>
+      </Link>
+      {id ? (
+        <Link to="/w/$id/aufgaben" params={{ id }} className="tab">
+          <CheckSquare />
+          <span>{t.nav.tasks}</span>
+        </Link>
+      ) : null}
+      {id ? (
+        <Link to="/w/$id/kalender" params={{ id }} className="tab">
+          <Calendar />
+          <span>{t.nav.calendar}</span>
+        </Link>
+      ) : null}
+      <Link to="/eingang" className="tab">
+        <span className="tab-ic">
+          <Inbox />
+          {props.unread > 0 && <span className="tab-badge">{props.unread}</span>}
+        </span>
+        <span>{t.nav.inbox}</span>
+      </Link>
+      <button
+        type="button"
+        className={`tab${props.moreOpen ? ' active' : ''}`}
+        onClick={props.onMore}
+        aria-expanded={props.moreOpen}
+      >
+        <MoreHorizontal />
+        <span>{t.nav.more}</span>
+      </button>
+    </nav>
   );
 }
 

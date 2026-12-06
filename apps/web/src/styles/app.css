@@ -106,6 +106,12 @@ a {
 .icon-btn.menu-btn {
   display: none;
 }
+.icon-btn.back-btn,
+.icon-btn.m-search,
+.tabbar,
+.side-scrim {
+  display: none;
+}
 
 /* ---------- Seitenleiste ---------- */
 .ws-switch {
@@ -661,13 +667,119 @@ td .select {
     border-radius: 0;
     border: 0;
   }
-  .icon-btn.menu-btn {
-    display: inline-grid;
-  }
   .top {
     padding-left: max(8px, env(safe-area-inset-left));
+    padding-right: max(8px, env(safe-area-inset-right));
     padding-top: env(safe-area-inset-top);
-    height: calc(44px + env(safe-area-inset-top));
+    height: calc(48px + env(safe-area-inset-top));
+    gap: 6px;
+    background: var(--s1);
+  }
+  /* Nur den Titel der aktuellen Ansicht zeigen, wie in einer App */
+  .top .crumb {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0;
+  }
+  .top .crumb b {
+    display: block;
+    font-size: 15px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .side .search kbd {
+    display: none;
+  }
+  .icon-btn.back-btn,
+  .icon-btn.m-search {
+    display: inline-grid;
+    flex: none;
+  }
+  .top .tools:empty + .m-search {
+    margin-left: auto;
+  }
+
+  /* App-Anmutung: Tableiste unten statt Menü-Knopf oben */
+  .app {
+    grid-template-rows: minmax(0, 1fr) auto;
+    height: 100dvh;
+  }
+  .tabbar {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    border-top: 1px solid var(--edge);
+    background: color-mix(in oklch, var(--s1) 88%, transparent);
+    backdrop-filter: blur(16px) saturate(1.4);
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    z-index: 30;
+  }
+  .tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: 54px;
+    color: var(--c3);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tab svg {
+    width: 21px;
+    height: 21px;
+    stroke-width: 1.75;
+  }
+  .tab.active,
+  .tab[data-status='active'] {
+    color: var(--accent);
+  }
+  .tab:active {
+    opacity: 0.6;
+  }
+  .tab-ic {
+    position: relative;
+    display: grid;
+  }
+  .tab-badge {
+    position: absolute;
+    top: -4px;
+    left: 13px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    font: 600 10px/16px var(--sans);
+    text-align: center;
+    box-shadow: 0 0 0 2px var(--s1);
+  }
+  .side {
+    bottom: calc(55px + env(safe-area-inset-bottom));
+  }
+  .side-scrim {
+    display: block;
+    position: fixed;
+    inset: 0 0 calc(55px + env(safe-area-inset-bottom)) 0;
+    background: rgb(0 0 0 / 0.28);
+    z-index: 34;
+  }
+}
+/* Als installierte App (PWA): kein Ziehen über den Rand, keine Textauswahl in der Navigation */
+@media (display-mode: standalone) {
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+  .tabbar,
+  .side .nav {
+    user-select: none;
+    -webkit-user-select: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

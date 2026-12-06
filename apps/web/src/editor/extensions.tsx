@@ -13,6 +13,8 @@ import { Link } from '@tanstack/react-router';
 import {
   CheckSquare,
   Code,
+  Columns2,
+  Columns3,
   FilePlus,
   Table2,
   FileText,
@@ -337,6 +339,20 @@ function slashItems(ctx: EditorCtx | null): MenuItem[] {
       icon: <Minus />,
       group: basic,
       run: (e, r) => e.chain().focus().deleteRange(r).setHorizontalRule().run(),
+    },
+    {
+      key: 'spalten2',
+      label: s.columns2,
+      icon: <Columns2 />,
+      group: insert,
+      run: (e, r) => e.chain().focus().deleteRange(r).insertColumns(2).run(),
+    },
+    {
+      key: 'spalten3',
+      label: s.columns3,
+      icon: <Columns3 />,
+      group: insert,
+      run: (e, r) => e.chain().focus().deleteRange(r).insertColumns(3).run(),
     },
     {
       key: 'table',

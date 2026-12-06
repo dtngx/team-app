@@ -306,20 +306,6 @@
   user-select: none;
 }
 
-/* Ziehgriff */
-.drag-handle {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 24px;
-  color: var(--c4);
-  border-radius: var(--r-sm);
-  cursor: grab;
-}
-.drag-handle:hover {
-  background: var(--hover);
-  color: var(--c2);
-}
 .ProseMirror-selectednode:not(img):not(.file-block):not(.page-link-wrap) {
   background: var(--selected);
   border-radius: var(--r-sm);

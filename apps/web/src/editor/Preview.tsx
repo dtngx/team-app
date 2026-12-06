@@ -4,6 +4,7 @@ import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
+import { Column, Columns } from './columns';
 import { Callout, FileAttachment, PageLink } from './extensions';
 
 /** Gespeicherten Stand nur anzeigen (Verlauf). */
@@ -20,6 +21,8 @@ export function Preview({ content }: { content: Record<string, unknown> }) {
         TableKit,
         Image,
         Callout,
+        Columns,
+        Column,
         PageLink,
         FileAttachment,
       ],
