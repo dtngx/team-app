@@ -117,18 +117,45 @@
   align-items: flex-start;
 }
 .prose ul[data-type='taskList'] li > label {
+  /* genau eine Textzeile hoch, Kästchen darin mittig: sitzt auf der ersten Zeile */
   flex: none;
-  margin-top: 0.3em;
+  display: flex;
+  align-items: center;
+  height: 1.65em;
 }
 .prose ul[data-type='taskList'] li > div {
   flex: 1;
   min-width: 0;
 }
 .prose ul[data-type='taskList'] input[type='checkbox'] {
-  width: 15px;
-  height: 15px;
-  accent-color: var(--accent);
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1.5px solid var(--c4);
+  border-radius: 4px;
+  background: transparent;
   cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease;
+}
+.prose ul[data-type='taskList'][data-shape='circle'] input[type='checkbox'] {
+  border-radius: 50%;
+}
+.prose ul[data-type='taskList'] input[type='checkbox']:hover {
+  border-color: var(--c2);
+}
+.prose ul[data-type='taskList'] input[type='checkbox']:checked {
+  background: var(--accent)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+    center / 11px no-repeat;
+  border-color: var(--accent);
+}
+.prose ul[data-type='taskList'] input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .prose ul[data-type='taskList'] li[data-checked='true'] > div {
   color: var(--c3);
@@ -413,4 +440,22 @@
 .suggest-empty {
   padding: 10px;
   color: var(--c3);
+}
+
+/* Tabellenleiste: unter der Tabelle, am Telefon waagerecht scrollbar statt abgeschnitten */
+.bubble.table-menu {
+  max-width: calc(100vw - 24px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.bubble.table-menu::-webkit-scrollbar {
+  display: none;
+}
+.bubble.table-menu > * {
+  flex: none;
+}
+/* Platz für die Leiste unter der Tabelle, solange darin geschrieben wird */
+.prose .tableWrapper.is-editing,
+.prose table.is-editing {
+  margin-bottom: 56px;
 }

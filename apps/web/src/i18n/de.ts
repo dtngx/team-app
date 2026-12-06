@@ -420,6 +420,9 @@ export const de = {
       off: 'Aus',
       bar: 'Balken',
       ring: 'Ring',
+      shape: 'Form',
+      box: 'Kästchen',
+      circle: 'Kreis',
       label: (done: number, total: number, pct: number) =>
         total ? `${done} von ${total} erledigt · ${pct} %` : 'Noch keine Punkte',
     },
@@ -442,7 +445,8 @@ export const de = {
     },
     block: {
       add: 'Block darunter einfügen',
-      handle: 'Ziehen zum Verschieben, klicken für Menü',
+      handle: 'Optionen',
+      drag: 'Ziehen zum Verschieben',
       turnInto: 'Umwandeln in',
       duplicate: 'Duplizieren',
       columnBeside: 'Spalte daneben',

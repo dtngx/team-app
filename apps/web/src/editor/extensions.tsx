@@ -1,6 +1,7 @@
 import type { FileDto } from '@team-app/shared';
 import { Extension, mergeAttributes, Node, type Editor } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import {
   NodeViewContent,
   NodeViewWrapper,
@@ -453,6 +454,12 @@ function slashItems(ctx: EditorCtx | null): MenuItem[] {
           );
         },
       },
+    );
+    // Bild und Datei direkt nach der Tabelle, damit sie ohne Scrollen sichtbar sind.
+    const at = items.findIndex((i) => i.key === 'table') + 1;
+    items.splice(
+      at,
+      0,
       {
         key: 'img',
         label: s.image,
@@ -496,8 +503,7 @@ export const SlashCommand = Extension.create<{ ctx: EditorCtx | null }>({
           const $from = state.doc.resolve(range.from);
           return !$from.parent.type.spec.code;
         },
-        items: ({ query }) =>
-          all.filter((i) => norm(`${i.label} ${i.key}`).includes(norm(query))).slice(0, 20),
+        items: ({ query }) => all.filter((i) => norm(`${i.label} ${i.key}`).includes(norm(query))),
         command: ({ editor, range, props }) => props.run(editor, range),
         render: renderSuggest(t.wiki.slash.empty),
       }),
@@ -541,6 +547,41 @@ export const PageLinkSuggest = Extension.create({
         },
         command: ({ editor, range, props }) => props.run(editor, range),
         render: renderSuggest(t.wiki.linkNone),
+      }),
+    ];
+  },
+});
+
+/* ---------------------- Tabelle in Bearbeitung ---------------------- */
+
+/**
+ * Markiert die Tabelle mit der Schreibmarke. Darunter wird Platz für die Tabellenleiste
+ * frei gehalten, damit sie nichts verdeckt.
+ */
+export const TableEditing = Extension.create({
+  name: 'tableEditing',
+  addProseMirrorPlugins() {
+    const editor = this.editor;
+    return [
+      new Plugin({
+        key: new PluginKey('tableEditing'),
+        props: {
+          decorations: (state) => {
+            if (!editor.isEditable) return null;
+            const { $from, empty } = state.selection;
+            if (!empty) return null;
+            for (let d = $from.depth; d > 0; d--) {
+              const node = $from.node(d);
+              if (node.type.name === 'table') {
+                const pos = $from.before(d);
+                return DecorationSet.create(state.doc, [
+                  Decoration.node(pos, pos + node.nodeSize, { class: 'is-editing' }),
+                ]);
+              }
+            }
+            return null;
+          },
+        },
       }),
     ];
   },

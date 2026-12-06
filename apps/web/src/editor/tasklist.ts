@@ -1,8 +1,41 @@
-import type { Node as PmNode } from '@tiptap/pm/model';
+import { isChangeOrigin } from '@tiptap/extension-collaboration';
 import { TaskList } from '@tiptap/extension-list';
+import type { Node as PmNode } from '@tiptap/pm/model';
+import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
 import { t } from '../i18n';
 
 export type ProgressStyle = 'bar' | 'ring' | null;
+export type CheckShape = 'box' | 'circle';
+
+const LISTS = new Set(['bulletList', 'orderedList', 'taskList']);
+
+/**
+ * Direkt aufeinanderfolgende Listen gleicher Art zu einer zusammenführen.
+ * Sonst zählt die Fortschrittsanzeige nur die erste Teil-Liste, und die Liste lässt sich
+ * nicht als Ganzes verschieben. Nur für eigene Änderungen, damit bei gleichzeitiger
+ * Bearbeitung nicht beide Seiten dasselbe zusammenführen.
+ */
+export function joinAdjacentLists(doc: PmNode, tr: Transaction) {
+  const joins: number[] = [];
+  const scan = (parent: PmNode, start: number) => {
+    let prev: PmNode | null = null;
+    parent.forEach((child, offset) => {
+      if (prev && LISTS.has(child.type.name) && prev.type === child.type) {
+        joins.push(start + offset);
+      }
+      prev = child;
+    });
+  };
+  scan(doc, 0);
+  doc.descendants((node, pos) => {
+    if (node.isTextblock || node.isAtom) return false;
+    scan(node, pos + 1);
+    return true;
+  });
+  // Von hinten, damit die Positionen davor gültig bleiben.
+  for (const at of joins.sort((a, b) => b - a)) tr.join(at);
+  return joins.length > 0;
+}
 
 /** Erledigte und alle Punkte einer Checkliste (auch eingerückte). */
 export function taskCounts(list: PmNode) {
@@ -35,7 +68,26 @@ export const TaskListProgress = TaskList.extend({
         parseHTML: (el) => el.getAttribute('data-progress') || null,
         renderHTML: (a) => (a.progress ? { 'data-progress': a.progress } : {}),
       },
+      shape: {
+        default: 'box',
+        parseHTML: (el) => (el.getAttribute('data-shape') === 'circle' ? 'circle' : 'box'),
+        renderHTML: (a) => (a.shape === 'circle' ? { 'data-shape': 'circle' } : {}),
+      },
     };
+  },
+
+  addProseMirrorPlugins() {
+    return [
+      ...(this.parent?.() ?? []),
+      new Plugin({
+        key: new PluginKey('joinAdjacentLists'),
+        appendTransaction: (trs, _old, state) => {
+          if (!trs.some((tr) => tr.docChanged && !isChangeOrigin(tr))) return null;
+          const tr = state.tr;
+          return joinAdjacentLists(state.doc, tr) ? tr : null;
+        },
+      }),
+    ];
   },
 
   addNodeView() {
@@ -76,6 +128,8 @@ export const TaskListProgress = TaskList.extend({
       label.className = 'tp-label';
 
       const render = (n: PmNode) => {
+        if (n.attrs.shape === 'circle') ul.setAttribute('data-shape', 'circle');
+        else ul.removeAttribute('data-shape');
         const style = n.attrs.progress as ProgressStyle;
         dom.classList.toggle('has-progress', !!style);
         head.replaceChildren();

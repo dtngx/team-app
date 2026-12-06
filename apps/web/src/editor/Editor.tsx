@@ -31,6 +31,7 @@ import {
   PageLink,
   PageLinkSuggest,
   SlashCommand,
+  TableEditing,
   type EditorCtx,
 } from './extensions';
 import { openSnippetDialog } from '../lib/snippets';
@@ -132,6 +133,7 @@ const CollabEditor = forwardRef<EditorHandle, Props & { doc: Y.Doc; provider: Ho
         TaskListProgress,
         TaskItem.configure({ nested: true }),
         TableKit.configure({ table: { resizable: true } }),
+        TableEditing,
         Image.configure({ inline: false, allowBase64: false }),
         Callout,
         Columns,
@@ -263,6 +265,13 @@ function FormatMenu({ editor, workspaceId }: { editor: TiptapEditor; workspaceId
   );
 }
 
+/** Leiste an der ganzen Tabelle ausrichten (unter der Tabelle), nicht an der Schreibmarke. */
+function tableRect(editor: TiptapEditor) {
+  const { node } = editor.view.domAtPos(editor.state.selection.from);
+  const el = (node instanceof Element ? node : node.parentElement)?.closest('.tableWrapper');
+  return el ? { getBoundingClientRect: () => el.getBoundingClientRect() } : null;
+}
+
 function TableMenu({ editor }: { editor: TiptapEditor }) {
   const tb = t.wiki.table;
   const item = (label: string, run: () => unknown) => (
@@ -274,8 +283,14 @@ function TableMenu({ editor }: { editor: TiptapEditor }) {
     <BubbleMenu
       editor={editor}
       pluginKey="tableMenu"
-      className="bubble text"
-      options={{ placement: 'top' }}
+      className="bubble text table-menu"
+      options={{
+        placement: 'bottom-start',
+        offset: 10,
+        flip: { padding: 12 },
+        shift: { padding: 12 },
+      }}
+      getReferencedVirtualElement={() => tableRect(editor)}
       shouldShow={({ editor: e, from, to }) => e.isEditable && e.isActive('table') && from === to}
     >
       {item(tb.addRowAfter, () => editor.chain().focus().addRowAfter().run())}
