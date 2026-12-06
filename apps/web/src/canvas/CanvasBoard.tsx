@@ -38,6 +38,7 @@ import { openSnippetDialog, titleFrom } from '../lib/snippets';
 import { Pins, type BoundsOf, type View } from './Pins';
 import { SmoothingControl, Toolbar, type ToolId } from './Toolbar';
 import './canvas.css';
+import { uuid } from '../lib/polyfills';
 
 // Schriften kommen vom eigenen Server (vite.config.ts), nicht vom CDN.
 (window as unknown as { EXCALIDRAW_ASSET_PATH: string }).EXCALIDRAW_ASSET_PATH = '/excalidraw/';
@@ -473,7 +474,7 @@ export function CanvasBoard({
       const center = viewCenter();
       const gap = 40;
       const width = 600;
-      const group = pages.length > 1 ? [crypto.randomUUID()] : [];
+      const group = pages.length > 1 ? [uuid()] : [];
       const placed: { id: FileId; n: number; height: number }[] = [];
       for (const [i, n] of pages.entries()) {
         setBusy(t.canvas.pdfBusy(i + 1, pages.length));

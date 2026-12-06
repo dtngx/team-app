@@ -12,6 +12,7 @@ import { t } from '../i18n';
 import { api, errorText } from '../lib/api';
 import { useMe } from '../lib/queries';
 import { avatarColor, initials } from '../lib/workspace';
+import { copyText } from '../lib/polyfills';
 
 const date = (iso: string) => new Date(iso).toLocaleDateString('de-DE');
 
@@ -90,7 +91,7 @@ export function MembersPage() {
 
   const copy = async (link: string) => {
     try {
-      await navigator.clipboard.writeText(link);
+      await copyText(link);
       setCopied(true);
     } catch {
       /* Kopieren nicht erlaubt: Link bleibt sichtbar */

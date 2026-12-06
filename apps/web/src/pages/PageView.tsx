@@ -25,6 +25,7 @@ import { ago } from '../lib/time';
 import { toast } from '../lib/toast';
 import { avatarColor, initials } from '../lib/workspace';
 import { iconValue, PAGE_ICONS, PageIcon } from '../lib/icons';
+import { copyText } from '../lib/polyfills';
 
 // Canvas (Excalidraw) erst laden, wenn ein Canvas geöffnet wird.
 const CanvasBoard = lazy(() =>
@@ -144,7 +145,7 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
   };
 
   const copyLink = async () => {
-    await navigator.clipboard?.writeText(location.href).catch(() => {});
+    await copyText(location.href).catch(() => {});
     toast(t.wiki.linkCopied, undefined, 2000);
   };
 

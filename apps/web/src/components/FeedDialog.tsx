@@ -6,6 +6,7 @@ import { t } from '../i18n';
 import { api } from '../lib/api';
 import { toast } from '../lib/toast';
 import { Dialog } from './Dialog';
+import { copyText } from '../lib/polyfills';
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString('de-DE', {
@@ -96,7 +97,7 @@ export function FeedDialog({ onClose }: { onClose: () => void }) {
   });
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(url);
+      await copyText(url);
       toast(t.calendar.feedCopied, undefined, 2000);
     } catch {
       /* Feld ist markierbar */

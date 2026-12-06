@@ -15,6 +15,7 @@ import {
 } from '../lib/snippets';
 import { ago } from '../lib/time';
 import { toast } from '../lib/toast';
+import { copyText } from '../lib/polyfills';
 
 type Filter = 'all' | 'mine' | 'team';
 
@@ -42,7 +43,7 @@ export function SnippetsPage() {
   const copy = async (s: SnippetDto) => {
     try {
       const c = await fetchSnippetContent(s.id);
-      await navigator.clipboard.writeText(c.text);
+      await copyText(c.text);
       toast(t.snippets.copied, undefined, 2000);
     } catch (e) {
       toast(errorText(e));
