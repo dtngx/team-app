@@ -29,6 +29,7 @@ import { api, ApiError, errorText } from '../lib/api';
 import { authClient } from '../lib/auth-client';
 import { configQuery } from '../lib/queries';
 import { toast } from '../lib/toast';
+import { copyText, uuid } from '../lib/polyfills';
 
 export const SETUP_STEPS = [
   'zugang',
@@ -321,7 +322,7 @@ function Check2({ ok, label }: { ok: boolean; label: string }) {
 }
 
 function copy(text: string) {
-  void navigator.clipboard?.writeText(text).then(() => toast(t.setup.copied));
+  void copyText(text).then(() => toast(t.setup.copied));
 }
 
 /* ------------------------------------------------------------------ */
@@ -714,10 +715,7 @@ function WorkspacesStep({
           type="button"
           className="btn ghost setup-add"
           onClick={() =>
-            setRows((r) => [
-              ...r,
-              { key: crypto.randomUUID(), name: '', kind: 'partei', join: 'admin' },
-            ])
+            setRows((r) => [...r, { key: uuid(), name: '', kind: 'partei', join: 'admin' }])
           }
         >
           <Plus />
@@ -948,7 +946,7 @@ function MembersStep({
   const qc = useQueryClient();
   const first = setup.workspaces.find((w) => w.role === 'admin') ?? setup.workspaces[0];
   const blank = (): MemberRow => ({
-    key: crypto.randomUUID(),
+    key: uuid(),
     email: '',
     workspaceId: first?.id ?? '',
     role: 'member',
