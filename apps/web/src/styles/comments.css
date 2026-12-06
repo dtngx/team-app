@@ -237,3 +237,92 @@
   color: var(--c3);
   font-size: 12.5px;
 }
+
+/* Eingang: Aktion „Als Aufgabe anlegen“ (bei Hover, auf Touch immer sichtbar) */
+.inbox-row {
+  display: flex;
+  align-items: flex-start;
+}
+.inbox-row > .inbox-item {
+  flex: 1;
+  min-width: 0;
+}
+.inbox-task {
+  flex: none;
+  margin: 10px 6px 0 0;
+  color: var(--c3);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.inbox-row:hover .inbox-task,
+.inbox-task:focus-visible {
+  opacity: 1;
+}
+.inbox-task:hover {
+  color: var(--c0);
+}
+@media (hover: none) {
+  .inbox-task {
+    opacity: 1;
+  }
+}
+
+/* Aufgabe aus Erwähnung */
+.task-form .cal-row {
+  align-items: center;
+}
+.task-who {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+}
+.task-who .select {
+  flex: 1;
+}
+.task-due {
+  width: auto;
+}
+.task-source,
+.task-ws {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--c1);
+  font-size: 13.5px;
+}
+.task-source span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-note {
+  margin: -4px 0 0;
+  color: var(--red);
+  font-size: 12.5px;
+}
+.mention-act {
+  cursor: pointer;
+  border-radius: var(--r-sm);
+}
+.mention-act:hover .mention.m-person,
+.mention-act:focus-visible .mention.m-person {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.mention-act:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.inbox-row:hover,
+.inbox-row:hover > .inbox-item {
+  background: var(--hover);
+}
+.task-title {
+  resize: none;
+  height: auto;
+  min-height: 0;
+  line-height: 1.3;
+  font-family: inherit;
+}

@@ -219,3 +219,103 @@ describe('@Erwähnungen überall', () => {
     expect(after.views.find((x) => x.id === v.id)!.config.dateField).toBeNull();
   });
 });
+
+describe('Selbst-Erwähnungen und Aufgaben aus Erwähnungen', () => {
+  let W = '';
+  let board = '';
+
+  it('benachrichtigt auch, wer sich selbst erwähnt (Canvas, Seite, Zelle)', async () => {
+    W = ws['KEKS ARCHITEKTEN']!;
+    board = (
+      await ok(
+        send('POST', '/api/pages', users.anna, {
+          workspaceId: W,
+          title: 'Skizzen',
+          kind: 'canvas',
+        }),
+        201,
+      )
+    ).id;
+    const before = ((await get('/api/notifications', users.anna)).json() as unknown[]).length;
+    await ok(
+      send('POST', `/api/pages/${board}/comments`, users.anna, {
+        body: `@[${ids.anna}] Fassade nochmal prüfen`,
+        anchor: { x: 10, y: 20 },
+      }),
+      201,
+    );
+    await syncMentions(t.db, board, 'doc', [ids.anna], ids.anna);
+    const inbox = (await get('/api/notifications', users.anna)).json() as NotificationDto[];
+    expect(inbox.length).toBe(before + 2);
+    expect(inbox[0]!.actor?.id).toBe(ids.anna);
+    expect(
+      inbox
+        .map((n) => n.source)
+        .slice(0, 2)
+        .sort(),
+    ).toEqual(['comment', 'page']);
+  });
+
+  it('legt aus einer Erwähnung eine Aufgabe mit Zuständig, Fällig und Quelle an', async () => {
+    const res = await ok(
+      send('POST', `/api/workspaces/${W}/tasks`, users.anna, {
+        title: 'Fassade nochmal prüfen',
+        assigneeId: ids.kevin,
+        due: '2027-01-15',
+        sourceId: board,
+      }),
+      201,
+    );
+    const task = res as unknown as { id: string; databaseId: string };
+    const d = (await get(`/api/databases/${task.databaseId}`, users.anna)).json() as DatabaseDto;
+    expect(d.module).toBe('aufgaben');
+    const key = (k: string) => d.fields.find((f) => f.key === k)!.id;
+    const row = d.rows.find((r) => r.id === task.id)!;
+    expect(row.title).toBe('Fassade nochmal prüfen');
+    expect(row.cells[key('status')]).toEqual({ t: 'select', v: ['offen'] });
+    expect(row.cells[key('zustaendig')]).toMatchObject({ t: 'refs', v: [{ id: ids.kevin }] });
+    expect(row.cells[key('faellig')]).toMatchObject({ t: 'date', v: '2027-01-15' });
+    const src = row.cells[key('quelle')];
+    expect(src?.t === 'mentions' && src.v.map((r) => r.name)).toEqual(['Skizzen']);
+    // Quelle zeigt die Aufgabe unter „Erwähnt in“
+    const back = (await get(`/api/pages/${board}/backlinks`, users.anna)).json() as BacklinkDto[];
+    expect(back.map((b) => b.id)).toContain(task.id);
+  });
+
+  it('prüft Workspace, Zuständige und Quelle', async () => {
+    // Bob ist nicht im Workspace
+    expect(
+      (await send('POST', `/api/workspaces/${W}/tasks`, users.bob, { title: 'x' })).statusCode,
+    ).toBe(404);
+    // Bob hat keinen Zugriff auf die Aufgaben von KEKS
+    expect(
+      (
+        await send('POST', `/api/workspaces/${W}/tasks`, users.anna, {
+          title: 'x',
+          assigneeId: ids.bob,
+        })
+      ).statusCode,
+    ).toBe(400);
+    // Quelle, die Anna nicht lesen darf
+    const other = (
+      await ok(
+        send('POST', '/api/pages', users.bob, {
+          workspaceId: ws['Invention Architekten'],
+          title: 'Intern',
+        }),
+        201,
+      )
+    ).id;
+    expect(
+      (
+        await send('POST', `/api/workspaces/${W}/tasks`, users.anna, {
+          title: 'x',
+          sourceId: other,
+        })
+      ).statusCode,
+    ).toBe(404);
+    expect(
+      (await send('POST', `/api/workspaces/${W}/tasks`, users.anna, { title: '  ' })).statusCode,
+    ).toBe(400);
+  });
+});
