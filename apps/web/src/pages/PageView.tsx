@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate, useParams } from '@tanstack/react-router';
 import { Clock, Eye, Link2, Lock, MoreHorizontal, Trash2, Users, WifiOff } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import '../styles/editor.css';
+import '../styles/blocks.css';
 import { createPortal } from 'react-dom';
 import { DatabaseView } from '../components/database/DatabaseView';
 import { RowProperties } from '../components/database/RowProperties';

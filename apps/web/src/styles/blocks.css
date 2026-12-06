@@ -1,0 +1,167 @@
+/* ================================================================== */
+/* Block-Layout: Griff, Block-Menü, Spalten                            */
+/* ================================================================== */
+
+/* Griff mit Plus-Knopf links neben jedem Block */
+.drag-handle {
+  display: flex;
+  align-items: center;
+  padding-right: 4px;
+}
+.drag-handle .dh-btn {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 24px;
+  color: var(--c4);
+  border-radius: var(--r-sm);
+}
+.drag-handle .dh-btn.grip {
+  cursor: grab;
+}
+.drag-handle .dh-btn:hover {
+  background: var(--hover);
+  color: var(--c2);
+}
+.drag-handle[data-dragging='true'] .dh-btn.grip {
+  cursor: grabbing;
+}
+
+/* Spalten */
+.editor {
+  container-type: inline-size;
+}
+.prose .columns {
+  display: flex;
+  align-items: stretch;
+}
+.prose > .columns {
+  margin-top: 0.9em;
+}
+.prose > .columns + * {
+  margin-top: 0.9em;
+}
+.prose .column {
+  flex: 1 1 0;
+  min-width: 0;
+  position: relative;
+}
+.prose .column + .column {
+  padding-left: 30px;
+}
+.prose .column > * + * {
+  margin-top: 0.45em;
+}
+.prose .column > :first-child {
+  margin-top: 0;
+}
+/* Fuge zwischen Spalten: feine Linie beim Bearbeiten, Akzent beim Ziehen der Breite */
+.prose .column + .column::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 14px;
+  width: 1px;
+  background: transparent;
+}
+.prose[contenteditable='true'] .column + .column::before {
+  background: var(--edge2);
+}
+.prose .column.gutter-hover,
+.prose .column.resizing {
+  cursor: col-resize;
+}
+.prose .column.gutter-hover::before,
+.prose .column.resizing::before {
+  background: var(--accent);
+  width: 2px;
+  left: 13.5px;
+}
+body.col-resizing,
+body.col-resizing * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+/* Schmale Fläche (Telefon, geteilte Ansicht): Spalten untereinander */
+@container (max-width: 560px) {
+  .prose .columns {
+    flex-direction: column;
+    gap: 0.45em;
+  }
+  .prose .column,
+  .prose .column + .column {
+    padding-left: 0;
+    flex-grow: 1 !important;
+  }
+  .prose .column + .column::before {
+    display: none;
+  }
+}
+
+/* Ablegen am Rand eines Blocks: senkrechte Markierung statt Einfügelinie */
+.column-drop-marker {
+  position: absolute;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 5;
+}
+.editor.col-drop .drop-cursor {
+  display: none;
+}
+
+/* Block-Menü */
+.block-menu {
+  min-width: 232px;
+  z-index: 60;
+}
+.block-menu .item {
+  font-size: 13px;
+  color: var(--c1);
+}
+.block-menu .item svg {
+  width: 15px;
+  height: 15px;
+  color: var(--c3);
+}
+.block-menu .item:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.block-menu .item.danger,
+.block-menu .item.danger svg {
+  color: var(--red);
+}
+.block-menu .bm-label {
+  padding: 6px 8px 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--c3);
+}
+.block-menu .bm-turn {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  padding: 0 4px 4px;
+}
+.block-menu .bm-turn button {
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-md);
+  color: var(--c2);
+}
+.block-menu .bm-turn button svg {
+  width: 16px;
+  height: 16px;
+}
+.block-menu .bm-turn button:hover {
+  background: var(--active);
+  color: var(--c0);
+}
+.block-menu .bm-turn button.on {
+  background: var(--selected);
+  color: var(--accent);
+}

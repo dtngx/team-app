@@ -2,19 +2,18 @@ import { HocuspocusProvider } from '@hocuspocus/provider';
 import type { Editor as TiptapEditor } from '@tiptap/core';
 import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCaret from '@tiptap/extension-collaboration-caret';
-import DragHandle from '@tiptap/extension-drag-handle-react';
 import Highlight from '@tiptap/extension-highlight';
 import Image from '@tiptap/extension-image';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
 import { Placeholder } from '@tiptap/extensions';
+import { TextSelection } from '@tiptap/pm/state';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import StarterKit from '@tiptap/starter-kit';
 import {
   Bold,
   Code,
-  GripVertical,
   Highlighter,
   Italic,
   Link as LinkIcon,
@@ -37,6 +36,8 @@ import {
 import { openSnippetDialog } from '../lib/snippets';
 import { Mention, MentionSuggest } from './mention';
 import { SnippetSuggest } from './snippet';
+import { BlockHandle } from './BlockMenu';
+import { Column, Columns } from './columns';
 
 export type Peer = { clientId: number; name: string; color: string };
 export type CollabStatus = 'connecting' | 'connected' | 'disconnected';
@@ -119,7 +120,7 @@ const CollabEditor = forwardRef<EditorHandle, Props & { doc: Y.Doc; provider: Ho
             defaultProtocol: 'https',
             HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' },
           },
-          dropcursor: { color: 'var(--accent)', width: 2 },
+          dropcursor: { color: 'var(--accent)', width: 2, class: 'drop-cursor' },
         }),
         Placeholder.configure({
           placeholder: ({ node }) =>
@@ -131,6 +132,8 @@ const CollabEditor = forwardRef<EditorHandle, Props & { doc: Y.Doc; provider: Ho
         TableKit.configure({ table: { resizable: true } }),
         Image.configure({ inline: false, allowBase64: false }),
         Callout,
+        Columns,
+        Column,
         PageLink,
         FileAttachment,
         FileDrop.configure({ ctx }),
@@ -169,9 +172,7 @@ const CollabEditor = forwardRef<EditorHandle, Props & { doc: Y.Doc; provider: Ho
       <div className="editor">
         {props.editable && (
           <>
-            <DragHandle editor={editor} className="drag-handle">
-              <GripVertical size={16} />
-            </DragHandle>
+            <BlockHandle editor={editor} />
             <FormatMenu editor={editor} workspaceId={ctx.workspaceId} />
             <TableMenu editor={editor} />
           </>
@@ -231,6 +232,7 @@ function FormatMenu({ editor, workspaceId }: { editor: TiptapEditor; workspaceId
       shouldShow={({ editor: e, from, to }) =>
         from !== to &&
         e.isEditable &&
+        e.state.selection instanceof TextSelection &&
         !e.isActive('image') &&
         !e.isActive('codeBlock') &&
         !e.isActive('pageLink')
