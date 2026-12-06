@@ -135,7 +135,8 @@ export const MODULES: Record<
         name: 'Alle Kontakte',
         type: 'table',
         sortKey: 'nachname',
-        hiddenKeys: ['mobil', 'adresse', 'website'],
+        // Name entsteht aus Vor-/Nachname bzw. Firma und bleibt im Hintergrund.
+        hiddenKeys: ['name', 'mobil', 'adresse', 'website'],
       },
     ],
   },
