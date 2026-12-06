@@ -1,8 +1,8 @@
-import type { SnippetDto } from '@team-app/shared';
+import type { SnippetDto, SnippetScope } from '@team-app/shared';
 import { Link, useParams } from '@tanstack/react-router';
-import { Copy, Lock, Plus, Search, TextQuote, Users } from 'lucide-react';
+import { Copy, Plus, Search, TextQuote } from 'lucide-react';
 import { useState } from 'react';
-import { OwnerAvatar, SnippetBadge } from '../components/Snippets';
+import { OwnerAvatar, ScopeButton, SnippetBadge } from '../components/Snippets';
 import { t } from '../i18n';
 import { errorText } from '../lib/api';
 import { useMe } from '../lib/queries';
@@ -17,9 +17,10 @@ import { ago } from '../lib/time';
 import { toast } from '../lib/toast';
 import { copyText } from '../lib/polyfills';
 
-type Filter = 'all' | 'mine' | 'team';
+type Filter = 'all' | 'mine' | 'workspace' | 'instance';
+const filters: Filter[] = ['all', 'mine', 'workspace', 'instance'];
 
-/** Übersicht der Snippets: eigene und im Team geteilte. */
+/** Übersicht der Snippets: eigene, bürointern und instanzweit geteilte. */
 export function SnippetsPage() {
   const { id } = useParams({ from: '/app/w/$id/snippets' });
   const { data: me } = useMe();
@@ -28,17 +29,17 @@ export function SnippetsPage() {
   const [q, setQ] = useState('');
   const share = useShareSnippet();
 
-  const inWs = (data ?? []).filter((s) => s.workspaceId === id);
+  // Snippets dieses Workspace und die an alle der Instanz geteilten (auch aus anderen Büros).
+  const here = (data ?? []).filter((s) => s.workspaceId === id || s.scope === 'instance');
+  const fits = (s: SnippetDto, f: Filter) =>
+    f === 'all' ? true : f === 'mine' ? s.owner?.id === me?.user.id : s.scope === f;
   const shown = matchSnippets(
-    inWs.filter((s) =>
-      filter === 'mine' ? s.owner?.id === me?.user.id : filter === 'team' ? s.shared : true,
-    ),
+    here.filter((s) => fits(s, filter)),
     q,
   );
-  const count = (f: Filter) =>
-    f === 'all'
-      ? inWs.length
-      : inWs.filter((s) => (f === 'mine' ? s.owner?.id === me?.user.id : s.shared)).length;
+  const count = (f: Filter) => here.filter((s) => fits(s, f)).length;
+  const label = (f: Filter) =>
+    f === 'all' ? t.snippets.all : f === 'mine' ? t.snippets.mine : t.snippets.scope[f];
 
   const copy = async (s: SnippetDto) => {
     try {
@@ -49,12 +50,11 @@ export function SnippetsPage() {
       toast(errorText(e));
     }
   };
-  const toggleShare = (s: SnippetDto) =>
+  const setScope = (s: SnippetDto, scope: SnippetScope) =>
     share.mutate(
-      { id: s.id, shared: !s.shared },
+      { id: s.id, scope },
       {
-        onSuccess: () =>
-          toast(s.shared ? t.snippets.nowPrivate : t.snippets.nowShared, undefined, 2500),
+        onSuccess: () => toast(t.snippets.scopeNow[scope], undefined, 2500),
         onError: (e) => toast(errorText(e)),
       },
     );
@@ -74,7 +74,7 @@ export function SnippetsPage() {
 
       <div className="snip-bar">
         <div className="snip-tabs" role="tablist">
-          {(['all', 'mine', 'team'] as const).map((f) => (
+          {filters.map((f) => (
             <button
               key={f}
               role="tab"
@@ -82,7 +82,7 @@ export function SnippetsPage() {
               className={filter === f ? 'on' : ''}
               onClick={() => setFilter(f)}
             >
-              {f === 'all' ? t.snippets.all : f === 'mine' ? t.snippets.mine : t.snippets.team}
+              {label(f)}
               <span className="snip-count">{count(f)}</span>
             </button>
           ))}
@@ -107,7 +107,7 @@ export function SnippetsPage() {
 
       <div className="snip-grid">
         {shown.map((s) => {
-          const mine = s.owner?.id === me?.user.id;
+          const foreign = s.workspaceId !== id;
           return (
             <div key={s.id} className="snip-card">
               <Link
@@ -124,8 +124,9 @@ export function SnippetsPage() {
                   <OwnerAvatar owner={s.owner} />
                   <span className="snip-card-who" title={ago(s.updatedAt)}>
                     {s.owner?.name ?? '–'}
+                    {foreign && <em className="snip-card-ws">{s.workspaceName}</em>}
                   </span>
-                  <SnippetBadge shared={s.shared} />
+                  <SnippetBadge scope={s.scope} />
                 </span>
               </Link>
               <span className="snip-card-actions">
@@ -137,15 +138,14 @@ export function SnippetsPage() {
                 >
                   <Copy />
                 </button>
-                {mine && (
-                  <button
-                    className="icon-btn sm"
-                    title={s.shared ? t.snippets.unshare : t.snippets.share}
-                    aria-label={s.shared ? t.snippets.unshare : t.snippets.share}
-                    onClick={() => toggleShare(s)}
-                  >
-                    {s.shared ? <Lock /> : <Users />}
-                  </button>
+                {s.canShare && (
+                  <ScopeButton
+                    compact
+                    scope={s.scope}
+                    workspaceName={s.workspaceName}
+                    disabled={share.isPending}
+                    onPick={(scope) => setScope(s, scope)}
+                  />
                 )}
               </span>
             </div>

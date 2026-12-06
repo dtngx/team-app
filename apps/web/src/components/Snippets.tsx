@@ -1,7 +1,7 @@
-import type { SnippetDto } from '@team-app/shared';
+import { snippetScopes, type SnippetDto, type SnippetScope } from '@team-app/shared';
 import { useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Lock, Plus, TextQuote, Users } from 'lucide-react';
+import { Check, ChevronDown, Globe, Lock, Plus, TextQuote, Users } from 'lucide-react';
 import {
   forwardRef,
   useEffect,
@@ -35,13 +35,112 @@ import { useWorkspace } from './Shell';
 /* Kleine Bausteine                                                   */
 /* ------------------------------------------------------------------ */
 
-/** Kennzeichen „Geteilt“ oder „Privat“. */
-export function SnippetBadge({ shared }: { shared: boolean }) {
+/** Vektor-Icon je Freigabe: Schloss, Personen (Büro), Globus (Instanz). */
+export function ScopeIcon({ scope, size = 14 }: { scope: SnippetScope; size?: number }) {
+  const Icon = scope === 'private' ? Lock : scope === 'workspace' ? Users : Globe;
+  return <Icon size={size} aria-hidden />;
+}
+
+/** Kennzeichen der Freigabe: Privat, Bürointern oder Instanz. */
+export function SnippetBadge({ scope }: { scope: SnippetScope }) {
   return (
-    <span className={`snip-badge${shared ? ' shared' : ''}`}>
-      {shared ? <Users size={11} aria-hidden /> : <Lock size={11} aria-hidden />}
-      {shared ? t.snippets.shared : t.snippets.private}
+    <span className={`snip-badge ${scope}`}>
+      <ScopeIcon scope={scope} size={11} />
+      {t.snippets.scope[scope]}
     </span>
+  );
+}
+
+/** Auswahl der Freigabe als Menü (drei Stufen mit Erklärung). */
+export function ScopeMenu({
+  anchor,
+  scope,
+  workspaceName,
+  onPick,
+  onClose,
+}: {
+  anchor: HTMLElement | null;
+  scope: SnippetScope;
+  workspaceName: string;
+  onPick: (s: SnippetScope) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Floating anchor={anchor} onClose={onClose} width={300} align="end" className="menu-pop">
+      <div className="pop-meta">{t.snippets.scopeLabel}</div>
+      {snippetScopes.map((s) => (
+        <button
+          key={s}
+          className={`item snip-scope-item${s === scope ? ' on' : ''}`}
+          onClick={() => {
+            onClose();
+            if (s !== scope) onPick(s);
+          }}
+        >
+          <span className={`snip-scope-ic ${s}`}>
+            <ScopeIcon scope={s} />
+          </span>
+          <span className="snip-scope-text">
+            <b>{t.snippets.scope[s]}</b>
+            <small>{t.snippets.scopeHint[s](workspaceName)}</small>
+          </span>
+          {s === scope && <Check size={14} className="snip-scope-check" aria-hidden />}
+        </button>
+      ))}
+    </Floating>
+  );
+}
+
+/** Knopf, der die Freigabe zeigt und das Menü öffnet. */
+export function ScopeButton({
+  scope,
+  workspaceName,
+  onPick,
+  disabled,
+  compact = false,
+}: {
+  scope: SnippetScope;
+  workspaceName: string;
+  onPick: (s: SnippetScope) => void;
+  disabled?: boolean;
+  /** Nur Icon (Karten der Übersicht). */
+  compact?: boolean;
+}) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const label = `${t.snippets.scopeLabel}: ${t.snippets.scope[scope]}`;
+  return (
+    <>
+      <button
+        className={compact ? 'icon-btn sm' : 'btn ghost sm'}
+        title={label}
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={Boolean(anchor)}
+        disabled={disabled}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setAnchor(anchor ? null : e.currentTarget);
+        }}
+      >
+        <ScopeIcon scope={scope} />
+        {!compact && (
+          <>
+            {t.snippets.scope[scope]}
+            <ChevronDown size={12} className="snip-scope-chev" aria-hidden />
+          </>
+        )}
+      </button>
+      {anchor && (
+        <ScopeMenu
+          anchor={anchor}
+          scope={scope}
+          workspaceName={workspaceName}
+          onPick={onPick}
+          onClose={() => setAnchor(null)}
+        />
+      )}
+    </>
   );
 }
 
@@ -132,9 +231,13 @@ export const SnippetPicker = forwardRef<PickerHandle, PickerProps>(
               i,
               <TextQuote size={14} />,
               s.title || t.snippets.untitled,
-              s.shared ? (
-                <Users size={12} className="snip-item-shared" aria-label={t.snippets.shared} />
-              ) : null,
+              <span
+                className={`snip-item-scope ${s.scope}`}
+                title={t.snippets.scope[s.scope]}
+                aria-label={t.snippets.scope[s.scope]}
+              >
+                <ScopeIcon scope={s.scope} size={12} />
+              </span>,
             ),
           )}
           <div className="snip-sep" />
@@ -149,13 +252,16 @@ export const SnippetPicker = forwardRef<PickerHandle, PickerProps>(
             <>
               <div className="snip-preview-head">
                 <b>{current.title || t.snippets.untitled}</b>
-                <SnippetBadge shared={current.shared} />
+                <SnippetBadge scope={current.scope} />
               </div>
               <div className="snip-preview-text">{current.text.slice(0, 700) || '…'}</div>
               {current.owner && (
                 <div className="snip-preview-foot">
                   <OwnerAvatar owner={current.owner} />
-                  {current.owner.name}
+                  <span className="snip-preview-who">{current.owner.name}</span>
+                  {current.scope === 'instance' && (
+                    <span className="snip-preview-ws">{current.workspaceName}</span>
+                  )}
                 </div>
               )}
             </>
@@ -319,10 +425,11 @@ function SnippetDialog({ draft }: { draft: SnippetDraft & { seq: number } }) {
   const fromSelection = Boolean(draft.content);
   const [title, setTitle] = useState(() => draft.title || titleFrom(draft.text ?? '') || '');
   const [text, setText] = useState(draft.text ?? '');
-  const [shared, setShared] = useState(false);
+  const [scope, setScope] = useState<SnippetScope>('private');
   const [ws, setWs] = useState(draft.workspaceId ?? current?.id ?? me?.workspaces[0]?.id ?? '');
   const [busy, setBusy] = useState(false);
   const workspaces = me?.workspaces ?? [];
+  const wsName = workspaces.find((w) => w.id === ws)?.name ?? '';
 
   const save = async () => {
     if (!title.trim() || !ws) return;
@@ -331,7 +438,7 @@ function SnippetDialog({ draft }: { draft: SnippetDraft & { seq: number } }) {
       const { id } = await createSnippet({
         workspaceId: ws,
         title: title.trim(),
-        shared,
+        scope,
         ...(fromSelection ? { content: draft.content } : { text }),
       });
       void qc.invalidateQueries({ queryKey: snippetKeys.list });
@@ -410,14 +517,27 @@ function SnippetDialog({ draft }: { draft: SnippetDraft & { seq: number } }) {
             </select>
           </label>
         )}
-        <label className="snip-share">
-          <input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} />
-          <span className="snip-switch" aria-hidden />
-          <span>
-            <b>{t.snippets.shareToggle}</b>
-            <small>{shared ? t.snippets.shareHint : t.snippets.privateHint}</small>
-          </span>
-        </label>
+        <div className="snip-field">
+          <span id="snip-scope-label">{t.snippets.scopeLabel}</span>
+          <div className="snip-scopes" role="radiogroup" aria-labelledby="snip-scope-label">
+            {snippetScopes.map((s) => (
+              <label key={s} className={`snip-scope${scope === s ? ' on' : ''}`}>
+                <input
+                  type="radio"
+                  name="snip-scope"
+                  value={s}
+                  checked={scope === s}
+                  onChange={() => setScope(s)}
+                />
+                <span className={`snip-scope-ic ${s}`}>
+                  <ScopeIcon scope={s} />
+                </span>
+                <b>{t.snippets.scope[s]}</b>
+              </label>
+            ))}
+          </div>
+          <small className="snip-scope-hint">{t.snippets.scopeHint[scope](wsName)}</small>
+        </div>
         <button type="submit" hidden />
       </form>
     </Dialog>

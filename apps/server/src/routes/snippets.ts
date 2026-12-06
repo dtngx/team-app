@@ -1,12 +1,19 @@
-import { atLeast, snippetCreateInput, snippetShareInput, type SnippetDto } from '@team-app/shared';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import {
+  atLeast,
+  snippetCreateInput,
+  snippetShareInput,
+  type SnippetDto,
+  type SnippetScope,
+} from '@team-app/shared';
+import { and, eq, exists, inArray, isNull, or } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import * as Y from 'yjs';
 import type { AppContext } from '../app.js';
-import { page, pagePermission, user } from '../db/schema.js';
+import { page, pagePermission, user, workspace } from '../db/schema.js';
 import { HttpError } from '../lib/access.js';
 import { newId } from '../lib/ids.js';
-import { loadViewer, requirePage, resolveLevels } from '../lib/pages.js';
+import { INSTANCE_GRANT, loadViewer, requirePage, resolveLevels } from '../lib/pages.js';
+import type { Db } from '../db/client.js';
 import { jsonToText, jsonToYdoc, ydocToJson, type PmNode } from '../lib/ydoc.js';
 import { current, type Guard } from './types.js';
 
@@ -23,26 +30,57 @@ const textToJson = (text: string): PmNode => ({
     ),
 });
 
+/** Freigabe setzen: Besitz (privat) und Freigabe an die Instanz. */
+async function applyScope(db: Db, id: string, ownerId: string, scope: SnippetScope, by: string) {
+  await db.transaction(async (tx) => {
+    await tx
+      .update(page)
+      .set({ ownerId: scope === 'private' ? ownerId : null, updatedAt: new Date() })
+      .where(eq(page.id, id));
+    await tx
+      .delete(pagePermission)
+      .where(
+        and(
+          eq(pagePermission.pageId, id),
+          eq(pagePermission.subjectType, INSTANCE_GRANT.subjectType),
+        ),
+      );
+    if (scope === 'instance') {
+      await tx
+        .insert(pagePermission)
+        .values({ pageId: id, ...INSTANCE_GRANT, level: 'read', createdById: by });
+    }
+  });
+}
+
 /**
  * Snippets: wiederverwendbare Bausteine. Technisch Seiten der Art „snippet“ (gleicher Editor,
- * gleiche Rechte): persönlich (nur für mich) oder mit dem Workspace geteilt (alle Mitglieder
- * können sie nutzen und bearbeiten).
+ * gleiche Rechte). Drei Freigaben: privat, bürointern (Workspace) oder an alle der Instanz.
  */
 export const snippetRoutes =
   ({ db }: AppContext, guard: Guard): FastifyPluginAsync =>
   async (app) => {
     app.addHook('preHandler', guard);
 
-    /** Alle Snippets, die ich nutzen darf (eigene und geteilte meiner Workspaces). */
+    /** Alle Snippets, die ich nutzen darf: eigene, die meiner Workspaces und instanzweite. */
     app.get('/snippets', async (request): Promise<SnippetDto[]> => {
       const me = current(request);
       const viewer = await loadViewer(db, me);
       const wsIds = [...viewer.roles.keys()];
-      if (!wsIds.length) return [];
+      const instanceGrant = db
+        .select({ one: pagePermission.pageId })
+        .from(pagePermission)
+        .where(
+          and(
+            eq(pagePermission.pageId, page.id),
+            eq(pagePermission.subjectType, INSTANCE_GRANT.subjectType),
+          ),
+        );
       const rows = await db
         .select({
           id: page.id,
           workspaceId: page.workspaceId,
+          workspaceName: workspace.name,
           parentId: page.parentId,
           ownerId: page.ownerId,
           restricted: page.restricted,
@@ -53,9 +91,16 @@ export const snippetRoutes =
           ownerName: user.name,
         })
         .from(page)
+        .innerJoin(workspace, eq(workspace.id, page.workspaceId))
         .leftJoin(user, eq(user.id, page.createdById))
         .where(
-          and(eq(page.kind, 'snippet'), inArray(page.workspaceId, wsIds), isNull(page.deletedAt)),
+          and(
+            eq(page.kind, 'snippet'),
+            isNull(page.deletedAt),
+            wsIds.length
+              ? or(inArray(page.workspaceId, wsIds), exists(instanceGrant))
+              : exists(instanceGrant),
+          ),
         );
       const grants = rows.length
         ? await db
@@ -68,19 +113,32 @@ export const snippetRoutes =
               ),
             )
         : [];
+      const toInstance = new Set(
+        grants.filter((g) => g.subjectType === INSTANCE_GRANT.subjectType).map((g) => g.pageId),
+      );
       const levels = resolveLevels(rows, grants, viewer);
       return rows
         .filter((r) => atLeast(levels.get(r.id)!.level, 'read'))
-        .map((r) => ({
-          id: r.id,
-          title: r.title,
-          workspaceId: r.workspaceId,
-          shared: r.ownerId === null,
-          owner: r.createdById ? { id: r.createdById, name: r.ownerName ?? '–' } : null,
-          text: r.contentText.slice(0, 2000),
-          updatedAt: r.updatedAt.toISOString(),
-          canEdit: atLeast(levels.get(r.id)!.level, 'edit'),
-        }))
+        .map((r) => {
+          const level = levels.get(r.id)!.level;
+          const scope: SnippetScope = r.ownerId
+            ? 'private'
+            : toInstance.has(r.id)
+              ? 'instance'
+              : 'workspace';
+          return {
+            id: r.id,
+            title: r.title,
+            workspaceId: r.workspaceId,
+            workspaceName: r.workspaceName,
+            scope,
+            owner: r.createdById ? { id: r.createdById, name: r.ownerName ?? '–' } : null,
+            text: r.contentText.slice(0, 2000),
+            updatedAt: r.updatedAt.toISOString(),
+            canEdit: atLeast(level, 'edit'),
+            canShare: r.createdById === me.id || atLeast(level, 'full'),
+          };
+        })
         .sort((a, b) => a.title.localeCompare(b.title, 'de'));
     });
 
@@ -119,7 +177,7 @@ export const snippetRoutes =
       await db.insert(page).values({
         id,
         workspaceId: input.workspaceId,
-        ownerId: input.shared ? null : me.id,
+        ownerId: me.id,
         kind: 'snippet',
         title: input.title,
         ydoc: Y.encodeStateAsUpdate(doc),
@@ -128,24 +186,22 @@ export const snippetRoutes =
         updatedById: me.id,
       });
       doc.destroy();
+      if (input.scope !== 'private') await applyScope(db, id, me.id, input.scope, me.id);
       reply.status(201);
       return { id };
     });
 
-    /** Teilen oder wieder privat machen (wer es angelegt hat oder Vollzugriff hat). */
+    /** Freigabe ändern: privat, bürointern, alle (wer es angelegt hat oder Vollzugriff hat). */
     app.patch<IdParams>('/snippets/:id/share', async (request) => {
       const me = current(request);
-      const { shared } = snippetShareInput.parse(request.body);
+      const { scope } = snippetShareInput.parse(request.body);
       const access = await requirePage(db, me, request.params.id, 'read');
       const self = access.chain[0]!;
       if (self.kind !== 'snippet') throw new HttpError(404, 'not_found', 'Snippet nicht gefunden.');
       if (self.createdById !== me.id && !atLeast(access.level, 'full')) {
         throw new HttpError(403, 'forbidden', 'Nur wer das Snippet angelegt hat, kann es teilen.');
       }
-      await db
-        .update(page)
-        .set({ ownerId: shared ? null : (self.createdById ?? me.id), updatedAt: new Date() })
-        .where(eq(page.id, self.id));
+      await applyScope(db, self.id, self.createdById ?? me.id, scope, me.id);
       return { ok: true };
     });
   };

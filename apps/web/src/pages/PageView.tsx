@@ -1,4 +1,4 @@
-import { atLeast, type PageDto } from '@team-app/shared';
+import { atLeast, type PageDto, type SnippetScope } from '@team-app/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useNavigate, useParams } from '@tanstack/react-router';
 import { Clock, Eye, Link2, Lock, MoreHorizontal, Trash2, Users, WifiOff } from 'lucide-react';
@@ -13,7 +13,7 @@ import { Comments } from '../components/Comments';
 import { HistoryPanel } from '../components/HistoryPanel';
 import { Menu } from '../components/PageTree';
 import { ShareDialog } from '../components/ShareDialog';
-import { SnippetBadge } from '../components/Snippets';
+import { ScopeButton, SnippetBadge } from '../components/Snippets';
 import { useTopBar } from '../components/Shell';
 import { PageEditor, type CollabStatus, type EditorHandle, type Peer } from '../editor/Editor';
 import { t } from '../i18n';
@@ -95,12 +95,17 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
   const isCanvas = page.kind === 'canvas';
   const isSnippet = page.kind === 'snippet';
   const shareSnippet = useShareSnippet();
-  const toggleSnippetShare = () =>
+  // Snippet-Freigabe: persönlich = privat, Freigabe an die Instanz = Instanz, sonst Büro.
+  const snippetScope: SnippetScope = page.private
+    ? 'private'
+    : page.shared
+      ? 'instance'
+      : 'workspace';
+  const setSnippetScope = (scope: SnippetScope) =>
     shareSnippet.mutate(
-      { id: page.id, shared: page.private },
+      { id: page.id, scope },
       {
-        onSuccess: () =>
-          toast(page.private ? t.snippets.nowShared : t.snippets.nowPrivate, undefined, 2500),
+        onSuccess: () => toast(t.snippets.scopeNow[scope], undefined, 2500),
         onError: (e) => toast(e.message),
       },
     );
@@ -200,15 +205,13 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
               ))}
             </span>
             {isSnippet ? (
-              editable && (
-                <button
-                  className="btn ghost sm"
-                  onClick={toggleSnippetShare}
+              atLeast(page.level, 'full') && (
+                <ScopeButton
+                  scope={snippetScope}
+                  workspaceName={page.workspaceName}
                   disabled={shareSnippet.isPending}
-                >
-                  {page.private ? <Users size={14} /> : <Lock size={14} />}
-                  {page.private ? t.snippets.share : t.snippets.unshare}
-                </button>
+                  onPick={setSnippetScope}
+                />
               )
             ) : (
               <button className="btn ghost sm" onClick={() => setShare(true)}>
@@ -330,7 +333,7 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
               autoFocus={editable && !page.title}
             />
             <div className="page-meta">
-              {isSnippet && <SnippetBadge shared={!page.private} />}
+              {isSnippet && <SnippetBadge scope={snippetScope} />}
               {page.private && !isSnippet && (
                 <span className="badge">
                   <Lock size={12} /> {t.wiki.privateHint}
@@ -341,7 +344,7 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
                   <Lock size={12} /> {t.wiki.restrictedHint}
                 </span>
               )}
-              {page.shared && (
+              {page.shared && !isSnippet && (
                 <span className="badge">
                   <Users size={12} /> {t.wiki.sharedHint}
                 </span>

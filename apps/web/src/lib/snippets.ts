@@ -1,4 +1,4 @@
-import type { SnippetDto } from '@team-app/shared';
+import type { SnippetDto, SnippetScope } from '@team-app/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import { api } from './api';
@@ -9,7 +9,7 @@ export type SnippetInput = {
   title: string;
   content?: Record<string, unknown>;
   text?: string;
-  shared?: boolean;
+  scope?: SnippetScope;
 };
 
 export const snippetKeys = { list: ['snippets'] as const };
@@ -41,8 +41,8 @@ export const useSnippets = () =>
 export function useShareSnippet() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, shared }: { id: string; shared: boolean }) =>
-      api(`/api/snippets/${id}/share`, { method: 'PATCH', body: { shared } }),
+    mutationFn: ({ id, scope }: { id: string; scope: SnippetScope }) =>
+      api(`/api/snippets/${id}/share`, { method: 'PATCH', body: { scope } }),
     onSuccess: (_r, { id }) => {
       forgetSnippets();
       void qc.invalidateQueries({ queryKey: snippetKeys.list });

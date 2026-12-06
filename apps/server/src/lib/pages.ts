@@ -31,6 +31,12 @@ export type PageRow = {
   createdById: string | null;
 };
 export type GrantRow = { pageId: string; subjectType: string; subjectId: string; level: string };
+
+/**
+ * Freigabe an alle Personen der Instanz (alle Workspaces). Wird nur für Snippets gesetzt
+ * und erscheint nicht im Freigabe-Dialog der Seiten.
+ */
+export const INSTANCE_GRANT = { subjectType: 'instance', subjectId: 'alle' } as const;
 export type Viewer = { userId: string; roles: Map<string, WorkspaceRole> };
 
 type Resolved = {
@@ -67,7 +73,8 @@ export function resolveLevels(pages: PageRow[], grants: GrantRow[], viewer: View
     for (const g of grantsByPage.get(p.id) ?? []) {
       const applies =
         (g.subjectType === 'user' && g.subjectId === viewer.userId) ||
-        (g.subjectType === 'workspace' && viewer.roles.has(g.subjectId));
+        (g.subjectType === 'workspace' && viewer.roles.has(g.subjectId)) ||
+        g.subjectType === INSTANCE_GRANT.subjectType;
       if (applies) granted = max(granted, g.level as PageLevel);
     }
 

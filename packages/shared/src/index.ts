@@ -368,18 +368,29 @@ export * from './colors';
 
 /* ------------------------- Snippets ------------------------- */
 
-/** Wiederverwendbarer Baustein (Seite der Art „snippet“): privat oder mit dem Team geteilt. */
+/**
+ * Freigabe eines Snippets:
+ * - private: nur für die Person, die es angelegt hat
+ * - workspace: bürointern, alle Mitglieder des Workspace nutzen und bearbeiten
+ * - instance: alle der Instanz (alle Workspaces) nutzen es, bearbeiten bleibt beim Büro
+ */
+export const snippetScopes = ['private', 'workspace', 'instance'] as const;
+export type SnippetScope = (typeof snippetScopes)[number];
+
+/** Wiederverwendbarer Baustein (Seite der Art „snippet“). */
 export type SnippetDto = {
   id: string;
   title: string;
   workspaceId: string;
-  /** Mit dem Workspace geteilt (sonst nur für die Person, die es angelegt hat). */
-  shared: boolean;
+  workspaceName: string;
+  scope: SnippetScope;
   owner: { id: string; name: string } | null;
   /** Klartext (Anfang), für Vorschau und Einfügen in einfache Felder. */
   text: string;
   updatedAt: string;
   canEdit: boolean;
+  /** Darf die Freigabe ändern (wer es angelegt hat oder Vollzugriff hat). */
+  canShare: boolean;
 };
 
 export const snippetCreateInput = z.object({
@@ -388,10 +399,10 @@ export const snippetCreateInput = z.object({
   /** Inhalt als ProseMirror-JSON (aus dem Editor) oder als Klartext. */
   content: z.record(z.string(), z.unknown()).optional(),
   text: z.string().max(20000).optional(),
-  shared: z.boolean().default(false),
+  scope: z.enum(snippetScopes).default('private'),
 });
 
-export const snippetShareInput = z.object({ shared: z.boolean() });
+export const snippetShareInput = z.object({ scope: z.enum(snippetScopes) });
 
 /* ---------------------- Blöcke im Seiteneditor ---------------------- */
 
