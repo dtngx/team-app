@@ -38,6 +38,8 @@ export const user = pgTable('user', {
   disabledAt: timestamp({ withTimezone: true }),
   /** Einführung für neue Personen abgeschlossen (User-Onboarding, folgt). */
   onboardedAt: timestamp({ withTimezone: true }),
+  /** Selbst gewählte Personenfarbe (#rrggbb); null = automatisch aus der ID. */
+  color: text(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -136,6 +138,8 @@ export const workspace = pgTable('workspace', {
   name: text().notNull(),
   /** 'partei' | 'gemeinsam' */
   kind: text().notNull(),
+  /** Leitfarbe (#rrggbb); null = Standard-Blau. */
+  accent: text(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

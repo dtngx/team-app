@@ -1,10 +1,18 @@
-import type { OutlookWorkspaceDto } from '@team-app/shared';
+import {
+  accentSuggestions,
+  accentVariants,
+  contrast,
+  type MembershipDto,
+  type OutlookWorkspaceDto,
+} from '@team-app/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { useParams } from '@tanstack/react-router';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { ColorPicker } from '../components/ColorPicker';
 import { t } from '../i18n';
 import { api, errorText } from '../lib/api';
+import { accentCss } from '../lib/colors';
 import { useMe } from '../lib/queries';
 import { toast } from '../lib/toast';
 
@@ -35,7 +43,7 @@ export function WorkspaceSettingsPage() {
   };
 
   return (
-    <div className="wrap" style={{ maxWidth: 560 }}>
+    <div className="wrap" style={{ maxWidth: 620 }}>
       <h1 className="h1">{t.wsSettings.title}</h1>
       <p className="sub">{ws ? `${ws.name} · ${t.kinds[ws.kind]}` : ''}</p>
       <form onSubmit={submit} style={{ marginTop: 20 }}>
@@ -63,8 +71,78 @@ export function WorkspaceSettingsPage() {
           </p>
         )}
       </form>
+      {ws?.role === 'admin' && <AccentSection ws={ws} />}
       {ws?.kind === 'partei' && ws.role === 'admin' && <OutlookSection wsId={id} />}
     </div>
+  );
+}
+
+/** Standard-Leitfarbe aus tokens.css als Hex (hell / dunkel). */
+const DEFAULT_ACCENT = { light: '#347ec4', dark: '#61a3e6' };
+
+/** Leitfarbe des Workspaces (nur Admins). */
+function AccentSection({ ws }: { ws: MembershipDto }) {
+  const qc = useQueryClient();
+  const save = useMutation({
+    mutationFn: (accent: string | null) =>
+      api(`/api/workspaces/${ws.id}`, { method: 'PATCH', body: { accent } }),
+    onSuccess: async () => {
+      toast(t.colors.saved);
+      await qc.invalidateQueries({ queryKey: ['me'] });
+    },
+    onError: (e) => toast(errorText(e)),
+  });
+  const onChange = useCallback((c: string | null) => save.mutate(c), [save.mutate]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <section className="set-sec">
+      <h2>{t.colors.accentTitle}</h2>
+      <p>{t.colors.accentIntro}</p>
+      <ColorPicker
+        value={ws.accent ?? null}
+        suggestions={accentSuggestions}
+        defaultColor={DEFAULT_ACCENT.light}
+        defaultLabel={t.colors.accentDefault}
+        adjust={(c) => accentVariants(c).light}
+        onChange={onChange}
+        preview={(draft) => {
+          const css = accentCss(draft);
+          const v = draft ? accentVariants(draft) : DEFAULT_ACCENT;
+          return (
+            <div
+              style={
+                css
+                  ? ({ '--accent': css.accent, '--accent-solid': css.solid } as React.CSSProperties)
+                  : undefined
+              }
+              className="cp"
+            >
+              <div className="cp-line">
+                <span
+                  className="logo"
+                  style={css ? { background: css.solid, color: '#fff' } : undefined}
+                >
+                  {ws.name.slice(0, 1).toUpperCase()}
+                </span>
+                <span>{ws.name}</span>
+              </div>
+              <span className="cp-link">{t.colors.sampleLink}</span>
+              <div className="cp-sel">{t.colors.sampleSelected}</div>
+              <div className="cp-ev">{t.colors.sampleEvent}</div>
+              <div className="cp-bar">
+                <i />
+              </div>
+              <span className="cp-ratio cp-r-light">
+                {t.colors.accentRatio(contrast(v.light, '#fcfcfc'))}
+              </span>
+              <span className="cp-ratio cp-r-dark">
+                {t.colors.accentRatio(contrast(v.dark, '#121212'))}
+              </span>
+            </div>
+          );
+        }}
+      />
+    </section>
   );
 }
 
