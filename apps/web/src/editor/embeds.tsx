@@ -1,7 +1,7 @@
 import type { ContactCardDto, LinkPreviewDto } from '@team-app/shared';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import {
   Building2,
@@ -18,6 +18,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { t } from '../i18n';
 import { api, errorText } from '../lib/api';
+import { subscribe } from '../lib/live';
 import { toast } from '../lib/toast';
 import { avatarColor, initials } from '../lib/workspace';
 import type { EditorCtx } from './extensions';
@@ -256,7 +257,8 @@ export const ContactCard = Node.create<{ pageId: string }>({
   addNodeView: () => ReactNodeViewRenderer(ContactCardView),
 });
 
-function ContactAvatar({ c }: { c: Pick<ContactCardDto, 'id' | 'name' | 'art'> }) {
+function ContactAvatar({ c }: { c: Pick<ContactCardDto, 'id' | 'name' | 'art' | 'image'> }) {
+  if (c.image) return <img className="cc-av cc-img" src={c.image} alt="" />;
   return c.art === 'firma' ? (
     <span className="cc-av firm">
       <Building2 size={17} />
@@ -267,7 +269,9 @@ function ContactAvatar({ c }: { c: Pick<ContactCardDto, 'id' | 'name' | 'art'> }
     </span>
   );
 }
-const subline = (c: ContactCardDto) => [c.funktion, c.firma].filter(Boolean).join(' · ');
+// Firma nicht wiederholen, wenn sie schon der Name ist (Firmenkontakte).
+const subline = (c: ContactCardDto) =>
+  [c.funktion, c.firma !== c.name && c.firma].filter(Boolean).join(' · ');
 
 function ContactCardView({ node, updateAttributes, extension, selected }: ReactNodeViewProps) {
   const id = node.attrs.id as string | null;
@@ -279,6 +283,15 @@ function ContactCardView({ node, updateAttributes, extension, selected }: ReactN
     staleTime: 30_000,
     retry: false,
   });
+  // Live: Änderungen am Kontakt (oder seiner Datenbank) laden die Karte neu.
+  const qc = useQueryClient();
+  const dbId = data?.databaseId;
+  useEffect(() => {
+    if (!id) return;
+    const reload = () => void qc.invalidateQueries({ queryKey: ['contactCard', id] });
+    const offs = [subscribe(id, reload), ...(dbId ? [subscribe(dbId, reload)] : [])];
+    return () => offs.forEach((off) => off());
+  }, [id, dbId, qc]);
 
   if (!id) {
     return (
@@ -311,6 +324,8 @@ function ContactCardView({ node, updateAttributes, extension, selected }: ReactN
     workspaceId: '',
     name: node.attrs.label as string,
     icon: null,
+    databaseId: null,
+    image: null,
     art: null,
     firma: null,
     funktion: null,

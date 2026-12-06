@@ -8,7 +8,8 @@ import {
   type ViewConfig,
   type ViewType,
 } from '@team-app/shared';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import type { FieldDto } from '@team-app/shared';
 import type { Db } from '../db/client.js';
 import { dbField, dbView, page } from '../db/schema.js';
 import { newId } from './ids.js';
@@ -95,6 +96,9 @@ export const MODULES: Record<
   kontakte: {
     title: 'Kontakte',
     fields: [
+      { key: 'bild', name: 'Bild', type: 'image' },
+      { key: 'vorname', name: 'Vorname', type: 'text' },
+      { key: 'nachname', name: 'Nachname', type: 'text' },
       {
         key: 'art',
         name: 'Art',
@@ -130,7 +134,7 @@ export const MODULES: Record<
       {
         name: 'Alle Kontakte',
         type: 'table',
-        sortKey: '',
+        sortKey: 'nachname',
         hiddenKeys: ['mobil', 'adresse', 'website'],
       },
     ],
@@ -217,7 +221,10 @@ export async function ensureModule(
   module: ModuleKey,
 ): Promise<string> {
   const existing = await find(db, workspaceId, module);
-  if (existing) return existing;
+  if (existing) {
+    await upgradeModule(db, existing, module);
+    return existing;
+  }
   const def = MODULES[module];
   // Zielmodule der Relationen zuerst (z. B. Kontakte vor Projekten).
   const targets = new Map<ModuleKey, string>();
@@ -282,9 +289,11 @@ export async function ensureModule(
           ...emptyConfig,
           ...v.config,
           groupBy: v.groupByKey ? (ids.get(v.groupByKey) ?? null) : null,
-          sorts: v.sortKey
-            ? [{ fieldId: ids.get(v.sortKey)!, dir: 'asc' }]
-            : [{ fieldId: ids.get('name')!, dir: 'asc' }],
+          // Danach immer nach Name (z. B. Firmen ohne Nachname).
+          sorts: [
+            ...(v.sortKey ? [{ fieldId: ids.get(v.sortKey)!, dir: 'asc' as const }] : []),
+            { fieldId: ids.get('name')!, dir: 'asc' as const },
+          ],
           hidden: (v.hiddenKeys ?? []).map((k) => ids.get(k)!).filter(Boolean),
           filters: v.topLevel
             ? [{ fieldId: ids.get('oberaufgabe')!, op: 'leer', value: null }]
@@ -302,4 +311,133 @@ export async function ensureModule(
     throw e;
   }
   return id;
+}
+
+/* --------------------- Nachträglich ergänzte feste Felder --------------------- */
+
+const upgraded = new Set<string>();
+
+/** Alle Modul-Datenbanken nachziehen (beim Start). */
+export async function upgradeModules(db: Db) {
+  const rows = await db
+    .select({ id: page.id, module: page.module })
+    .from(page)
+    .where(and(eq(page.kind, 'database'), isNotNull(page.module)));
+  for (const r of rows) {
+    if (r.module && r.module in MODULES) await upgradeModule(db, r.id, r.module as ModuleKey);
+  }
+}
+
+/**
+ * Feste Felder, die nach dem Anlegen eines Moduls dazugekommen sind (z. B. Vor- und
+ * Nachname bei Kontakten), in bestehenden Datenbanken ergänzen. Neue Felder kommen
+ * hinter ihren Vorgänger, in Ansichten mit eigener Reihenfolge ebenso.
+ */
+async function upgradeModule(db: Db, id: string, module: ModuleKey) {
+  if (upgraded.has(id)) return;
+  const def = MODULES[module];
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${id}))`);
+    const existing = await tx
+      .select({ id: dbField.id, key: dbField.key, position: dbField.position })
+      .from(dbField)
+      .where(eq(dbField.databaseId, id));
+    const byKey = new Map(existing.filter((f) => f.key).map((f) => [f.key!, f]));
+    const added: { key: string; id: string; after: string | undefined }[] = [];
+    let prevKey = 'name';
+    for (const f of def.fields) {
+      if (byKey.has(f.key)) {
+        prevKey = f.key;
+        continue;
+      }
+      // Relationen brauchen ein Gegenfeld; die gibt es nur beim Anlegen.
+      if (f.relation) continue;
+      const prevPos = byKey.get(prevKey)?.position ?? 0;
+      const later = existing.map((x) => x.position).filter((p) => p > prevPos);
+      const position = later.length ? (prevPos + Math.min(...later)) / 2 : prevPos + 1;
+      const row = { id: newId(), key: f.key, position };
+      await tx.insert(dbField).values({
+        id: row.id,
+        databaseId: id,
+        name: f.name,
+        type: f.type,
+        key: f.key,
+        options: f.options ?? {},
+        position,
+      });
+      existing.push(row);
+      byKey.set(f.key, row);
+      added.push({ key: f.key, id: row.id, after: byKey.get(prevKey)?.id });
+      prevKey = f.key;
+    }
+    if (added.length) {
+      const views = await tx
+        .select({ id: dbView.id, config: dbView.config })
+        .from(dbView)
+        .where(eq(dbView.databaseId, id));
+      for (const v of views) {
+        const config = v.config as ViewConfig;
+        if (!config.order?.length) continue;
+        const order = [...config.order];
+        for (const a of added) order.splice(a.after ? order.indexOf(a.after) + 1 : 0, 0, a.id);
+        await tx
+          .update(dbView)
+          .set({ config: { ...config, order } })
+          .where(eq(dbView.id, v.id));
+      }
+    }
+    if (module === 'kontakte' && added.some((a) => a.key === 'vorname')) {
+      await splitContactNames(tx as unknown as Db, id, byKey);
+    }
+  });
+  upgraded.add(id);
+}
+
+/**
+ * Bestehende Kontakte: Name einer Person in Vor- und Nachname aufteilen (letztes Wort
+ * = Nachname), bei Firmen den Namen ins Feld Firma übernehmen, wenn es leer ist.
+ * Der Name selbst bleibt unverändert.
+ */
+async function splitContactNames(db: Db, id: string, byKey: Map<string, { id: string }>) {
+  const f = (k: string) => byKey.get(k)?.id;
+  const [art, vorname, nachname, firma] = ['art', 'vorname', 'nachname', 'firma'].map(f);
+  if (!art || !vorname || !nachname || !firma) return;
+  const rows = await db
+    .select({ id: page.id, title: page.title, props: page.props })
+    .from(page)
+    .where(and(eq(page.parentId, id), eq(page.kind, 'row')));
+  for (const r of rows) {
+    const props = (r.props ?? {}) as Record<string, unknown>;
+    const title = r.title.trim();
+    if (!title || props[vorname] || props[nachname]) continue;
+    const set: Record<string, string> = {};
+    if (props[art] === 'person') {
+      const words = title.split(/\s+/);
+      const last = words.pop()!;
+      if (words.length) set[vorname] = words.join(' ');
+      set[nachname] = last;
+    } else if (props[art] === 'firma' && !props[firma]) {
+      set[firma] = title;
+    } else continue;
+    await db
+      .update(page)
+      .set({ props: sql`${page.props} || ${JSON.stringify(set)}::jsonb` })
+      .where(eq(page.id, r.id));
+  }
+}
+
+/**
+ * Kontakte: Anzeigename aus Vor- und Nachname, ohne beide die Firma. null, wenn die
+ * Datenbank keine Felder Vor-/Nachname hat.
+ */
+export function contactName(fields: FieldDto[], props: Record<string, unknown>): string | null {
+  const idOf = (k: string) => fields.find((x) => x.locked && x.key === k)?.id;
+  const v = idOf('vorname');
+  const n = idOf('nachname');
+  if (!v || !n) return null;
+  const str = (fid: string | undefined) => {
+    const x = fid ? props[fid] : undefined;
+    return typeof x === 'string' ? x.trim() : '';
+  };
+  return [str(v), str(n)].filter(Boolean).join(' ') || str(idOf('firma'));
 }

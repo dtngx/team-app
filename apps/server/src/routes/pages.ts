@@ -330,7 +330,10 @@ export const pageRoutes =
         .set({ ...input, updatedById: me.id, updatedAt: new Date() })
         .where(eq(page.id, request.params.id));
       const self = access.chain[0]!;
-      if (self.kind === 'row' && self.parentId) await events.changed(self.parentId, me.id);
+      if (self.kind === 'row' && self.parentId) {
+        await events.changed(self.parentId, me.id);
+        await events.changed(self.id, me.id);
+      }
       return { ok: true };
     });
 

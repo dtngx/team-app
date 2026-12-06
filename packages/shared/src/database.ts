@@ -18,6 +18,7 @@ export const fieldTypes = [
   'url',
   'email',
   'phone',
+  'image',
   'relation',
   'rollup',
   'formula',
@@ -233,6 +234,8 @@ export type CellDto =
   /** Erwähnungen: Personen und Seiten/Einträge gemischt. */
   | { t: 'mentions'; v: MentionRef[] }
   | { t: 'list'; v: string[] }
+  /** Bild: ID der Datei (Abruf über /api/files/ID). */
+  | { t: 'image'; v: string }
   | { t: 'error'; v: string }
   /** Verknüpfte Einträge vorhanden, aber ohne Leserecht auf die Zieldatenbank. */
   | { t: 'locked' }

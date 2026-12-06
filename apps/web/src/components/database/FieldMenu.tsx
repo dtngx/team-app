@@ -51,6 +51,7 @@ const TYPE_GROUPS: { label: string; types: FieldType[] }[] = [
       'url',
       'email',
       'phone',
+      'image',
     ],
   },
   { label: t.db.typeGroups.link, types: ['mention', 'relation', 'rollup', 'formula'] },
@@ -235,7 +236,7 @@ export function FieldMenu({
           {t.db.filterBy}
         </button>
       )}
-      {onHide && field.type !== 'title' && (
+      {onHide && (
         <button className="item" onClick={() => (onHide(), onClose())}>
           <EyeOff size={14} />
           {t.db.hide}

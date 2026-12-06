@@ -66,7 +66,7 @@ const VIEW_ICONS: Record<ViewType, typeof Table2> = {
   timeline: ChartNoAxesGantt,
 };
 const defaultWidth = (f: FieldDto) =>
-  f.type === 'title' ? 280 : f.type === 'checkbox' ? 110 : 180;
+  f.type === 'title' ? 280 : f.type === 'checkbox' ? 110 : f.type === 'image' ? 90 : 180;
 
 type Actions = ReturnType<typeof useDatabaseActions>;
 type Editing = { rowId: string; fieldId: string; el: HTMLElement };
@@ -159,12 +159,14 @@ function DatabaseBody({ d, wsId, editable }: { d: DatabaseDto; wsId: string; edi
       const { id: rowId } = await actions.createRow.mutateAsync({ title: '', values });
       if (open) openRow(rowId);
       else if (focusTitle) {
-        // Titel des neuen Eintrags gleich bearbeiten
+        // Erste beschreibbare Spalte des neuen Eintrags gleich bearbeiten (meist der Titel)
+        const first = fields.find((f) => inlineTypes.includes(f.type));
         requestAnimationFrame(() =>
           setTimeout(() => {
-            const el = document.querySelector<HTMLElement>(`[data-cell="${rowId}:title"]`);
-            const tf = d.fields.find((f) => f.type === 'title');
-            if (el && tf) setEditing({ rowId, fieldId: tf.id, el });
+            if (!first) return;
+            const key = first.type === 'title' ? 'title' : first.id;
+            const el = document.querySelector<HTMLElement>(`[data-cell="${rowId}:${key}"]`);
+            if (el) setEditing({ rowId, fieldId: first.id, el });
           }, 120),
         );
       }
@@ -585,12 +587,15 @@ function TableView(props: {
     setDropField(null);
     dragField.current = null;
     if (!from || from === targetId) return;
-    const ids = fields.map((f) => f.id).filter((id) => id !== from);
-    const at = ids.indexOf(targetId);
-    ids.splice(Math.max(1, at), 0, from);
+    const ids = fields.map((f) => f.id);
+    const to = ids.indexOf(targetId);
+    // Nach rechts gezogen: hinter das Ziel, nach links: davor.
+    const after = ids.indexOf(from) < to;
+    ids.splice(ids.indexOf(from), 1);
+    ids.splice(ids.indexOf(targetId) + (after ? 1 : 0), 0, from);
     // Ausgeblendete behalten ihren Platz am Ende.
     const rest = view.config.order.filter((id) => !ids.includes(id));
-    props.setConfig({ order: [...ids.slice(1), ...rest] });
+    props.setConfig({ order: [...ids, ...rest] });
   };
 
   const renderRow = (row: RowDto) => (
@@ -604,7 +609,7 @@ function TableView(props: {
           <MoreHorizontal size={14} />
         </button>
       </div>
-      {fields.map((f) => {
+      {fields.map((f, i) => {
         const cell = row.cells[f.id];
         const computed = computedTypes.includes(f.type);
         const isEditing = props.editing?.rowId === row.id && props.editing.fieldId === f.id;
@@ -622,13 +627,6 @@ function TableView(props: {
                 <span className={`title-text${row.title ? '' : ' placeholder'}`}>
                   {row.title || t.db.untitled}
                 </span>
-                <button
-                  className="open-btn"
-                  onClick={(e) => (e.stopPropagation(), props.openRow(row.id))}
-                >
-                  <Maximize2 size={12} />
-                  <span className="open-label">{t.db.open}</span>
-                </button>
               </>
             ) : f.type === 'checkbox' ? (
               <CheckboxCell
@@ -638,6 +636,16 @@ function TableView(props: {
               />
             ) : (
               <CellView field={f} cell={cell} wsId={props.wsId} />
+            )}
+            {/* Öffnen sitzt in der ersten Spalte, egal welches Feld dort steht. */}
+            {i === 0 && (
+              <button
+                className="open-btn"
+                onClick={(e) => (e.stopPropagation(), props.openRow(row.id))}
+              >
+                <Maximize2 size={12} />
+                <span className="open-label">{t.db.open}</span>
+              </button>
             )}
           </div>
         );
@@ -666,7 +674,7 @@ function TableView(props: {
               className={`th${dropField === f.id ? ' drop' : ''}`}
               style={{ width: width(f) }}
               data-field={f.id}
-              draggable={editable && f.type !== 'title'}
+              draggable={editable}
               onDragStart={() => (dragField.current = f.id)}
               onDragOver={(e) => {
                 if (!dragField.current) return;

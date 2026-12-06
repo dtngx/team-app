@@ -18,6 +18,7 @@ import {
   CircleChevronDown,
   Clock,
   Hash,
+  ImageIcon,
   Link as LinkIcon,
   List,
   Lock,
@@ -27,7 +28,9 @@ import {
   Sigma,
   SquareCheck,
   SquareFunction,
+  Trash2,
   Type,
+  Upload,
   User,
   UserPen,
   X,
@@ -43,6 +46,9 @@ import { avatarColor, initials } from '../../lib/workspace';
 import { Floating } from './Floating';
 import { matchOptions, MentionChip, MentionInput, MentionList, MentionText } from '../Mention';
 import { useMentionOptions } from '../../lib/mentions';
+import { errorText } from '../../lib/api';
+import { uploadFile } from '../../lib/pages';
+import { toast } from '../../lib/toast';
 
 export const FIELD_ICONS: Record<FieldType, LucideIcon> = {
   title: Type,
@@ -58,6 +64,7 @@ export const FIELD_ICONS: Record<FieldType, LucideIcon> = {
   url: LinkIcon,
   email: Mail,
   phone: Phone,
+  image: ImageIcon,
   relation: ArrowUpRight,
   rollup: Sigma,
   formula: SquareFunction,
@@ -191,6 +198,8 @@ export function CellView({
       );
     case 'list':
       return <span className="cell-list">{cell.v.join(', ')}</span>;
+    case 'image':
+      return <img className="cell-image" src={`/api/files/${cell.v}`} alt="" loading="lazy" />;
     case 'number':
       return <span className="num">{displayText(field, cell)}</span>;
     case 'text':
@@ -288,6 +297,7 @@ export const popoverTypes: FieldType[] = [
   'person',
   'relation',
   'mention',
+  'image',
 ];
 
 /* ------------------------------------------------------------------ */
@@ -776,6 +786,51 @@ function MentionEditor({ field, row, anchor, onClose, onChange }: EditorProps) {
   );
 }
 
+/** Bild: hochladen, ersetzen, entfernen. Die Datei gehört zum Eintrag. */
+function ImageEditor({ field, row, anchor, onClose, onChange }: EditorProps) {
+  const c = row.cells[field.id];
+  const current = c?.t === 'image' ? c.v : null;
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const pick = async (f: File | undefined) => {
+    if (!f) return;
+    if (!f.type.startsWith('image/')) return toast(t.db.imageOnly);
+    setBusy(true);
+    try {
+      const up = await uploadFile(row.id, f);
+      onChange(up.id);
+      onClose();
+    } catch (e) {
+      toast(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Floating anchor={anchor} onClose={onClose} width={240} className="menu-pop image-editor">
+      {current && <img className="image-editor-preview" src={`/api/files/${current}`} alt="" />}
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => void pick(e.target.files?.[0])}
+      />
+      <button className="item" disabled={busy} onClick={() => input.current?.click()}>
+        <Upload size={14} />
+        {current ? t.db.imageReplace : t.db.imageUpload}
+      </button>
+      {current && (
+        <button className="item danger" onClick={() => (onChange(null), onClose())}>
+          <Trash2 size={14} />
+          {t.db.imageRemove}
+        </button>
+      )}
+      <div className="pop-meta">{t.db.imageHint}</div>
+    </Floating>
+  );
+}
+
 export function CellEditor(props: EditorProps) {
   switch (props.field.type) {
     case 'date':
@@ -791,6 +846,8 @@ export function CellEditor(props: EditorProps) {
       return <PersonEditor {...props} />;
     case 'relation':
       return <RelationEditor {...props} />;
+    case 'image':
+      return <ImageEditor {...props} />;
     default:
       return <TextEditor {...props} />;
   }

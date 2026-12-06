@@ -26,7 +26,16 @@ import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { AppContext } from '../app.js';
 import type { Db } from '../db/client.js';
-import { dbField, dbView, membership, page, pageMention, user, workspace } from '../db/schema.js';
+import {
+  dbField,
+  dbView,
+  file,
+  membership,
+  page,
+  pageMention,
+  user,
+  workspace,
+} from '../db/schema.js';
 import { HttpError, type CurrentUser } from '../lib/access.js';
 import {
   collectMentionKeys,
@@ -39,7 +48,7 @@ import {
 import type { Events } from '../lib/events.js';
 import { resolveMentions, syncMentions, valueMentionKeys } from '../lib/mentions.js';
 import { newId } from '../lib/ids.js';
-import { ensureModule } from '../lib/modules.js';
+import { contactName, ensureModule } from '../lib/modules.js';
 import {
   databaseAccess,
   loadViewer,
@@ -274,7 +283,12 @@ export const databaseRoutes =
     /* -------------------------- Einträge -------------------------- */
 
     /** Werte prüfen; gibt zu setzende und zu entfernende Schlüssel zurück. */
-    const prepareValues = async (fields: FieldDto[], values: Record<string, unknown>) => {
+    /** rowId: Eintrag, zu dem hochgeladene Bilder gehören müssen. */
+    const prepareValues = async (
+      fields: FieldDto[],
+      values: Record<string, unknown>,
+      rowId?: string,
+    ) => {
       const set: Record<string, unknown> = {};
       const unset: string[] = [];
       for (const [fieldId, input] of Object.entries(values)) {
@@ -287,6 +301,16 @@ export const databaseRoutes =
           const ok = await existingRows(db, field.options.databaseId ?? '', ids);
           v = ids.filter((x) => ok.has(x));
           if (!(v as string[]).length) v = undefined;
+        }
+        if (field.type === 'image' && v !== undefined) {
+          // Nur Bilder, die zu diesem Eintrag hochgeladen wurden.
+          const [f] = rowId
+            ? await db
+                .select({ mime: file.mime })
+                .from(file)
+                .where(and(eq(file.id, v as string), eq(file.pageId, rowId)))
+            : [];
+          if (!f?.mime.startsWith('image/')) throw invalid('Bild nicht gefunden.');
         }
         if (field.type === 'person' && v !== undefined) {
           const ids = v as string[];
@@ -396,12 +420,14 @@ export const databaseRoutes =
         position = (row?.max ?? 0) + 1;
       }
       const rowId = newId();
+      // Kontakte: ohne eigenen Namen aus Vor-/Nachname bzw. Firma.
+      const title = input.title.trim() || contactName(fields, set) || '';
       await db.insert(page).values({
         id: rowId,
         workspaceId: access.chain[0]!.workspaceId,
         parentId: id,
         kind: 'row',
-        title: input.title.trim(),
+        title,
         position,
         props: set,
         createdById: me.id,
@@ -427,8 +453,21 @@ export const databaseRoutes =
       await requireRow(me, id, rowId);
       const input = updateRowInput.parse(request.body);
       const fields = await loadFields(db, id);
-      const { set, unset } = await prepareValues(fields, input.values ?? {});
-      const [before] = await db.select({ props: page.props }).from(page).where(eq(page.id, rowId));
+      const { set, unset } = await prepareValues(fields, input.values ?? {}, rowId);
+      const [before] = await db
+        .select({ props: page.props, title: page.title })
+        .from(page)
+        .where(eq(page.id, rowId));
+      const prev = before?.props ?? {};
+      const next = { ...prev, ...set };
+      for (const k of unset) delete next[k];
+      // Kontakte: Name folgt Vor-/Nachname, solange er nicht von Hand geändert wurde.
+      let title = input.title?.trim();
+      if (title === undefined) {
+        const was = contactName(fields, prev);
+        const now = contactName(fields, next);
+        if (now !== null && now !== was && (before?.title === was || !before?.title)) title = now;
+      }
       const keys = sql`array[${sql.join(
         unset.map((k) => sql`${k}`),
         sql`, `,
@@ -436,7 +475,7 @@ export const databaseRoutes =
       await db
         .update(page)
         .set({
-          ...(input.title !== undefined ? { title: input.title.trim() } : {}),
+          ...(title !== undefined ? { title } : {}),
           ...(input.icon !== undefined ? { icon: input.icon } : {}),
           ...(input.position !== undefined ? { position: input.position } : {}),
           props: unset.length
@@ -446,13 +485,11 @@ export const databaseRoutes =
           updatedById: me.id,
         })
         .where(eq(page.id, rowId));
-      const prev = before?.props ?? {};
-      const next = { ...prev, ...set };
-      for (const k of unset) delete next[k];
       const touched = await syncReverse(fields, rowId, prev, next);
       await syncFieldMentions(fields, rowId, [...Object.keys(set), ...unset], next, me.id);
-      // Titeländerung betrifft Relationen in anderen Datenbanken.
-      await publish([id, ...touched], me.id);
+      // Titeländerung betrifft Relationen in anderen Datenbanken; der Eintrag selbst
+      // für Kontakt-Blöcke, die ihn zeigen.
+      await publish([id, rowId, ...touched], me.id);
       return { ok: true };
     });
 
