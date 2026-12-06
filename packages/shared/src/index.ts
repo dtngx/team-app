@@ -304,3 +304,32 @@ export const snippetCreateInput = z.object({
 });
 
 export const snippetShareInput = z.object({ shared: z.boolean() });
+
+/* ---------------------- Blöcke im Seiteneditor ---------------------- */
+
+/** Vorschau einer Webseite für den Link-Block (vom Server abgerufen). */
+export type LinkPreviewDto = {
+  url: string;
+  title: string | null;
+  description: string | null;
+  /** Vorschaubild (og:image), absolute Adresse. */
+  image: string | null;
+  siteName: string | null;
+  /** Hostname ohne „www.“ */
+  host: string;
+};
+
+/** Kontakt-Eintrag für den Kontakt-Block. */
+export type ContactCardDto = {
+  id: string;
+  workspaceId: string;
+  name: string;
+  icon: string | null;
+  /** 'person' | 'firma' | null */
+  art: string | null;
+  firma: string | null;
+  funktion: string | null;
+  email: string | null;
+  telefon: string | null;
+  mobil: string | null;
+};

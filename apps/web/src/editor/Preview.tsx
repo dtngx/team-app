@@ -1,10 +1,12 @@
 import Highlight from '@tiptap/extension-highlight';
 import Image from '@tiptap/extension-image';
-import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { TaskItem } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Column, Columns } from './columns';
+import { TaskListProgress } from './tasklist';
+import { ContactCard, LinkCard, Video } from './embeds';
 import { Callout, FileAttachment, PageLink } from './extensions';
 
 /** Gespeicherten Stand nur anzeigen (Verlauf). */
@@ -16,13 +18,16 @@ export function Preview({ content }: { content: Record<string, unknown> }) {
       extensions: [
         StarterKit.configure({ link: { openOnClick: false } }),
         Highlight,
-        TaskList,
+        TaskListProgress,
         TaskItem.configure({ nested: true }),
         TableKit,
         Image,
         Callout,
         Columns,
         Column,
+        LinkCard,
+        ContactCard,
+        Video,
         PageLink,
         FileAttachment,
       ],

@@ -4,7 +4,7 @@ import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCaret from '@tiptap/extension-collaboration-caret';
 import Highlight from '@tiptap/extension-highlight';
 import Image from '@tiptap/extension-image';
-import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { TaskItem } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
 import { Placeholder } from '@tiptap/extensions';
 import { TextSelection } from '@tiptap/pm/state';
@@ -38,6 +38,8 @@ import { Mention, MentionSuggest } from './mention';
 import { SnippetSuggest } from './snippet';
 import { BlockHandle } from './BlockMenu';
 import { Column, Columns } from './columns';
+import { TaskListProgress } from './tasklist';
+import { ContactCard, LinkCard, Video } from './embeds';
 
 export type Peer = { clientId: number; name: string; color: string };
 export type CollabStatus = 'connecting' | 'connected' | 'disconnected';
@@ -127,13 +129,16 @@ const CollabEditor = forwardRef<EditorHandle, Props & { doc: Y.Doc; provider: Ho
             node.type.name === 'heading' ? t.wiki.placeholderHeading : t.wiki.placeholder,
         }),
         Highlight,
-        TaskList,
+        TaskListProgress,
         TaskItem.configure({ nested: true }),
         TableKit.configure({ table: { resizable: true } }),
         Image.configure({ inline: false, allowBase64: false }),
         Callout,
         Columns,
         Column,
+        LinkCard,
+        ContactCard.configure({ pageId: ctx.pageId }),
+        Video.configure({ ctx }),
         PageLink,
         FileAttachment,
         FileDrop.configure({ ctx }),
