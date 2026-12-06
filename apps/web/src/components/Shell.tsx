@@ -333,13 +333,6 @@ export function Shell() {
               <div className="crumb" ref={setCrumbEl} />
             )}
             <div className="tools" ref={setToolsEl} />
-            <button
-              className={`icon-btn search-btn${detail ? ' on-detail' : ''}`}
-              onClick={() => setPaletteOpen(true)}
-              aria-label={t.nav.search}
-            >
-              <Search />
-            </button>
           </header>
           <div className="content">
             <TopBarContext.Provider value={{ crumb: crumbEl, tools: toolsEl }}>
@@ -354,6 +347,7 @@ export function Shell() {
           moreOpen={sideOpen}
           onMore={() => setSideOpen((o) => !o)}
           onTab={() => setSideOpen(false)}
+          onSearch={() => setPaletteOpen(true)}
         />
       </div>
       {paletteOpen && (
