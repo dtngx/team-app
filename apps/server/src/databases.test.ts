@@ -444,6 +444,8 @@ describe('Module Projekte und Kontakte', () => {
     expect(vor.locked && nach.locked).toBe(true);
     // Standardansicht: nach Nachname, dann Name
     expect(d.views[0]!.config.sorts.map((s) => s.fieldId)).toEqual([nach.id, field(d, 'Name').id]);
+    // Name ist ausgeblendet, er wird automatisch gebildet
+    expect(d.views[0]!.config.hidden).toContain(field(d, 'Name').id);
 
     const a = await ok(
       send('POST', `/api/databases/${k.id}/rows`, users.anna, {
