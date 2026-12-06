@@ -11,6 +11,7 @@ import { createCollab } from './lib/collab.js';
 import { createEvents } from './lib/events.js';
 import { adminRoutes } from './routes/admin.js';
 import { commentRoutes } from './routes/comments.js';
+import { snippetRoutes } from './routes/snippets.js';
 import { mentionRoutes } from './routes/mentions.js';
 import { timeRoutes } from './routes/times.js';
 import { calendarRoutes } from './routes/calendar.js';
@@ -133,6 +134,7 @@ export async function buildApp(ctx: AppContext) {
   await app.register(fileRoutes(ctx, requireUser()), { prefix: '/api' });
   await app.register(databaseRoutes(ctx, requireUser(), events), { prefix: '/api' });
   await app.register(commentRoutes(ctx, requireUser()), { prefix: '/api' });
+  await app.register(snippetRoutes(ctx, requireUser()), { prefix: '/api' });
   await app.register(mentionRoutes(ctx, requireUser()), { prefix: '/api' });
   await app.register(timeRoutes(ctx, requireUser()), { prefix: '/api' });
   /* Outlook-Abgleich: alle 5 Minuten, außer in Tests */

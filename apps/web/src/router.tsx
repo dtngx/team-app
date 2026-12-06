@@ -103,6 +103,11 @@ const canvasListRoute = createRoute({
   path: '/w/$id/canvas',
   component: lazyRouteComponent(() => import('./pages/CanvasList'), 'CanvasListPage'),
 });
+const snippetsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/w/$id/snippets',
+  component: lazyRouteComponent(() => import('./pages/Snippets'), 'SnippetsPage'),
+});
 const inboxRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/eingang',
@@ -178,6 +183,7 @@ const routeTree = rootRoute.addChildren([
     roomsRoute,
     costsRoute,
     canvasListRoute,
+    snippetsRoute,
     trashRoute,
     membersRoute,
     wsSettingsRoute,

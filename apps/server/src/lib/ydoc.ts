@@ -3,7 +3,7 @@ import * as Y from 'yjs';
 /** Name des Fragments, das der Editor (Tiptap Collaboration) verwendet. */
 export const FRAGMENT = 'default';
 
-type PmNode = {
+export type PmNode = {
   type: string;
   attrs?: Record<string, unknown>;
   content?: PmNode[];
@@ -42,6 +42,40 @@ function childrenToJson(parent: Y.XmlFragment | Y.XmlElement): PmNode[] {
     }
   }
   return out;
+}
+
+/** ProseMirror-JSON in ein neues Yjs-Dokument schreiben (wie y-prosemirror, z. B. für Snippets). */
+export function jsonToYdoc(json: PmNode): Y.Doc {
+  const doc = new Y.Doc();
+  const fragment = doc.getXmlFragment(FRAGMENT);
+  const build = (nodes: PmNode[]): (Y.XmlElement | Y.XmlText)[] => {
+    const out: (Y.XmlElement | Y.XmlText)[] = [];
+    let text: Y.XmlText | null = null;
+    let len = 0;
+    for (const n of nodes) {
+      if (n.type === 'text') {
+        if (!text) {
+          text = new Y.XmlText();
+          out.push(text);
+          len = 0;
+        }
+        const attrs = Object.fromEntries((n.marks ?? []).map((m) => [m.type, m.attrs ?? {}]));
+        text.insert(len, n.text ?? '', attrs);
+        len += (n.text ?? '').length;
+        continue;
+      }
+      text = null;
+      const el = new Y.XmlElement(n.type);
+      for (const [k, v] of Object.entries(n.attrs ?? {})) {
+        if (v !== null && v !== undefined) el.setAttribute(k, v as string);
+      }
+      el.insert(0, build(n.content ?? []));
+      out.push(el);
+    }
+    return out;
+  };
+  fragment.insert(0, build(json.content ?? []));
+  return doc;
 }
 
 const BLOCKS = new Set([

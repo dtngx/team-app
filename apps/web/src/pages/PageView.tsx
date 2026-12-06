@@ -12,12 +12,14 @@ import { Comments } from '../components/Comments';
 import { HistoryPanel } from '../components/HistoryPanel';
 import { Menu } from '../components/PageTree';
 import { ShareDialog } from '../components/ShareDialog';
+import { SnippetBadge } from '../components/Snippets';
 import { useTopBar } from '../components/Shell';
 import { PageEditor, type CollabStatus, type EditorHandle, type Peer } from '../editor/Editor';
 import { t } from '../i18n';
 import { ApiError } from '../lib/api';
 import { keys, uploadFile, usePage, usePageActions } from '../lib/pages';
 import { useMe } from '../lib/queries';
+import { useShareSnippet } from '../lib/snippets';
 import { ago } from '../lib/time';
 import { toast } from '../lib/toast';
 import { avatarColor, initials } from '../lib/workspace';
@@ -88,6 +90,17 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
   const isDatabase = page.kind === 'database';
   const isRow = page.kind === 'row';
   const isCanvas = page.kind === 'canvas';
+  const isSnippet = page.kind === 'snippet';
+  const shareSnippet = useShareSnippet();
+  const toggleSnippetShare = () =>
+    shareSnippet.mutate(
+      { id: page.id, shared: page.private },
+      {
+        onSuccess: () =>
+          toast(page.private ? t.snippets.nowShared : t.snippets.nowPrivate, undefined, 2500),
+        onError: (e) => toast(e.message),
+      },
+    );
 
   // Titel verzögert speichern
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -121,9 +134,11 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
     await actions.remove.mutateAsync(page.id);
     toast(t.wiki.trashed, { label: t.wiki.undo, run: () => actions.restore.mutateAsync(page.id) });
     await navigate(
-      page.parentId
-        ? { to: '/w/$id/seite/$pageId', params: { id: wsId, pageId: page.parentId } }
-        : { to: '/' },
+      isSnippet
+        ? { to: '/w/$id/snippets', params: { id: wsId } }
+        : page.parentId
+          ? { to: '/w/$id/seite/$pageId', params: { id: wsId, pageId: page.parentId } }
+          : { to: '/' },
     );
   };
 
@@ -140,6 +155,14 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
         createPortal(
           <>
             <span className="crumb-ws">{page.workspaceName}</span>
+            {isSnippet && (
+              <span>
+                {' / '}
+                <Link to="/w/$id/snippets" params={{ id: page.workspaceId }}>
+                  {t.nav.snippets}
+                </Link>
+              </span>
+            )}
             {page.crumbs.map((c) => (
               <span key={c.id}>
                 {' / '}
@@ -173,14 +196,27 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
                 </span>
               ))}
             </span>
-            <button className="btn ghost sm" onClick={() => setShare(true)}>
-              {page.restricted || page.private ? (
-                <Lock size={14} />
-              ) : page.shared ? (
-                <Users size={14} />
-              ) : null}
-              {t.wiki.share}
-            </button>
+            {isSnippet ? (
+              editable && (
+                <button
+                  className="btn ghost sm"
+                  onClick={toggleSnippetShare}
+                  disabled={shareSnippet.isPending}
+                >
+                  {page.private ? <Users size={14} /> : <Lock size={14} />}
+                  {page.private ? t.snippets.share : t.snippets.unshare}
+                </button>
+              )
+            ) : (
+              <button className="btn ghost sm" onClick={() => setShare(true)}>
+                {page.restricted || page.private ? (
+                  <Lock size={14} />
+                ) : page.shared ? (
+                  <Users size={14} />
+                ) : null}
+                {t.wiki.share}
+              </button>
+            )}
             {!isDatabase && !isCanvas && (
               <button
                 className="icon-btn"
@@ -291,7 +327,8 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
               autoFocus={editable && !page.title}
             />
             <div className="page-meta">
-              {page.private && (
+              {isSnippet && <SnippetBadge shared={!page.private} />}
+              {page.private && !isSnippet && (
                 <span className="badge">
                   <Lock size={12} /> {t.wiki.privateHint}
                 </span>
@@ -354,8 +391,8 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
               onPeers={setPeers}
             />
           )}
-          <Backlinks pageId={page.id} />
-          {!isDatabase && !isCanvas && (
+          {!isSnippet && <Backlinks pageId={page.id} />}
+          {!isDatabase && !isCanvas && !isSnippet && (
             <Comments pageId={page.id} canComment={atLeast(page.level, 'comment')} />
           )}
         </article>

@@ -277,6 +277,7 @@ export const MentionInput = forwardRef<MentionInputHandle, InputProps>(function 
       <textarea
         {...rest}
         ref={ref}
+        data-snippets=""
         value={text}
         onChange={(e) => {
           update(e.target.value);

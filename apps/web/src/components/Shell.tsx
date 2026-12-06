@@ -14,6 +14,7 @@ import {
   Menu,
   Moon,
   PenTool,
+  TextQuote,
   Receipt,
   Search,
   Settings,
@@ -38,8 +39,10 @@ import { applyTheme, isDark } from '../lib/theme';
 import { avatarColor, initials, pickWorkspace, rememberWorkspace } from '../lib/workspace';
 import { useNotifications } from '../lib/comments';
 import { searchPages, usePageActions } from '../lib/pages';
+import { openSnippetDialog } from '../lib/snippets';
 import { PageTree } from './PageTree';
 import { Palette, type PaletteItem } from './Palette';
+import { SnippetAssist, SnippetDialogHost } from './Snippets';
 import { Toasts } from './Toasts';
 
 type WorkspaceCtx = { current?: MembershipDto; select: (id: string) => void };
@@ -127,6 +130,16 @@ export function Shell() {
     ];
     if (current) {
       items.push({ kind: t.palette.kindCommand, label: t.palette.newPage, run: newPage });
+      items.push({
+        kind: t.palette.kindCommand,
+        label: t.snippets.new,
+        run: () => openSnippetDialog({ workspaceId: current.id }),
+      });
+      items.push({
+        kind: t.palette.kindArea,
+        label: `${t.nav.snippets} · ${current.name}`,
+        run: () => navigate({ to: '/w/$id/snippets', params: { id: current.id } }),
+      });
       items.push({
         kind: t.palette.kindArea,
         label: `${t.nav.members} · ${current.name}`,
@@ -242,6 +255,12 @@ export function Shell() {
               {t.nav.canvas}
             </Link>
           )}
+          {current && (
+            <Link to="/w/$id/snippets" params={{ id: current.id }} className="nav">
+              <TextQuote />
+              {t.nav.snippets}
+            </Link>
+          )}
 
           {current && (
             <>
@@ -322,6 +341,8 @@ export function Shell() {
           onClose={() => setPaletteOpen(false)}
         />
       )}
+      <SnippetAssist />
+      <SnippetDialogHost />
       <Toasts />
     </WorkspaceContext.Provider>
   );
@@ -335,6 +356,7 @@ function crumbFor(pathname: string): { title: string; inWorkspace: boolean } | n
   if (pathname.endsWith('/raeume')) return { title: t.nav.rooms, inWorkspace: true };
   if (pathname.endsWith('/kosten')) return { title: t.nav.costs, inWorkspace: true };
   if (pathname.endsWith('/canvas')) return { title: t.nav.canvas, inWorkspace: true };
+  if (pathname.endsWith('/snippets')) return { title: t.nav.snippets, inWorkspace: true };
   if (pathname.endsWith('/papierkorb')) return { title: t.nav.trash, inWorkspace: true };
   if (pathname.endsWith('/mitglieder')) return { title: t.nav.members, inWorkspace: true };
   if (pathname.endsWith('/einstellungen')) return { title: t.nav.settings, inWorkspace: true };

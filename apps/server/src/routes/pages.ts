@@ -111,7 +111,13 @@ export const pageRoutes =
       // Einträge von Datenbanken erscheinen nicht im Baum.
       const pages: PageNodeDto[] = own.rows
         // Module (Projekte, Kontakte …) stehen unter „Module“, nicht im Baum.
-        .filter((r) => r.kind !== 'row' && !r.module && atLeast(levels.get(r.id)!.level, 'read'))
+        .filter(
+          (r) =>
+            r.kind !== 'row' &&
+            r.kind !== 'snippet' &&
+            !r.module &&
+            atLeast(levels.get(r.id)!.level, 'read'),
+        )
         .map((r) => toNode(r, levels.get(r.id)));
 
       // Geteilt: Seiten anderer Workspaces, freigegeben für diesen Workspace oder mich.
@@ -136,7 +142,13 @@ export const pageRoutes =
       const shared = other.rows
         .filter((r) => {
           const lv = otherLevels.get(r.id)!;
-          return r.kind !== 'row' && !r.module && atLeast(lv.level, 'read') && lv.owner !== me.id;
+          return (
+            r.kind !== 'row' &&
+            r.kind !== 'snippet' &&
+            !r.module &&
+            atLeast(lv.level, 'read') &&
+            lv.owner !== me.id
+          );
         })
         .map((r) => ({
           ...toNode(r, otherLevels.get(r.id)),
@@ -192,6 +204,9 @@ export const pageRoutes =
         }
         if (parent.chain[0]!.kind === 'canvas') {
           throw new HttpError(400, 'invalid_input', 'Ein Canvas hat keine Unterseiten.');
+        }
+        if (parent.chain[0]!.kind === 'snippet' || input.kind === 'snippet') {
+          throw new HttpError(400, 'invalid_input', 'Snippets haben keine Unterseiten.');
         }
         if (parent.chain[0]!.workspaceId !== input.workspaceId) {
           throw new HttpError(
@@ -343,6 +358,9 @@ export const pageRoutes =
         }
         if (target.chain[0]!.kind === 'canvas') {
           throw new HttpError(400, 'invalid_move', 'Ein Canvas hat keine Unterseiten.');
+        }
+        if (target.chain[0]!.kind === 'snippet' || self.kind === 'snippet') {
+          throw new HttpError(400, 'invalid_move', 'Snippets haben keine Unterseiten.');
         }
         if (target.chain[0]!.workspaceId !== self.workspaceId) {
           throw new HttpError(400, 'invalid_move', 'Seiten bleiben in ihrem Workspace.');
