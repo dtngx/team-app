@@ -474,6 +474,13 @@
   justify-content: space-between;
   gap: 12px;
 }
+/* Überschrift mit Knopf: Abstand an der Zeile, damit beide auf einer Linie stehen */
+.h2-row:has(> .h2) {
+  margin: 32px 0 10px;
+}
+.h2-row > .h2 {
+  margin: 0;
+}
 .recent {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -566,5 +573,40 @@
   }
   .top .tools .btn.ghost {
     padding: 0 6px;
+  }
+}
+
+/* Telefon: zuletzt bearbeitete Seiten als Liste statt Kacheln */
+@media (max-width: 760px) {
+  .recent {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    border: 1px solid var(--edge);
+    border-radius: var(--r-lg);
+    background: var(--s2);
+    overflow: hidden;
+  }
+  .recent-card {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 1px;
+    align-items: center;
+    min-height: 0;
+    padding: 11px 14px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .recent-card + .recent-card {
+    border-top: 1px solid var(--edge2);
+  }
+  .recent-card > :first-child {
+    grid-row: 1 / 3;
+  }
+  .recent-title {
+    -webkit-line-clamp: 1;
+  }
+  .recent-card:active {
+    background: var(--hover);
   }
 }

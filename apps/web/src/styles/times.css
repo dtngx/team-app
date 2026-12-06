@@ -392,6 +392,12 @@
   outline: none;
 }
 
+@media (max-width: 760px) {
+  td.tt-empty {
+    text-align: left !important;
+    padding-left: 16px !important;
+  }
+}
 @media (max-width: 720px) {
   .week-bar {
     flex-wrap: wrap;

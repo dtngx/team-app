@@ -103,9 +103,6 @@ a {
   padding: 28px max(4vw, 16px) 48px;
   max-width: 1040px;
 }
-.icon-btn.menu-btn {
-  display: none;
-}
 
 /* ---------- Seitenleiste ---------- */
 .ws-switch {
@@ -637,41 +634,269 @@ td .select {
   gap: 14px;
 }
 
-/* ---------- Telefon ---------- */
+/* ---------- Telefon: App-Ansicht mit Reiterleiste ---------- */
+.tabbar,
+.icon-btn.back-btn,
+.icon-btn.search-btn {
+  display: none;
+}
 @media (max-width: 760px) {
+  :root {
+    --tabbar-h: calc(54px + env(safe-area-inset-bottom));
+  }
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+  body {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button,
+  a,
+  .tb-item {
+    touch-action: manipulation;
+  }
   .app {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    height: 100dvh;
     padding: 0;
-  }
-  .side {
-    position: fixed;
-    inset: 0 auto 0 0;
-    width: 280px;
-    background: var(--s0);
-    z-index: 35;
-    transform: translateX(-100%);
-    transition: transform 0.2s;
-    border-right: 1px solid var(--edge);
-    padding-top: max(8px, env(safe-area-inset-top));
-  }
-  .side.open {
-    transform: none;
   }
   .main {
     border-radius: 0;
     border: 0;
   }
-  .icon-btn.menu-btn {
-    display: inline-grid;
-  }
   .top {
-    padding-left: max(8px, env(safe-area-inset-left));
-    padding-top: env(safe-area-inset-top);
-    height: calc(44px + env(safe-area-inset-top));
+    gap: 6px;
+    padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0
+      max(14px, env(safe-area-inset-left));
+    height: calc(48px + env(safe-area-inset-top));
+    background: var(--s1);
+  }
+  .top .crumb {
+    flex: 1;
+    font-size: 15px;
+  }
+  .top .tools {
+    margin-left: 0;
+  }
+  .icon-btn.back-btn {
+    display: inline-grid;
+    width: 32px;
+    height: 32px;
+    margin-left: -8px;
+    color: var(--c0);
+  }
+  .icon-btn.back-btn svg {
+    width: 22px;
+    height: 22px;
+  }
+  .icon-btn.search-btn {
+    display: inline-grid;
+    width: 36px;
+    height: 36px;
+    color: var(--c1);
+  }
+  .icon-btn.search-btn.on-detail {
+    display: none;
+  }
+  .icon-btn.search-btn svg {
+    width: 19px;
+    height: 19px;
+  }
+  .content {
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* „Mehr“: Seitenleiste als eigene Ansicht über dem Inhalt, Reiterleiste bleibt sichtbar. */
+  .side {
+    position: fixed;
+    inset: 0 0 var(--tabbar-h) 0;
+    width: auto;
+    z-index: 35;
+    gap: 0;
+    padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 12px
+      max(14px, env(safe-area-inset-left));
+    background: var(--s1);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(6px);
+    transition:
+      opacity 0.16s,
+      transform 0.16s,
+      visibility 0s 0.16s;
+    overscroll-behavior: contain;
+  }
+  .side.open {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition:
+      opacity 0.16s,
+      transform 0.16s;
+  }
+  .side .ws-switch {
+    padding: 10px 8px;
+    font-size: 16px;
+  }
+  .side .ws-switch .logo {
+    width: 28px;
+    height: 28px;
+    font-size: 13px;
+    border-radius: 7px;
+  }
+  .side .search {
+    height: 40px;
+    margin: 8px 0 6px;
+    font-size: 15px;
+  }
+  .side .search kbd,
+  .side .nav.tab-dup {
+    display: none;
+  }
+  .side .nav {
+    min-height: 44px;
+    gap: 12px;
+    font-size: 15px;
+  }
+  .side .nav svg {
+    width: 19px;
+    height: 19px;
+  }
+  .side .grp {
+    margin: 18px 8px 4px;
+    font: 500 11px var(--mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .side-foot {
+    margin-top: 16px;
+    padding: 12px 8px 0;
+  }
+  .side-foot .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  /* Reiterleiste */
+  .tabbar {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    height: var(--tabbar-h);
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border-top: 1px solid var(--edge);
+    background: color-mix(in oklch, var(--s1) 88%, transparent);
+    backdrop-filter: saturate(1.6) blur(18px);
+    -webkit-backdrop-filter: saturate(1.6) blur(18px);
+    position: relative;
+    z-index: 36;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .tb-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding-top: 2px;
+    color: var(--c3);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    transition: color 0.12s;
+  }
+  .tb-item svg {
+    width: 22px;
+    height: 22px;
+    stroke-width: 1.75;
+  }
+  .tb-item.on {
+    color: var(--c0);
+  }
+  .tb-item.on svg {
+    stroke-width: 2.1;
+  }
+  .tb-item:active {
+    color: var(--c1);
+  }
+  .tb-item[aria-disabled] {
+    color: var(--c4);
+  }
+  .tb-icon {
+    position: relative;
+    display: grid;
+  }
+  .tb-badge {
+    position: absolute;
+    top: -4px;
+    left: 14px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    border: 1.5px solid var(--s1);
+    box-sizing: content-box;
+    background: var(--accent);
+    color: #fff;
+    font: 600 10px/16px var(--mono);
+    text-align: center;
+  }
+
+  /* Dialoge als Blatt von unten, Suche oben über die ganze Breite */
+  .scrim:has(> .dialog) {
+    align-items: flex-end;
+    padding: 0;
+    background: rgb(0 0 0 / 0.32);
+  }
+  .scrim > .dialog {
+    width: 100%;
+    max-height: calc(100dvh - max(24px, env(safe-area-inset-top)) - 12px);
+    border-width: 1px 0 0;
+    border-radius: 14px 14px 0 0;
+    animation: sheet-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .scrim > .dialog .dialog-head {
+    padding-top: 14px;
+    position: relative;
+  }
+  .scrim > .dialog .dialog-head::before {
+    content: '';
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    width: 36px;
+    height: 4px;
+    margin-left: -18px;
+    border-radius: 2px;
+    background: var(--edge);
+  }
+  .scrim > .dialog .dialog-foot {
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .scrim:has(> .palette) {
+    padding: max(10px, env(safe-area-inset-top)) 10px 10px;
+  }
+
+  /* Seitenköpfe: Knopf neben dem Titel nicht zusammendrücken */
+  .h2-row > .btn {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0.6;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .side {
     transition: none;
+  }
+  .scrim > .dialog {
+    animation: none;
   }
 }

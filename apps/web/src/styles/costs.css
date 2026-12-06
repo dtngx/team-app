@@ -379,3 +379,70 @@
   margin: 14px 0 12px;
   max-width: 640px;
 }
+
+/* Telefon: Posten als Liste (Beschreibung und Betrag oben, Datum, Art und Zahler darunter) */
+@media (max-width: 760px) {
+  .ct-scroll:has(> .ct-table:not(.ct-report, .ct-keys)) {
+    overflow: hidden;
+  }
+  .ct-table:not(.ct-report, .ct-keys) {
+    min-width: 0;
+  }
+  .ct-table:not(.ct-report, .ct-keys) thead {
+    display: none;
+  }
+  .ct-table:not(.ct-report, .ct-keys) tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'note amount'
+      'meta paid'
+      'split split';
+    column-gap: 12px;
+    row-gap: 3px;
+    padding: 11px 14px 12px;
+    border-top: 1px solid var(--edge2);
+  }
+  .ct-table:not(.ct-report, .ct-keys) tr:first-child {
+    border-top: 0;
+  }
+  .ct-table:not(.ct-report, .ct-keys) td {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+  .ct-table:not(.ct-report, .ct-keys) .ct-note {
+    grid-area: note;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ct-table:not(.ct-report, .ct-keys) .ct-c-amount {
+    grid-area: amount;
+  }
+  .ct-table:not(.ct-report, .ct-keys) .ct-c-date {
+    grid-area: meta;
+    color: var(--c3);
+    font-size: 12.5px;
+  }
+  .ct-table:not(.ct-report, .ct-keys) .ct-c-cat {
+    grid-area: meta;
+    margin-left: 52px;
+    color: var(--c3);
+    font-size: 12.5px;
+  }
+  .ct-table:not(.ct-report, .ct-keys) .ct-c-paid {
+    grid-area: paid;
+    justify-self: end;
+    font-size: 12.5px;
+  }
+  .ct-table:not(.ct-report, .ct-keys) .ct-c-split {
+    grid-area: split;
+    margin-top: 6px;
+  }
+  .ct-table:not(.ct-report, .ct-keys) .ct-c-receipt {
+    display: none !important;
+  }
+}

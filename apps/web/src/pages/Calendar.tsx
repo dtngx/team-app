@@ -30,6 +30,7 @@ import {
   useCalendarActions,
   workdays,
 } from '../lib/calendar';
+import { usePhone } from '../lib/media';
 import { useMe } from '../lib/queries';
 import { addDays, fromIso, iso, isoWeek, monday, useMembers, useTimeProjects } from '../lib/times';
 import { toast } from '../lib/toast';
@@ -90,6 +91,7 @@ export function CalendarPage() {
   const [cursor, setCursor] = useState(() => startOfDay(new Date()));
   const [editing, setEditing] = useState<Editing>(null);
   const [feed, setFeed] = useState(false);
+  const phone = usePhone();
   useEffect(() => {
     document.title = `${t.calendar.title} · ${t.app.name}`;
     return () => void (document.title = t.app.name);
@@ -203,7 +205,22 @@ export function CalendarPage() {
         <Legend />
       </div>
 
-      {view === 'monat' && (
+      {view === 'monat' && phone && (
+        <MonthCompact
+          first={first}
+          weeks={days / 7}
+          month={monthStart(cursor).getMonth()}
+          bars={bars}
+          events={events}
+          selected={cursor}
+          onSelect={setCursor}
+          onOpen={openEvent}
+          onNew={(d) =>
+            setEditing({ type: 'event', start: at(d, 9), end: at(d, 10), allDay: false })
+          }
+        />
+      )}
+      {view === 'monat' && !phone && (
         <Month
           first={first}
           weeks={days / 7}
@@ -485,6 +502,120 @@ function Month({
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * Monat auf dem Telefon: kompaktes Raster mit Punkten, darunter die Termine des
+ * gewählten Tages als Liste (wie in nativen Kalender-Apps).
+ */
+function MonthCompact({
+  first,
+  weeks,
+  month,
+  bars,
+  events,
+  selected,
+  onSelect,
+  onOpen,
+  onNew,
+}: {
+  first: Date;
+  weeks: number;
+  month: number;
+  bars: Bar[];
+  events: EventDto[];
+  selected: Date;
+  onSelect: (d: Date) => void;
+  onOpen: (e: EventDto) => void;
+  onNew: (d: Date) => void;
+}) {
+  const today = iso(new Date());
+  const sel = iso(selected);
+  const timed = events.filter((e) => !isBar(e));
+  const barsOn = (d: Date) => bars.filter((b) => b.first <= d && b.last >= d);
+  const timedOn = (d: Date) =>
+    timed
+      .filter((e) => iso(new Date(e.start)) === iso(d))
+      .sort((a, b) => a.start.localeCompare(b.start));
+
+  const dayBars = barsOn(selected);
+  const dayEvents = timedOn(selected);
+
+  return (
+    <div className="calm">
+      <div className="calm-grid" role="grid">
+        {Array.from({ length: 7 }, (_, i) => (
+          <span key={`h${i}`} className={`calm-wd${i >= 5 ? ' we' : ''}`}>
+            {wd(addDays(first, i)).slice(0, 2)}
+          </span>
+        ))}
+        {Array.from({ length: weeks * 7 }, (_, i) => {
+          const d = addDays(first, i);
+          const k = iso(d);
+          const tones = [
+            ...barsOn(d).map((b) => b.cls.split(' ')[0]!),
+            ...timedOn(d).map(() => 'ev'),
+          ].slice(0, 3);
+          return (
+            <button
+              key={k}
+              role="gridcell"
+              aria-selected={k === sel}
+              className={`calm-day${d.getMonth() !== month ? ' out' : ''}${k === today ? ' today' : ''}${k === sel ? ' sel' : ''}`}
+              onClick={() => onSelect(startOfDay(d))}
+            >
+              <span className="calm-num">{d.getDate()}</span>
+              <span className="calm-dots">
+                {tones.map((c, j) => (
+                  <i key={j} className={c} />
+                ))}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="calm-agenda">
+        <div className="calm-agenda-h">
+          <b>{longFmt.format(selected)}</b>
+          <button className="icon-btn" title={t.calendar.newEvent} onClick={() => onNew(selected)}>
+            <Plus />
+          </button>
+        </div>
+        {dayBars.length === 0 && dayEvents.length === 0 && (
+          <p className="calm-empty">{t.calendar.noEvents}</p>
+        )}
+        {dayBars.map((b) => (
+          <button key={b.key} className="calm-item" disabled={!b.onOpen} onClick={b.onOpen}>
+            <span className="calm-time">{t.calendar.allDay}</span>
+            <i className={`calm-tone ${b.cls.split(' ')[0]}`} />
+            <span className="calm-text">
+              <b>{b.label}</b>
+              {b.sub && <small>{b.sub}</small>}
+            </span>
+          </button>
+        ))}
+        {dayEvents.map((e) => (
+          <button key={e.id} className="calm-item" onClick={() => onOpen(e)}>
+            <span className="calm-time">
+              {hhmm(new Date(e.start))}
+              <small>{hhmm(new Date(e.end))}</small>
+            </span>
+            <i className="calm-tone ev" />
+            <span className="calm-text">
+              <b>{e.title}</b>
+              {e.location && (
+                <small>
+                  <MapPin size={11} />
+                  {e.location}
+                </small>
+              )}
+            </span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
