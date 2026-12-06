@@ -103,9 +103,6 @@ a {
   padding: 28px max(4vw, 16px) 48px;
   max-width: 1040px;
 }
-.icon-btn.menu-btn {
-  display: none;
-}
 
 /* ---------- Seitenleiste ---------- */
 .ws-switch {
@@ -637,41 +634,329 @@ td .select {
   gap: 14px;
 }
 
-/* ---------- Telefon ---------- */
+/* ---------- Telefon: App-Ansicht mit schwebender Reiterleiste (iOS 27) ---------- */
+.tabbar,
+.icon-btn.back-btn {
+  display: none;
+}
 @media (max-width: 760px) {
+  :root {
+    /* Seitenrand auf dem Telefon: überall gleich */
+    --m: 16px;
+    --m-l: max(var(--m), env(safe-area-inset-left));
+    --m-r: max(var(--m), env(safe-area-inset-right));
+    /* Schwebende Leiste: Höhe, Abstand zum unteren Rand, freier Raum darunter im Inhalt */
+    --tb-h: 62px;
+    --tb-bottom: max(12px, calc(env(safe-area-inset-bottom) - 12px));
+    --tb-space: calc(var(--tb-h) + var(--tb-bottom) + 20px);
+    --glass: color-mix(in oklch, var(--s2) 72%, transparent);
+    --glass-edge: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.1));
+    --glass-shadow:
+      0 10px 30px -6px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.55)),
+      0 1px 3px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.4)),
+      inset 0 1px 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.08));
+  }
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+  body {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button,
+  a {
+    touch-action: manipulation;
+  }
   .app {
     grid-template-columns: minmax(0, 1fr);
+    height: 100dvh;
     padding: 0;
-  }
-  .side {
-    position: fixed;
-    inset: 0 auto 0 0;
-    width: 280px;
-    background: var(--s0);
-    z-index: 35;
-    transform: translateX(-100%);
-    transition: transform 0.2s;
-    border-right: 1px solid var(--edge);
-    padding-top: max(8px, env(safe-area-inset-top));
-  }
-  .side.open {
-    transform: none;
   }
   .main {
     border-radius: 0;
     border: 0;
   }
-  .icon-btn.menu-btn {
-    display: inline-grid;
-  }
   .top {
-    padding-left: max(8px, env(safe-area-inset-left));
-    padding-top: env(safe-area-inset-top);
-    height: calc(44px + env(safe-area-inset-top));
+    gap: 6px;
+    padding: env(safe-area-inset-top) var(--m-r) 0 var(--m-l);
+    height: calc(48px + env(safe-area-inset-top));
+    background: var(--s1);
+  }
+  .top .crumb {
+    flex: 1;
+    font-size: 15px;
+  }
+  .top .tools {
+    margin-left: 0;
+  }
+  .icon-btn.back-btn {
+    display: inline-grid;
+    width: 32px;
+    height: 32px;
+    margin-left: -8px;
+    color: var(--c0);
+  }
+  .icon-btn.back-btn svg {
+    width: 22px;
+    height: 22px;
+  }
+  /* Inhalt läuft unter der Leiste durch; unten bleibt Platz, damit nichts verdeckt wird. */
+  .content {
+    padding-bottom: var(--tb-space);
+    overscroll-behavior-y: contain;
+  }
+  .wrap {
+    padding-left: var(--m-l);
+    padding-right: var(--m-r);
+  }
+
+  /* „Mehr“: Seitenleiste als eigene Ansicht, Ränder wie der Inhalt */
+  .side {
+    position: fixed;
+    inset: 0;
+    width: auto;
+    z-index: 35;
+    gap: 0;
+    padding: max(12px, env(safe-area-inset-top)) var(--m-r) var(--tb-space) var(--m-l);
+    background: var(--s1);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(6px);
+    transition:
+      opacity 0.16s,
+      transform 0.16s,
+      visibility 0s 0.16s;
+    overscroll-behavior: contain;
+  }
+  .side.open {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition:
+      opacity 0.16s,
+      transform 0.16s;
+  }
+  /* Einträge mit Innenabstand 8 px: Text steht auf dem Seitenrand, Markierung ragt hinaus */
+  .side .ws-switch,
+  .side .nav,
+  .side .tree-row {
+    margin-left: -8px;
+    margin-right: -8px;
+    width: calc(100% + 16px);
+  }
+  .side .ws-switch {
+    padding: 10px 8px;
+    font-size: 16px;
+  }
+  .side .ws-switch .logo {
+    width: 28px;
+    height: 28px;
+    font-size: 13px;
+    border-radius: 7px;
+  }
+  .side .search {
+    height: 40px;
+    margin: 8px 0 6px;
+    font-size: 15px;
+  }
+  .side .search kbd,
+  .side .nav.tab-dup {
+    display: none;
+  }
+  .side .nav {
+    min-height: 44px;
+    gap: 12px;
+    font-size: 15px;
+  }
+  .side .nav svg {
+    width: 19px;
+    height: 19px;
+  }
+  .side .grp {
+    margin: 18px 0 4px;
+    font: 500 11px var(--mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .side-foot {
+    margin-top: 16px;
+    padding: 12px 0 0;
+  }
+  .side-foot .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  /* Schwebende Reiterleiste: Glas-Kapsel, daneben runder Suchknopf */
+  .tabbar {
+    position: fixed;
+    left: var(--m-l);
+    right: var(--m-r);
+    bottom: var(--tb-bottom);
+    z-index: 36;
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .tb-pill,
+  .tb-search {
+    pointer-events: auto;
+    background: var(--glass);
+    border: 1px solid var(--glass-edge);
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(20px) saturate(1.8);
+    -webkit-backdrop-filter: blur(20px) saturate(1.8);
+    transition:
+      height 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+      width 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .tb-pill {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    height: var(--tb-h);
+    padding: 4px;
+    border-radius: 999px;
+  }
+  .tb-search {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: var(--tb-h);
+    height: var(--tb-h);
+    border-radius: 50%;
+    color: var(--c0);
+  }
+  .tb-search svg {
+    width: 22px;
+    height: 22px;
+    stroke-width: 1.9;
+  }
+  .tb-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    border-radius: 999px;
+    color: var(--c1);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    transition:
+      background 0.15s,
+      color 0.15s;
+  }
+  .tb-item svg {
+    width: 22px;
+    height: 22px;
+    stroke-width: 1.75;
+  }
+  /* Aktiver Reiter: Glasfläche hinter Symbol und Text, Akzent wie im Rest der App */
+  .tb-item.on {
+    background: color-mix(in oklch, var(--c0) 8%, transparent);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .tb-item.on svg {
+    stroke-width: 2.1;
+  }
+  .tb-item:active {
+    background: color-mix(in oklch, var(--c0) 12%, transparent);
+  }
+  .tb-item[aria-disabled] {
+    color: var(--c4);
+  }
+  .tb-icon {
+    position: relative;
+    display: grid;
+  }
+  .tb-badge {
+    position: absolute;
+    top: -5px;
+    left: 13px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    box-sizing: border-box;
+    background: var(--red);
+    color: #fff;
+    font: 600 10px/16px var(--sans);
+    text-align: center;
+  }
+  /* Beim Scrollen nach unten: kompakt, nur Symbole */
+  .tabbar.min {
+    --tb-h: 48px;
+  }
+  .tabbar.min .tb-item > span:last-child {
+    display: none;
+  }
+  .tabbar.min .tb-item .tb-icon {
+    display: grid;
+  }
+
+  /* Dialoge als Blatt von unten, Suche oben über die ganze Breite */
+  .scrim:has(> .dialog) {
+    align-items: flex-end;
+    padding: 8px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+    background: rgb(0 0 0 / 0.32);
+  }
+  .scrim > .dialog {
+    width: 100%;
+    max-height: calc(100dvh - max(24px, env(safe-area-inset-top)) - 24px);
+    border-radius: 28px;
+    overflow: hidden;
+    animation: sheet-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .scrim > .dialog .dialog-head {
+    padding: 16px 12px 10px var(--m);
+    position: relative;
+  }
+  .scrim > .dialog .dialog-head::before {
+    content: '';
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    width: 36px;
+    height: 4px;
+    margin-left: -18px;
+    border-radius: 2px;
+    background: var(--edge);
+  }
+  .scrim > .dialog .dialog-body {
+    padding-left: var(--m);
+    padding-right: var(--m);
+  }
+  .scrim > .dialog .dialog-foot {
+    padding: 12px var(--m) 14px;
+  }
+  .scrim:has(> .palette) {
+    padding: max(10px, env(safe-area-inset-top)) 10px 10px;
+  }
+
+  /* Seitenköpfe: Knopf neben dem Titel nicht zusammendrücken */
+  .h2-row > .btn {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0.6;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .side {
     transition: none;
+  }
+  .scrim > .dialog {
+    animation: none;
   }
 }

@@ -251,6 +251,9 @@
   .rm-name b {
     white-space: normal;
     line-height: 1.25;
+    hyphens: auto;
+    -webkit-hyphens: auto;
+    text-overflow: clip;
   }
   .rm-plan {
     min-width: 720px;

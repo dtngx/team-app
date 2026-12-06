@@ -4,6 +4,7 @@ import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-route
 import {
   Calendar,
   CheckSquare,
+  ChevronLeft,
   ChevronsUpDown,
   Clock,
   DoorOpen,
@@ -11,7 +12,6 @@ import {
   Home,
   Inbox,
   LogOut,
-  Menu,
   Moon,
   PenTool,
   TextQuote,
@@ -43,6 +43,7 @@ import { openSnippetDialog } from '../lib/snippets';
 import { PageTree } from './PageTree';
 import { Palette, type PaletteItem } from './Palette';
 import { SnippetAssist, SnippetDialogHost } from './Snippets';
+import { TabBar } from './TabBar';
 import { Toasts } from './Toasts';
 
 type WorkspaceCtx = { current?: MembershipDto; select: (id: string) => void };
@@ -169,6 +170,8 @@ export function Shell() {
   }, [workspaces, current, me, dark]);
 
   const crumb = crumbFor(pathname);
+  // Einzelne Seite oder Eintrag: auf dem Telefon mit Zurück-Pfeil statt Reiter.
+  const detail = pathname.includes('/seite/');
   const { data: notes } = useNotifications();
   const unread = notes?.filter((n) => !n.read).length ?? 0;
 
@@ -204,11 +207,11 @@ export function Shell() {
             <kbd>Strg K</kbd>
           </button>
 
-          <Link to="/" className="nav" activeOptions={{ exact: true }}>
+          <Link to="/" className="nav tab-dup" activeOptions={{ exact: true }}>
             <Home />
             {t.nav.start}
           </Link>
-          <Link to="/eingang" className="nav">
+          <Link to="/eingang" className="nav tab-dup">
             <Inbox />
             {t.nav.inbox}
             {unread > 0 && <span className="nav-badge">{unread}</span>}
@@ -310,13 +313,17 @@ export function Shell() {
 
         <main className="main">
           <header className="top">
-            <button
-              className="icon-btn menu-btn"
-              onClick={() => setSideOpen((o) => !o)}
-              aria-label={t.nav.menu}
-            >
-              <Menu />
-            </button>
+            {detail && (
+              <button
+                className="icon-btn back-btn"
+                onClick={() =>
+                  window.history.length > 1 ? window.history.back() : void navigate({ to: '/' })
+                }
+                aria-label={t.nav.back}
+              >
+                <ChevronLeft />
+              </button>
+            )}
             {crumb ? (
               <div className="crumb">
                 {current && crumb.inWorkspace ? `${current.name} / ` : ''}
@@ -333,6 +340,15 @@ export function Shell() {
             </TopBarContext.Provider>
           </div>
         </main>
+        <TabBar
+          workspaceId={current?.id}
+          pathname={pathname}
+          unread={unread}
+          moreOpen={sideOpen}
+          onMore={() => setSideOpen((o) => !o)}
+          onTab={() => setSideOpen(false)}
+          onSearch={() => setPaletteOpen(true)}
+        />
       </div>
       {paletteOpen && (
         <Palette

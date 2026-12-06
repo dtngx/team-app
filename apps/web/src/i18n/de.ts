@@ -74,6 +74,9 @@ export const de = {
     themeLight: 'Hell',
     themeDark: 'Dunkel',
     menu: 'Menü',
+    more: 'Mehr',
+    tabs: 'Hauptbereiche',
+    back: 'Zurück',
     phase: (n: number) => `Phase ${n}`,
     noWorkspace: 'Kein Workspace',
   },
@@ -407,6 +410,7 @@ export const de = {
     newAbsence: 'Abwesenheit',
     more: (n: number) => `${n} weitere`,
     allDay: 'Ganztägig',
+    noEvents: 'Keine Termine an diesem Tag.',
     // Termin
     eventTitle: 'Titel',
     eventTitlePlaceholder: 'Neuer Termin',

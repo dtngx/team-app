@@ -945,3 +945,131 @@
     flex-wrap: wrap;
   }
 }
+
+/* Monat auf dem Telefon: Raster mit Punkten und Tagesliste */
+.calm-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: 2px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--edge);
+}
+.calm-wd {
+  padding: 4px 0 8px;
+  text-align: center;
+  font: 500 10.5px var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--c3);
+}
+.calm-wd.we {
+  color: var(--c4);
+}
+.calm-day {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  height: 46px;
+  padding-top: 3px;
+  color: var(--c0);
+  font-variant-numeric: tabular-nums;
+}
+.calm-day.out {
+  color: var(--c4);
+}
+.calm-num {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-size: 15px;
+}
+.calm-day.today .calm-num {
+  color: var(--accent);
+  font-weight: 600;
+}
+.calm-day.sel .calm-num {
+  background: var(--c0);
+  color: var(--s1);
+  font-weight: 600;
+}
+.calm-day.sel.today .calm-num {
+  background: var(--accent);
+  color: #fff;
+}
+.calm-dots {
+  display: flex;
+  gap: 3px;
+  height: 5px;
+}
+.calm-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+.calm-agenda-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 0 6px;
+  font-size: 15px;
+}
+.calm-agenda-h .icon-btn {
+  width: 34px;
+  height: 34px;
+}
+.calm-empty {
+  margin: 4px 0;
+  color: var(--c3);
+}
+.calm-item {
+  display: grid;
+  grid-template-columns: 62px 3px minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+  width: 100%;
+  padding: 10px 0;
+  text-align: left;
+  border-bottom: 1px solid var(--edge2);
+}
+.calm-item:disabled {
+  opacity: 1;
+}
+.calm-item:active:not(:disabled) {
+  background: var(--hover);
+}
+.calm-time {
+  display: grid;
+  align-content: start;
+  font: 500 12.5px var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--c1);
+}
+.calm-time small {
+  color: var(--c3);
+  font-size: 12px;
+}
+.calm-tone {
+  border-radius: 2px;
+  background: var(--tone);
+}
+.calm-text {
+  display: grid;
+  gap: 2px;
+}
+.calm-text b {
+  font-weight: 500;
+  color: var(--c0);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.calm-text small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--c3);
+  font-size: 12.5px;
+}

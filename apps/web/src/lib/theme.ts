@@ -14,6 +14,12 @@ export function applyTheme(theme: Theme) {
   const root = document.documentElement;
   if (theme === 'system') delete root.dataset.theme;
   else root.dataset.theme = theme;
+  // Statusleiste der installierten App an das gewählte Design anpassen.
+  for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    meta.dataset.auto ??= meta.content;
+    meta.content =
+      theme === 'system' ? meta.dataset.auto : theme === 'dark' ? '#121212' : '#fcfcfc';
+  }
   try {
     if (theme === 'system') localStorage.removeItem(KEY);
     else localStorage.setItem(KEY, theme);
