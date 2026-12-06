@@ -11,7 +11,7 @@ export const PUBLIC_URL = 'http://localhost:5173';
 
 /** Frische Test-Datenbank und App. TEST_DATABASE_URL zeigt auf eine leere Datenbank. */
 export async function setupTestApp(
-  overrides: Record<string, string> = {},
+  overrides: Record<string, string | undefined> = {},
   extra: { graphFetch?: typeof fetch } = {},
 ) {
   const env = loadEnv({

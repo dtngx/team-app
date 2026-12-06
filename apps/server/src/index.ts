@@ -4,6 +4,7 @@ import { bootstrap } from './bootstrap.js';
 import { createDb } from './db/client.js';
 import { runMigrations } from './db/migrate.js';
 import { loadEnv } from './env.js';
+import { ensureSetupCode } from './lib/setup.js';
 import { purgeTrash } from './lib/trash.js';
 
 const env = loadEnv();
@@ -17,6 +18,12 @@ const app = await buildApp({ env, db, auth });
 const inviteLink = await bootstrap(db, env);
 if (inviteLink) {
   app.log.warn(`Ersteinrichtung: Einladung für ${env.BOOTSTRAP_ADMIN_EMAIL} → ${inviteLink}`);
+}
+const setupCode = await ensureSetupCode(db);
+if (setupCode) {
+  const url = new URL('/einrichtung', env.PUBLIC_URL);
+  url.searchParams.set('code', setupCode);
+  app.log.warn(`Ersteinrichtung: ${url.href}  (Einrichtungscode ${setupCode})`);
 }
 
 // Papierkorb aufräumen: beim Start und alle 6 Stunden.

@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNull, or } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { invitation, membership, user, type InvitationGrant } from '../db/schema.js';
 import { audit } from './audit.js';
@@ -143,6 +143,92 @@ export async function ensureBootstrapInvitation(
     grants,
     instanceAdmin: true,
     expiresAt: expiry(),
+  });
+  return token;
+}
+
+/**
+ * Weitere Instanz-Admin-Person (z. B. Vertretung). Mit Konto: Rolle setzen;
+ * sonst Einladung (bestehende offene Einladung wird erweitert).
+ */
+export async function inviteInstanceAdmin(
+  db: Db,
+  input: { email: string; grants: InvitationGrant[]; invitedBy: string },
+): Promise<{ kind: 'member'; userId: string } | { kind: 'invitation'; token: string }> {
+  const email = normalize(input.email);
+  const [existing] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
+  if (existing) {
+    await db.transaction(async (tx) => {
+      await tx.update(user).set({ instanceRole: 'admin' }).where(eq(user.id, existing.id));
+      for (const g of input.grants) {
+        await tx
+          .insert(membership)
+          .values({ workspaceId: g.workspaceId, userId: existing.id, role: g.role })
+          .onConflictDoNothing();
+      }
+    });
+    await audit(db, {
+      actorId: input.invitedBy,
+      action: 'person_geaendert',
+      targetId: existing.id,
+      details: { instanceRole: 'admin' },
+    });
+    return { kind: 'member', userId: existing.id };
+  }
+  const open = await findOpenInvitation(db, email);
+  let token: string;
+  if (open) {
+    const ids = new Set(input.grants.map((g) => g.workspaceId));
+    const grants = [...open.grants.filter((g) => !ids.has(g.workspaceId)), ...input.grants];
+    await db
+      .update(invitation)
+      .set({ grants, instanceAdmin: true, expiresAt: expiry() })
+      .where(eq(invitation.id, open.id));
+    token = open.token;
+  } else {
+    await db
+      .delete(invitation)
+      .where(and(eq(invitation.email, email), isNull(invitation.acceptedAt)));
+    token = newToken();
+    await db.insert(invitation).values({
+      id: newId(),
+      token,
+      email,
+      grants: input.grants,
+      instanceAdmin: true,
+      invitedBy: input.invitedBy,
+      expiresAt: expiry(),
+    });
+  }
+  await audit(db, {
+    actorId: input.invitedBy,
+    action: 'eingeladen',
+    details: { email, instanceAdmin: true, grants: input.grants },
+  });
+  return { kind: 'invitation', token };
+}
+
+/**
+ * Ersteinrichtung: Einladung für die erste Admin-Person anlegen. Ältere offene
+ * Einladungen ohne einladende Person (frühere Versuche) werden verworfen.
+ */
+export async function createSetupInvitation(db: Db, email: string): Promise<string> {
+  await db
+    .delete(invitation)
+    .where(
+      and(
+        isNull(invitation.acceptedAt),
+        or(isNull(invitation.invitedBy), eq(invitation.email, normalize(email))),
+      ),
+    );
+  const token = newToken();
+  await db.insert(invitation).values({
+    id: newId(),
+    token,
+    email: normalize(email),
+    grants: [],
+    instanceAdmin: true,
+    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
   });
   return token;
 }

@@ -36,6 +36,8 @@ export const user = pgTable('user', {
   instanceRole: text().notNull().default('user'),
   /** Gesperrte Personen können sich nicht mehr anmelden. */
   disabledAt: timestamp({ withTimezone: true }),
+  /** Einführung für neue Personen abgeschlossen (User-Onboarding, folgt). */
+  onboardedAt: timestamp({ withTimezone: true }),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -107,6 +109,22 @@ export const twoFactor = pgTable(
   },
   (t) => [index().on(t.userId), index().on(t.secret)],
 );
+
+/* ------------------------------------------------------------------ */
+/* Instanz (eine Zeile mit id 'main')                                 */
+/* ------------------------------------------------------------------ */
+
+export const instance = pgTable('instance', {
+  id: text().primaryKey(),
+  /** Anzeigename der Installation, z. B. im Anmeldefenster. */
+  name: text().notNull().default('Team-App'),
+  /** Einmal-Code für die Ersteinrichtung; nur gültig, solange es kein Konto gibt. */
+  setupCode: text(),
+  /** Einrichtungsassistent abgeschlossen. */
+  setupCompletedAt: timestamp({ withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
 
 /* ------------------------------------------------------------------ */
 /* Workspaces, Mitgliedschaften, Einladungen                          */

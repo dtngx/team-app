@@ -11,7 +11,6 @@ x86-Prozessor; die Images laufen ohne Anpassung.
    - `PUBLIC_URL`: die Adresse, z. B. `https://team.keks-architekten.de`
    - `BETTER_AUTH_SECRET` und `POSTGRES_PASSWORD`: je eine zufällige Zeichenkette
      (z. B. per SSH `openssl rand -base64 32`)
-   - `BOOTSTRAP_ADMIN_EMAIL`: deine E-Mail-Adresse
    - Microsoft-Werte nach Abschnitt 3
 4. Ordner für hochgeladene Dateien anlegen und dem App-Benutzer (ID 1000) geben, per SSH:
    ```sh
@@ -67,14 +66,28 @@ Danach in der App im Workspace des Büros → _Einstellungen_ → **Mit Microsof
 
 Container Manager → _Projekt_ → _Erstellen_ → Pfad `docker/team-app` → vorhandene `compose.yaml` verwenden → _Weiter_ → _Fertig_.
 
-Im Protokoll des Containers `app` steht beim ersten Start:
+Im Protokoll des Containers `app` (Container Manager → _Container_ → `team-app-app-1` → _Protokoll_)
+steht beim ersten Start:
 
 ```
-Ersteinrichtung: Einladung für du@… → https://…/einladung/…
+Ersteinrichtung: https://…/einrichtung?code=K7PX-3MQA-W9TD  (Einrichtungscode K7PX-3MQA-W9TD)
 ```
 
-Diesen Link öffnen und das erste Konto anlegen (Microsoft oder Passwort mit 2FA).
-Danach unter _Verwaltung_ die weiteren Personen in ihre Workspaces einladen und eine Vertretung als Instanz-Admin festlegen.
+Diesen Link öffnen. Der Einrichtungsassistent führt durch:
+
+1. **Zugang**: Einrichtungscode (gilt nur, solange es noch kein Konto gibt)
+2. **Instanz**: Name; prüft, ob Adresse (`PUBLIC_URL`) und HTTPS stimmen
+3. **Admin-Konto**: E-Mail und Passwort, oder Microsoft 365 (falls in `.env` eingerichtet)
+4. **Sicherheit**: Zwei-Faktor-Anmeldung (Pflicht bei Passwort)
+5. **Workspaces**: KEKS ARCHITEKTEN, Invention Architekten, studio T, Büro E2 (vorbelegt, änderbar)
+6. **Vertretung** (optional): zweite Instanz-Admin-Person einladen
+7. **Microsoft 365** (optional): Status der Anmeldung, Outlook je Büro verbinden
+8. **Mitglieder** (optional): Personen einladen, Links kopieren und weitergeben
+9. **Fertig**: Zusammenfassung
+
+Der Assistent lässt sich später unter _Verwaltung_ → _Einrichtungsassistent_ erneut öffnen.
+Ohne HTTPS (erster Test über `http://<synology-ip>:3000`) muss `PUBLIC_URL` genau diese Adresse sein,
+sonst klappt die Anmeldung nicht.
 
 ## 5. HTTPS über den Reverse Proxy
 

@@ -1,6 +1,6 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { AuthLayout, MicrosoftLogo } from '../components/AuthLayout';
 import { t } from '../i18n';
 import { authClient } from '../lib/auth-client';
@@ -15,6 +15,9 @@ export function SignInPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState(urlError === 'not_invited' ? t.auth.notInvited : '');
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (config?.setupNeeded) void navigate({ to: '/einrichtung' });
+  }, [config?.setupNeeded, navigate]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
