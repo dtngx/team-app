@@ -120,6 +120,13 @@
       "when": 1796592918324,
       "tag": "0016_verlauf_wiederherstellung",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796593581021,
+      "tag": "0017_kontakte_name_ausblenden",
+      "breakpoints": true
     }
   ]
 }
