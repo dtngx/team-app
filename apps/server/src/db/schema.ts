@@ -306,6 +306,8 @@ export const pageVersion = pgTable(
       .$type<string[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
+    /** Gesichert vor dem Wiederherstellen der Version von diesem Zeitpunkt. */
+    restoredFrom: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [index().on(t.pageId, t.createdAt)],
