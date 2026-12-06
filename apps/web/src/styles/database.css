@@ -724,10 +724,6 @@ a.ref:hover {
 .choice-row.add .grip {
   cursor: default;
 }
-.grip-spacer {
-  width: 13px;
-  flex: none;
-}
 .choice-name {
   flex: 1;
   height: 28px;
@@ -1309,4 +1305,34 @@ a.ref:hover {
 }
 .subtask-add input::placeholder {
   color: var(--c3);
+}
+
+/* Bild-Feld: kleine runde Vorschau in Zellen, größere im Editor */
+.cell-image {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+  background: var(--s0);
+  outline: 1px solid var(--edge);
+  outline-offset: -1px;
+}
+.prop-value .cell-image {
+  width: 56px;
+  height: 56px;
+}
+.image-editor-preview {
+  display: block;
+  width: 96px;
+  height: 96px;
+  margin: 6px auto 8px;
+  border-radius: 50%;
+  object-fit: cover;
+  outline: 1px solid var(--edge);
+  outline-offset: -1px;
+}
+.image-editor .item.danger,
+.image-editor .item.danger svg {
+  color: var(--red);
 }

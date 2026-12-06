@@ -1,6 +1,7 @@
 import type { DatabaseDto, RefOptionDto, TrashItemDto } from '@team-app/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bootstrap } from './bootstrap.js';
+import { upgradeModules } from './lib/modules.js';
 import { PUBLIC_URL, registerWithTwoFactor, setupTestApp, type TestApp } from './test/helpers.js';
 
 let t: TestApp;
@@ -429,6 +430,120 @@ describe('Module Projekte und Kontakte', () => {
     expect((await get(`/api/workspaces/${W}/modules/projekte`, users.bob)).statusCode).toBe(404);
     expect((await get(`/api/databases/${p1.id}`, users.bob)).statusCode).toBe(404);
     expect((await get(`/api/workspaces/${W}/modules/unbekannt`, users.kevin)).statusCode).toBe(404);
+  });
+
+  it('Kontakte: Vor- und Nachname, Name daraus abgeleitet, gleiche Namen erlaubt', async () => {
+    const W = ws['KEKS ARCHITEKTEN'];
+    const k = (await get(`/api/workspaces/${W}/modules/kontakte`, users.kevin)).json() as {
+      id: string;
+    };
+    let d = await load(k.id);
+    const vor = field(d, 'Vorname');
+    const nach = field(d, 'Nachname');
+    const firma = field(d, 'Firma');
+    expect(vor.locked && nach.locked).toBe(true);
+    // Standardansicht: nach Nachname, dann Name
+    expect(d.views[0]!.config.sorts.map((s) => s.fieldId)).toEqual([nach.id, field(d, 'Name').id]);
+
+    const a = await ok(
+      send('POST', `/api/databases/${k.id}/rows`, users.anna, {
+        values: { [vor.id]: 'Hans', [nach.id]: 'Müller' },
+      }),
+      201,
+    );
+    // Zweimal Müller ist erlaubt
+    await ok(
+      send('POST', `/api/databases/${k.id}/rows`, users.anna, {
+        values: { [vor.id]: 'Hans', [nach.id]: 'Müller' },
+      }),
+      201,
+    );
+    const f = await ok(
+      send('POST', `/api/databases/${k.id}/rows`, users.anna, {
+        values: { [firma.id]: 'Müller Bau GmbH' },
+      }),
+      201,
+    );
+    d = await load(k.id);
+    expect(d.rows.filter((r) => r.title === 'Hans Müller')).toHaveLength(2);
+    expect(d.rows.find((r) => r.id === f.id)!.title).toBe('Müller Bau GmbH');
+
+    // Name folgt Vorname …
+    await ok(
+      send('PATCH', `/api/databases/${k.id}/rows/${a.id}`, users.anna, {
+        values: { [vor.id]: 'Johann' },
+      }),
+    );
+    d = await load(k.id);
+    expect(d.rows.find((r) => r.id === a.id)!.title).toBe('Johann Müller');
+    // … bis er von Hand geändert wird
+    await ok(
+      send('PATCH', `/api/databases/${k.id}/rows/${a.id}`, users.anna, { title: 'Dr. J. Müller' }),
+    );
+    await ok(
+      send('PATCH', `/api/databases/${k.id}/rows/${a.id}`, users.anna, {
+        values: { [vor.id]: 'Jo' },
+      }),
+    );
+    d = await load(k.id);
+    expect(d.rows.find((r) => r.id === a.id)!.title).toBe('Dr. J. Müller');
+  });
+
+  it('ergänzt Vor-/Nachname in bestehenden Kontakten und teilt Namen auf', async () => {
+    const W = ws['Invention Architekten'];
+    const k = (await get(`/api/workspaces/${W}/modules/kontakte`, users.bob)).json() as {
+      id: string;
+    };
+    let d = await load(k.id, users.bob);
+    const art = field(d, 'Art');
+    const name = field(d, 'Name');
+    const add = (title: string, a?: string) =>
+      ok(
+        send('POST', `/api/databases/${k.id}/rows`, users.bob, {
+          title,
+          values: a ? { [art.id]: a } : {},
+        }),
+        201,
+      );
+    await add('Anna Maria Schulz', 'person');
+    await add('Statik Plus GmbH', 'firma');
+    await add('Bauamt Nord');
+    // Stand vor dieser Änderung: ohne Vor-/Nachname, eigene Spaltenreihenfolge
+    const old = [field(d, 'Bild').id, field(d, 'Vorname').id, field(d, 'Nachname').id];
+    const order = d.fields.map((x) => x.id).filter((x) => !old.includes(x) && x !== name.id);
+    await ok(
+      send('PATCH', `/api/databases/${k.id}/views/${d.views[0]!.id}`, users.bob, {
+        config: { ...d.views[0]!.config, order },
+      }),
+    );
+    await t.sql`delete from db_field where id in ${t.sql(old)}`;
+
+    // Beim Start bzw. beim Öffnen des Moduls ergänzt
+    await upgradeModules(t.db);
+    d = await load(k.id, users.bob);
+    const vor = field(d, 'Vorname');
+    const nach = field(d, 'Nachname');
+    expect(vor.position).toBeLessThan(nach.position);
+    expect(nach.position).toBeLessThan(art.position);
+    // Neue Felder vorn in der eigenen Reihenfolge (Name war dort nicht aufgeführt)
+    expect(d.views[0]!.config.order.slice(0, 4)).toEqual([
+      field(d, 'Bild').id,
+      vor.id,
+      nach.id,
+      order[0],
+    ]);
+    expect(cell(d, 'Anna Maria Schulz', 'Vorname')).toEqual({ t: 'text', v: 'Anna Maria' });
+    expect(cell(d, 'Anna Maria Schulz', 'Nachname')).toEqual({ t: 'text', v: 'Schulz' });
+    expect(cell(d, 'Statik Plus GmbH', 'Firma')).toEqual({ t: 'text', v: 'Statik Plus GmbH' });
+    expect(cell(d, 'Bauamt Nord', 'Nachname')).toEqual({ t: 'empty' });
+    expect(d.rows.map((r) => r.title).sort()).toEqual([
+      'Anna Maria Schulz',
+      'Bauamt Nord',
+      'Statik Plus GmbH',
+    ]);
+    // Einmal reicht
+    d = await load(k.id, users.bob);
+    expect(d.fields.filter((x) => x.name === 'Vorname')).toHaveLength(1);
   });
 
   it('zeigt geteilte Projekte anderer Büros, ganz oder einzeln', async () => {

@@ -269,6 +269,8 @@ export function createComputer(
       case 'email':
       case 'phone':
         return typeof v === 'string' && v ? { t: 'text', v } : { t: 'empty' };
+      case 'image':
+        return typeof v === 'string' && v ? { t: 'image', v } : { t: 'empty' };
       case 'dateRange': {
         if (typeof v !== 'string' || !v) return { t: 'empty' };
         const [start, end] = v.split('/');
@@ -448,6 +450,10 @@ export function normalizeValue(field: FieldDto, input: unknown): unknown {
       const [start, end] = a! <= b! ? [a!, b!] : [b!, a!];
       return start === end ? start : `${start}/${end}`;
     }
+    case 'image':
+      if (typeof input !== 'string' || !/^[\w-]{1,64}$/.test(input))
+        throw bad(field, 'Bild erwartet.');
+      return input;
     case 'checkbox':
       if (typeof input !== 'boolean') throw bad(field, 'Ja/Nein erwartet.');
       return input || undefined;

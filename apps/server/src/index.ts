@@ -4,6 +4,7 @@ import { bootstrap } from './bootstrap.js';
 import { createDb } from './db/client.js';
 import { runMigrations } from './db/migrate.js';
 import { loadEnv } from './env.js';
+import { upgradeModules } from './lib/modules.js';
 import { ensureSetupCode } from './lib/setup.js';
 import { purgeTrash } from './lib/trash.js';
 
@@ -12,6 +13,8 @@ const { db, sql } = createDb(env.DATABASE_URL);
 
 // Datenbank immer auf den neuesten Stand bringen, bevor die App startet.
 await runMigrations(db);
+// Später ergänzte feste Felder der Module (z. B. Vor-/Nachname) nachziehen.
+await upgradeModules(db);
 const auth = createAuth(env, db);
 const app = await buildApp({ env, db, auth });
 

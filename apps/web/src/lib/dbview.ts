@@ -12,14 +12,16 @@ import {
   type ViewDto,
 } from '@team-app/shared';
 
-/** Felder in der Reihenfolge der Ansicht; Titel zuerst. */
+/**
+ * Felder in der Reihenfolge der Ansicht. Der Titel lässt sich wie jedes Feld
+ * verschieben; ohne eigene Reihenfolge steht er vorn.
+ */
 export function orderedFields(fields: FieldDto[], view: ViewDto) {
   const rank = new Map(view.config.order.map((id, i) => [id, i]));
+  const rankOf = (f: FieldDto) => rank.get(f.id) ?? (f.type === 'title' ? -1 : undefined);
   return [...fields].sort((a, b) => {
-    if (a.type === 'title') return -1;
-    if (b.type === 'title') return 1;
-    const ra = rank.get(a.id);
-    const rb = rank.get(b.id);
+    const ra = rankOf(a);
+    const rb = rankOf(b);
     if (ra !== undefined && rb !== undefined) return ra - rb;
     if (ra !== undefined) return -1;
     if (rb !== undefined) return 1;
@@ -29,7 +31,9 @@ export function orderedFields(fields: FieldDto[], view: ViewDto) {
 
 export function visibleFields(fields: FieldDto[], view: ViewDto) {
   const hidden = new Set(view.config.hidden);
-  return orderedFields(fields, view).filter((f) => f.type === 'title' || !hidden.has(f.id));
+  const shown = orderedFields(fields, view).filter((f) => !hidden.has(f.id));
+  // Mindestens eine Spalte bleibt sichtbar.
+  return shown.length ? shown : fields.filter((f) => f.type === 'title');
 }
 
 export const choicesOf = (f: FieldDto): Choice[] => f.options.choices ?? [];
@@ -73,6 +77,8 @@ export function opsFor(type: FieldType): FilterOp[] {
       return ['ist', 'vor', 'nach', 'leer', 'nichtLeer'];
     case 'checkbox':
       return ['angehakt', 'nichtAngehakt'];
+    case 'image':
+      return ['leer', 'nichtLeer'];
     case 'select':
     case 'multiSelect':
     case 'person':

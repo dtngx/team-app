@@ -15,7 +15,7 @@ import type { Db } from '../db/client.js';
 import { current, type Guard } from './types.js';
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-const CONTACT_KEYS = ['art', 'firma', 'funktion', 'email', 'telefon', 'mobil'] as const;
+const CONTACT_KEYS = ['art', 'firma', 'funktion', 'email', 'telefon', 'mobil', 'bild'] as const;
 
 /** Werte der festen Kontaktfelder (nach Schlüssel) für Einträge einer oder mehrerer Kontakt-Datenbanken. */
 async function contactCards(
@@ -63,6 +63,8 @@ async function contactCards(
       workspaceId: r.workspaceId,
       name: r.title || 'Ohne Namen',
       icon: r.icon,
+      databaseId: r.parentId,
+      image: pick('bild') && `/api/files/${pick('bild')}`,
       art: pick('art'),
       firma: pick('firma'),
       funktion: pick('funktion'),

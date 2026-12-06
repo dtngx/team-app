@@ -392,6 +392,10 @@ export type ContactCardDto = {
   workspaceId: string;
   name: string;
   icon: string | null;
+  /** Kontakt-Datenbank (für Live-Aktualisierung). */
+  databaseId: string | null;
+  /** Bild des Kontakts (URL) oder null. */
+  image: string | null;
   /** 'person' | 'firma' | null */
   art: string | null;
   firma: string | null;

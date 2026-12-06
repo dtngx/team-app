@@ -127,6 +127,46 @@ describe('Kontakt-Block', () => {
     expect(card).toMatchObject({ name: 'Jana Hartmann', email: 'jana@hartmann.test' });
   });
 
+  it('Kontaktbild: nur Bilder dieses Eintrags, auf der Karte als URL', async () => {
+    const card0 = (await get(`/api/contacts/${contact}`, users.kevin)).json() as ContactCardDto;
+    expect(card0.image).toBeNull();
+    const dbId = card0.databaseId!;
+    const d = (await get(`/api/databases/${dbId}`, users.kevin)).json() as DatabaseDto;
+    const bild = d.fields.find((x) => x.name === 'Bild')!;
+    expect(bild.type).toBe('image');
+    const boundary = '----teamapp';
+    const upload = (pageId: string, mime: string) =>
+      t.app.inject({
+        method: 'POST',
+        url: `/api/pages/${pageId}/files`,
+        headers: {
+          cookie: users.kevin,
+          origin: PUBLIC_URL,
+          'content-type': `multipart/form-data; boundary=${boundary}`,
+        },
+        payload: Buffer.concat([
+          Buffer.from(
+            `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="foto"\r\nContent-Type: ${mime}\r\n\r\n`,
+          ),
+          Buffer.from('bild'),
+          Buffer.from(`\r\n--${boundary}--\r\n`),
+        ]),
+      });
+    const set = (fileId: string) =>
+      send('PATCH', `/api/databases/${dbId}/rows/${contact}`, users.kevin, {
+        values: { [bild.id]: fileId },
+      });
+    // Datei einer anderen Seite oder kein Bild: abgelehnt
+    const other = (await upload(wiki, 'image/png')).json() as { id: string };
+    expect((await set(other.id)).statusCode).toBe(400);
+    const pdf = (await upload(contact, 'application/pdf')).json() as { id: string };
+    expect((await set(pdf.id)).statusCode).toBe(400);
+    const img = (await upload(contact, 'image/jpeg')).json() as { id: string; url: string };
+    expect((await set(img.id)).statusCode).toBe(200);
+    const card = (await get(`/api/contacts/${contact}`, users.kevin)).json() as ContactCardDto;
+    expect(card.image).toBe(img.url);
+  });
+
   it('zeigt fremden Workspaces nichts', async () => {
     expect((await get(`/api/contacts/${contact}`, users.bob)).statusCode).toBe(404);
     // Normale Seiten sind keine Kontakte.

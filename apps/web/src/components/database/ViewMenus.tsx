@@ -262,34 +262,28 @@ export function FieldsMenu({
         <div
           key={f.id}
           className={`item field-row${hidden.has(f.id) ? ' off' : ''}`}
-          draggable={f.type !== 'title'}
+          draggable
           onDragStart={() => (dragId.current = f.id)}
           onDragOver={(e) => e.preventDefault()}
           onDrop={() => {
             const ids = ordered.map((x) => x.id);
             const from = ids.indexOf(dragId.current ?? '');
             const to = ids.indexOf(f.id);
-            if (from < 1 || to < 1 || from === to) return;
+            if (from < 0 || to < 0 || from === to) return;
             ids.splice(to, 0, ids.splice(from, 1)[0]!);
-            setConfig({ order: ids.slice(1) });
+            setConfig({ order: ids });
           }}
         >
-          {f.type !== 'title' ? (
-            <GripVertical size={13} className="grip" />
-          ) : (
-            <span className="grip-spacer" />
-          )}
+          <GripVertical size={13} className="grip" />
           <FieldIcon type={f.type} />
           <span className="field-row-name">{f.name}</span>
-          {f.type !== 'title' && (
-            <button
-              className="icon-btn sm"
-              title={hidden.has(f.id) ? t.db.show : t.db.hide}
-              onClick={() => toggle(f.id)}
-            >
-              {hidden.has(f.id) ? <EyeOff /> : <Eye />}
-            </button>
-          )}
+          <button
+            className="icon-btn sm"
+            title={hidden.has(f.id) ? t.db.show : t.db.hide}
+            onClick={() => toggle(f.id)}
+          >
+            {hidden.has(f.id) ? <EyeOff /> : <Eye />}
+          </button>
         </div>
       ))}
       <hr />
