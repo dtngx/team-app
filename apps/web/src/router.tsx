@@ -9,7 +9,8 @@ import {
 } from '@tanstack/react-router';
 import { Shell } from './components/Shell';
 import { ApiError } from './lib/api';
-import { meQuery } from './lib/queries';
+import { configQuery, meQuery } from './lib/queries';
+import { SETUP_STEPS, SetupPage, type SetupSearch, type SetupStep } from './pages/Setup';
 import { AccountPage } from './pages/Account';
 import { AdminPage } from './pages/Admin';
 import { InboxPage } from './pages/Inbox';
@@ -36,7 +37,12 @@ async function loadMe() {
   try {
     return await queryClient.ensureQueryData(meQuery);
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) throw redirect({ to: '/anmelden' });
+    if (e instanceof ApiError && e.status === 401) {
+      // Noch kein Konto: zur Ersteinrichtung.
+      const config = await queryClient.ensureQueryData(configQuery).catch(() => null);
+      if (config?.setupNeeded) throw redirect({ to: '/einrichtung' });
+      throw redirect({ to: '/anmelden' });
+    }
     throw e;
   }
 }
@@ -60,6 +66,16 @@ const invitationRoute = createRoute({
   path: '/einladung/$token',
   component: InvitationPage,
 });
+const setupRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/einrichtung',
+  validateSearch: (s: Record<string, unknown>): SetupSearch => ({
+    code: typeof s.code === 'string' ? s.code : undefined,
+    schritt: SETUP_STEPS.includes(s.schritt as SetupStep) ? (s.schritt as SetupStep) : undefined,
+    outlook: typeof s.outlook === 'string' ? s.outlook : undefined,
+  }),
+  component: SetupPage,
+});
 const twoFactorSetupRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/konto/2fa',
@@ -72,6 +88,7 @@ const appRoute = createRoute({
   id: 'app',
   beforeLoad: async () => {
     const me = await loadMe();
+    if (me.setupPending) throw redirect({ to: '/einrichtung' });
     if (me.needsTwoFactorSetup) throw redirect({ to: '/konto/2fa' });
     return { me };
   },
@@ -170,6 +187,7 @@ const routeTree = rootRoute.addChildren([
   signInRoute,
   verifyRoute,
   invitationRoute,
+  setupRoute,
   twoFactorSetupRoute,
   appRoute.addChildren([
     startRoute,

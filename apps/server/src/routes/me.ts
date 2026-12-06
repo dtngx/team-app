@@ -2,7 +2,8 @@ import type { MeDto, WorkspaceKind, WorkspaceRole } from '@team-app/shared';
 import { asc, desc, eq } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { AppContext } from '../app.js';
-import { membership, workspace } from '../db/schema.js';
+import { membership, user, workspace } from '../db/schema.js';
+import { loadInstance } from '../lib/setup.js';
 import { current, type Guard } from './types.js';
 
 export const meRoutes =
@@ -23,7 +24,14 @@ export const meRoutes =
         .innerJoin(workspace, eq(workspace.id, membership.workspaceId))
         .where(eq(membership.userId, me.id))
         .orderBy(desc(workspace.kind), asc(workspace.name)); // Parteien zuerst
+      const inst = await loadInstance(db);
+      const [row] = await db
+        .select({ onboardedAt: user.onboardedAt })
+        .from(user)
+        .where(eq(user.id, me.id));
       return {
+        setupPending: me.instanceRole === 'admin' && !inst.setupCompletedAt,
+        needsOnboarding: !row?.onboardedAt,
         user: { id: me.id, name: me.name, email: me.email, image: me.image },
         instanceRole: me.instanceRole,
         needsTwoFactorSetup: me.needsTwoFactorSetup,

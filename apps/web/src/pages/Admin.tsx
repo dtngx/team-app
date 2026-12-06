@@ -27,8 +27,15 @@ export function AdminPage() {
   const [tab, setTab] = useState<Tab>('workspaces');
   return (
     <div className="wrap">
-      <h1 className="h1">{t.admin.title}</h1>
-      <p className="sub">{t.admin.sub}</p>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+        <div style={{ flex: 1 }}>
+          <h1 className="h1">{t.admin.title}</h1>
+          <p className="sub">{t.admin.sub}</p>
+        </div>
+        <Link className="btn" to="/einrichtung" search={{ schritt: 'workspaces' }}>
+          {t.setup.reopen}
+        </Link>
+      </div>
       <div className="tabs" role="tablist">
         {(
           [

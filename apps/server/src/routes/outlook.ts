@@ -6,6 +6,7 @@ import type { AppContext } from '../app.js';
 import { membership, outlookMailbox, outlookTenant, user, workspace } from '../db/schema.js';
 import { assertCanAdmin, HttpError } from '../lib/access.js';
 import { GraphError, type Outlook } from '../lib/outlook.js';
+import { loadInstance } from '../lib/setup.js';
 import { current, type Guard } from './types.js';
 
 type IdParams = { Params: { id: string } };
@@ -111,8 +112,14 @@ export const outlookRoutes =
       const q = callbackQuery.parse(request.query);
       const wsId = outlook.readState(q.state, me.id);
       if (!wsId) return reply.redirect('/?outlook=fehler');
+      // Während der Ersteinrichtung zurück in den Assistenten.
+      const inSetup = !(await loadInstance(db)).setupCompletedAt;
       const back = (result: string) =>
-        reply.redirect(`/w/${encodeURIComponent(wsId)}/einstellungen?outlook=${result}`);
+        reply.redirect(
+          inSetup
+            ? `/einrichtung?schritt=microsoft&outlook=${result}`
+            : `/w/${encodeURIComponent(wsId)}/einstellungen?outlook=${result}`,
+        );
       if (q.error || q.admin_consent !== 'True' || !q.tenant) return back('abgelehnt');
       try {
         await assertCanAdmin(db, me, wsId);

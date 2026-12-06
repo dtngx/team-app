@@ -50,6 +50,10 @@ export type MeDto = {
   hasPassword: boolean;
   twoFactorEnabled: boolean;
   workspaces: MembershipDto[];
+  /** Instanz-Admin und der Einrichtungsassistent ist noch nicht abgeschlossen. */
+  setupPending: boolean;
+  /** Einführung für neue Personen noch nicht gesehen (User-Onboarding, folgt). */
+  needsOnboarding: boolean;
 };
 export type MemberDto = {
   userId: string;
@@ -83,7 +87,70 @@ export type AuditDto = {
   workspace: string | null;
   details: Record<string, unknown> | null;
 };
-export type ConfigDto = { microsoft: boolean };
+export type ConfigDto = {
+  microsoft: boolean;
+  /** Anzeigename der Installation. */
+  instanceName: string;
+  /** Öffentliche Adresse laut Konfiguration (PUBLIC_URL). */
+  publicUrl: string;
+  /** Noch kein Konto vorhanden: Ersteinrichtung über /einrichtung. */
+  setupNeeded: boolean;
+};
+
+/* ------------------------------------------------------------------ */
+/* Ersteinrichtung                                                    */
+/* ------------------------------------------------------------------ */
+
+const setupCode = z.string().trim().min(1, 'Bitte den Einrichtungscode eingeben.').max(40);
+const instanceName = z.string().trim().min(1, 'Bitte einen Namen eingeben.').max(60);
+
+export const setupCodeInput = z.object({ code: setupCode });
+export const setupAdminInput = z.object({
+  code: setupCode,
+  instanceName,
+  name,
+  email: z.email('Bitte eine gültige E-Mail-Adresse eingeben.'),
+  /** Fehlt bei Anmeldung mit Microsoft. */
+  password: z.string().min(10, 'Mindestens 10 Zeichen.').max(128).optional(),
+});
+export const setupInstanceInput = z.object({ instanceName });
+export const setupWorkspacesInput = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.string().optional(),
+        name,
+        kind: z.enum(workspaceKinds),
+        /** Eigene Rolle im Workspace; null = nicht beitreten. */
+        join: z.enum(workspaceRoles).nullable(),
+      }),
+    )
+    .min(1, 'Mindestens ein Workspace.')
+    .max(20),
+});
+export const setupDeputyInput = z.object({
+  email: z.email('Bitte eine gültige E-Mail-Adresse eingeben.'),
+  workspaceIds: z.array(z.string()).max(20).default([]),
+});
+
+export type SetupWorkspaceDto = WorkspaceDto & {
+  role: WorkspaceRole | null;
+  members: number;
+  /** Nur Parteien: Outlook-Abgleich verbunden. */
+  outlookConnected: boolean;
+};
+export type SetupDto = {
+  instanceName: string;
+  publicUrl: string;
+  completed: boolean;
+  microsoft: boolean;
+  outlook: boolean;
+  workspaces: SetupWorkspaceDto[];
+  /** Offene Einladungen (ohne Instanz-Admins). */
+  invitations: number;
+  /** Weitere Instanz-Admins (Konten und offene Einladungen). */
+  deputies: { email: string; name: string | null; pending: boolean; link: string | null }[];
+};
 
 /* ------------------------------------------------------------------ */
 /* Wiki                                                               */

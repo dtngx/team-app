@@ -24,6 +24,9 @@ import { createOutlook, type Outlook } from './lib/outlook.js';
 import { databaseRoutes } from './routes/databases.js';
 import { fileRoutes } from './routes/files.js';
 import { invitationRoutes } from './routes/invitations.js';
+import { adminSetupRoutes, publicSetupRoutes } from './routes/setup.js';
+import { countUsers, loadInstance } from './lib/setup.js';
+import type { ConfigDto } from '@team-app/shared';
 import { meRoutes } from './routes/me.js';
 import { pageRoutes } from './routes/pages.js';
 import { workspaceRoutes } from './routes/workspaces.js';
@@ -115,11 +118,19 @@ export async function buildApp(ctx: AppContext) {
     return { ok: true };
   });
 
-  app.get('/api/config', async () => ({
-    microsoft: Boolean(env.MICROSOFT_CLIENT_ID && env.MICROSOFT_CLIENT_SECRET),
-  }));
+  app.get('/api/config', async (): Promise<ConfigDto> => {
+    const inst = await loadInstance(db);
+    return {
+      microsoft: Boolean(env.MICROSOFT_CLIENT_ID && env.MICROSOFT_CLIENT_SECRET),
+      instanceName: inst.name,
+      publicUrl: env.PUBLIC_URL,
+      setupNeeded: (await countUsers(db)) === 0,
+    };
+  });
 
   await app.register(invitationRoutes(ctx), { prefix: '/api/invitations' });
+  await app.register(publicSetupRoutes(ctx), { prefix: '/api/setup' });
+  await app.register(adminSetupRoutes(ctx, requireUser()), { prefix: '/api/admin/setup' });
   await app.register(meRoutes(ctx, requireUser({ allowMissingTwoFactor: true })), {
     prefix: '/api/me',
   });

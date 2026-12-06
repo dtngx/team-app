@@ -42,6 +42,7 @@ beforeAll(async () => {
   );
   const link = (await bootstrap(t.db, t.env))!;
   users.kevin = (await registerWithTwoFactor(t, link, 'Kevin')).cookie;
+  await send('POST', '/api/admin/setup/complete', users.kevin);
   const list = (await get('/api/workspaces', users.kevin)).json() as { id: string; name: string }[];
   for (const w of list) ws[w.name] = w.id;
   const invite = async (wsName: string, email: string, name: string) => {
