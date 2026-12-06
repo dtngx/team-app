@@ -113,13 +113,6 @@
       "when": 1796590477000,
       "tag": "0015_farben",
       "breakpoints": true
-    },
-    {
-      "idx": 16,
-      "version": "7",
-      "when": 1796593221591,
-      "tag": "0016_kontakte_name_ausblenden",
-      "breakpoints": true
     }
   ]
 }
