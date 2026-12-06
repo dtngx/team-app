@@ -23,7 +23,8 @@ import { useMe } from '../lib/queries';
 import { useShareSnippet } from '../lib/snippets';
 import { ago } from '../lib/time';
 import { toast } from '../lib/toast';
-import { avatarColor, initials } from '../lib/workspace';
+import { automaticColor } from '../lib/colors';
+import { initials } from '../lib/workspace';
 import { iconValue, PAGE_ICONS, PageIcon } from '../lib/icons';
 import { copyText } from '../lib/polyfills';
 
@@ -149,7 +150,7 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
     toast(t.wiki.linkCopied, undefined, 2000);
   };
 
-  const userColor = me ? avatarColor(me.user.id) : '#5b6b8c';
+  const userColor = me ? (me.user.color ?? automaticColor(me.user.id)) : '#5b6b8c';
 
   return (
     <>

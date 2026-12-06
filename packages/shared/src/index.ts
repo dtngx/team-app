@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { hexColor } from './colors';
 import type { MentionRef, MentionSource } from './mentions';
 
 /* Begriffe, die Server und Web-Oberfläche teilen. */
@@ -23,7 +24,13 @@ export const kindLabel: Record<WorkspaceKind, string> = {
 const name = z.string().trim().min(1, 'Bitte einen Namen eingeben.').max(80);
 
 export const createWorkspaceInput = z.object({ name, kind: z.enum(workspaceKinds) });
-export const updateWorkspaceInput = z.object({ name });
+export const updateWorkspaceInput = z.object({
+  name: name.optional(),
+  /** Leitfarbe (#rrggbb); null = Standard. */
+  accent: hexColor.nullable().optional(),
+});
+/** Eigene Einstellungen: Personenfarbe (#rrggbb); null = automatisch. */
+export const updateMeInput = z.object({ color: hexColor.nullable() });
 export const inviteInput = z.object({
   email: z.email('Bitte eine gültige E-Mail-Adresse eingeben.'),
   role: z.enum(workspaceRoles),
@@ -40,10 +47,23 @@ export const updateUserInput = z.object({
 
 /* Antworten der API */
 
-export type WorkspaceDto = { id: string; name: string; kind: WorkspaceKind };
+export type WorkspaceDto = {
+  id: string;
+  name: string;
+  kind: WorkspaceKind;
+  /** Leitfarbe (#rrggbb); null = Standard. */
+  accent?: string | null;
+};
 export type MembershipDto = WorkspaceDto & { role: WorkspaceRole };
 export type MeDto = {
-  user: { id: string; name: string; email: string; image: string | null };
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    image: string | null;
+    /** Selbst gewählte Personenfarbe; null = automatisch. */
+    color: string | null;
+  };
   instanceRole: InstanceRole;
   /** Lokales Konto ohne 2FA: muss erst eingerichtet werden. */
   needsTwoFactorSetup: boolean;
@@ -344,6 +364,7 @@ export * from './times';
 export * from './calendar';
 export * from './rooms';
 export * from './costs';
+export * from './colors';
 
 /* ------------------------- Snippets ------------------------- */
 

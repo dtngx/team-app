@@ -1,9 +1,15 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { contrast, personColor, personColorSuggestions, type MeDto } from '@team-app/shared';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { ColorPicker } from '../components/ColorPicker';
 import { t } from '../i18n';
+import { api, errorText } from '../lib/api';
 import { authClient } from '../lib/auth-client';
+import { automaticColor } from '../lib/colors';
 import { useMe } from '../lib/queries';
+import { toast } from '../lib/toast';
+import { initials } from '../lib/workspace';
 
 export function AccountPage() {
   const { data: me } = useMe();
@@ -64,6 +70,67 @@ export function AccountPage() {
           {msg}
         </p>
       )}
+      <PersonColorSection me={me} />
     </div>
+  );
+}
+
+/** Eigene Personenfarbe: Avatar, Erwähnungen, Kalender, Cursor. */
+function PersonColorSection({ me }: { me: MeDto }) {
+  const qc = useQueryClient();
+  const auto = automaticColor(me.user.id);
+  const save = useMutation({
+    mutationFn: (color: string | null) =>
+      api<{ color: string | null }>('/api/me', { method: 'PATCH', body: { color } }),
+    onSuccess: async () => {
+      toast(t.colors.saved);
+      await qc.invalidateQueries({ queryKey: ['me'] });
+    },
+    onError: (e) => toast(errorText(e)),
+  });
+  const onChange = useCallback((c: string | null) => save.mutate(c), [save.mutate]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <section className="set-sec">
+      <h2>{t.colors.personTitle}</h2>
+      <p>{t.colors.personIntro}</p>
+      <ColorPicker
+        value={me.user.color}
+        suggestions={personColorSuggestions}
+        defaultColor={auto}
+        defaultLabel={t.colors.personAuto}
+        adjust={personColor}
+        onChange={onChange}
+        preview={(draft) => {
+          const c = draft ? personColor(draft) : auto;
+          return (
+            <>
+              <div className="cp-line">
+                <span className="av" style={{ background: c }}>
+                  {initials(me.user.name)}
+                </span>
+                <span>{me.user.name}</span>
+              </div>
+              <div className="cp-line">
+                <span>{t.colors.mention}</span>
+                <span className="mention m-person">
+                  <span className="av xs" style={{ background: c }} aria-hidden>
+                    {initials(me.user.name)}
+                  </span>
+                  @{me.user.name}
+                </span>
+              </div>
+              <div className="cp-line">
+                <span className="cp-cursor" aria-hidden>
+                  <i style={{ background: c }} />
+                  <b style={{ background: c }}>{me.user.name.split(/\s+/)[0]}</b>
+                </span>
+              </div>
+              <span className="cp-ratio">{t.colors.initialsRatio(contrast(c, '#ffffff'))}</span>
+            </>
+          );
+        }}
+      />
+    </section>
   );
 }

@@ -35,6 +35,7 @@ import {
 import { t } from '../i18n';
 import { authClient } from '../lib/auth-client';
 import { useMe } from '../lib/queries';
+import { accentCss, usePersonColors, useWorkspaceAccent } from '../lib/colors';
 import { applyTheme, isDark } from '../lib/theme';
 import { avatarColor, initials, pickWorkspace, rememberWorkspace } from '../lib/workspace';
 import { useNotifications } from '../lib/comments';
@@ -72,6 +73,9 @@ export function Shell() {
   const routeWs = pathname.match(/^\/w\/([^/]+)/)?.[1];
   const current =
     workspaces.find((w) => w.id === (routeWs ?? selected)) ?? pickWorkspace(workspaces);
+
+  usePersonColors();
+  useWorkspaceAccent(current?.accent);
 
   const select = (id: string) => {
     setSelected(id);
@@ -186,7 +190,7 @@ export function Shell() {
               onClick={() => setWsMenu((o) => !o)}
               aria-expanded={wsMenu}
             >
-              <span className="logo">{current ? initials(current.name).slice(0, 1) : '–'}</span>
+              <WorkspaceLogo ws={current} />
               <span className="crumb" style={{ color: 'var(--c0)' }}>
                 {current?.name ?? t.nav.noWorkspace}
               </span>
@@ -381,6 +385,16 @@ function crumbFor(pathname: string): { title: string; inWorkspace: boolean } | n
   return { title: t.nav.start, inWorkspace: true };
 }
 
+/** Kürzel des Workspaces, in seiner Leitfarbe (sonst neutral). */
+export function WorkspaceLogo({ ws }: { ws?: MembershipDto }) {
+  const css = accentCss(ws?.accent);
+  return (
+    <span className="logo" style={css ? { background: css.solid, color: '#fff' } : undefined}>
+      {ws ? initials(ws.name).slice(0, 1) : '–'}
+    </span>
+  );
+}
+
 function WorkspaceMenu(props: {
   list: MembershipDto[];
   currentId?: string;
@@ -410,7 +424,7 @@ function WorkspaceMenu(props: {
           onClick={() => props.onSelect(w.id)}
           style={w.id === props.currentId ? { fontWeight: 600 } : undefined}
         >
-          <span className="logo">{initials(w.name).slice(0, 1)}</span>
+          <WorkspaceLogo ws={w} />
           {w.name}
           <small>{t.kinds[w.kind]}</small>
         </button>

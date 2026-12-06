@@ -1,12 +1,11 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Info, Plus } from 'lucide-react';
 import { PageIcon } from '../components/PageTree';
-import { useWorkspace } from '../components/Shell';
+import { useWorkspace, WorkspaceLogo } from '../components/Shell';
 import { t } from '../i18n';
 import { usePageActions, useRecent } from '../lib/pages';
 import { useMe } from '../lib/queries';
 import { ago } from '../lib/time';
-import { initials } from '../lib/workspace';
 
 export function StartPage() {
   const { data: me } = useMe();
@@ -66,7 +65,7 @@ export function StartPage() {
               onClick={() => select(w.id)}
               style={w.id === current?.id ? { borderColor: 'var(--accent)' } : undefined}
             >
-              <span className="logo">{initials(w.name).slice(0, 1)}</span>
+              <WorkspaceLogo ws={w} />
               <span>
                 {w.name}
                 <small>

@@ -52,6 +52,7 @@ export const workspaceRoutes =
           id: workspace.id,
           name: workspace.name,
           kind: workspace.kind,
+          accent: workspace.accent,
           role: membership.role,
           members: sql<number>`(select count(*)::int from membership m where m.workspace_id = ${workspace.id})`,
         })
@@ -66,6 +67,7 @@ export const workspaceRoutes =
         id: r.id,
         name: r.name,
         kind: r.kind as WorkspaceKind,
+        accent: r.accent,
         role: (r.role as WorkspaceRole | null) ?? null,
         members: r.members,
       }));
@@ -90,6 +92,7 @@ export const workspaceRoutes =
       const me = current(request);
       await assertCanAdmin(db, me, request.params.id);
       const input = updateWorkspaceInput.parse(request.body);
+      if (input.name === undefined && input.accent === undefined) return { ok: true };
       await db.update(workspace).set(input).where(eq(workspace.id, request.params.id));
       await audit(db, {
         actorId: me.id,
