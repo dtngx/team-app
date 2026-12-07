@@ -168,6 +168,154 @@
   }
 }
 
+/* ---------- Ordner, Favoriten ---------- */
+button.tree-link {
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.tree-rename {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin: -2px 0;
+  padding: 0 6px;
+  border: 1px solid color-mix(in oklch, var(--accent) 60%, transparent);
+  border-radius: var(--r-sm);
+  background: var(--s2);
+  color: var(--c0);
+  font: inherit;
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent) 14%, transparent);
+}
+.grp.grp-drop {
+  color: var(--accent);
+}
+.grp.grp-drop::after {
+  content: '';
+  display: block;
+  height: 2px;
+  margin-top: 3px;
+  background: var(--accent);
+  border-radius: 1px;
+}
+.grp-row.grp-drop {
+  flex-wrap: wrap;
+}
+.grp-row.grp-drop::after {
+  flex-basis: 100%;
+}
+.fav-drop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px dashed var(--edge);
+  border-radius: var(--r-md);
+  color: var(--c3);
+  font-size: 12.5px;
+}
+.fav-drop.on {
+  border-color: var(--accent);
+  background: var(--selected);
+  color: var(--c1);
+}
+.fav-row .tree-link {
+  padding-left: 24px;
+}
+.move-list {
+  display: grid;
+  gap: 1px;
+  margin-top: 10px;
+  max-height: min(52vh, 420px);
+  overflow: auto;
+  border: 1px solid var(--edge2);
+  border-radius: var(--r-md);
+  padding: 4px;
+}
+.move-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: var(--r-md);
+  text-align: left;
+  color: var(--c1);
+  min-width: 0;
+}
+.move-opt > svg {
+  color: var(--c3);
+  flex: none;
+}
+.move-opt:hover:not(:disabled) {
+  background: var(--hover);
+}
+.move-opt.on {
+  background: var(--selected);
+  color: var(--c0);
+  outline: 1px solid color-mix(in oklch, var(--accent) 45%, transparent);
+}
+.move-opt:disabled {
+  color: var(--c4);
+}
+
+.fav-toggle.on {
+  color: var(--accent);
+}
+.fav-toggle.on svg {
+  fill: currentColor;
+}
+.folder {
+  margin-top: 8px;
+}
+.folder-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+.folder-add .muted {
+  margin-right: 6px;
+}
+.folder-list {
+  display: grid;
+  border-top: 1px solid var(--edge2);
+}
+.folder-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--edge2);
+  color: var(--c1);
+  text-decoration: none;
+  min-width: 0;
+}
+.folder-item:hover {
+  background: var(--hover);
+  color: var(--c0);
+}
+.folder-item > svg {
+  color: var(--c3);
+  flex: none;
+}
+.folder-meta {
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--c3);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.folder-empty {
+  padding: 18px 0;
+  border-top: 1px solid var(--edge2);
+}
+
 /* ---------- Kopfzeile ---------- */
 .top .tools {
   align-items: center;
@@ -633,4 +781,15 @@
 }
 .confirm-text.muted {
   font-size: 13px;
+}
+@media (hover: none) {
+  /* Telefon: Favoriten ohne Lösen-Knopf (Stern in der Seite), Leiste ruhiger */
+  .fav-row .tree-actions {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .folder-add > .muted {
+    display: none;
+  }
 }

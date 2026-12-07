@@ -165,7 +165,7 @@ export const pageRoutes =
       const { rows, grants } = await loadWorkspacePages(db, [request.params.id]);
       const levels = resolveLevels(rows, grants, viewer);
       const visible = rows
-        .filter((r) => atLeast(levels.get(r.id)!.level, 'read'))
+        .filter((r) => r.kind !== 'folder' && atLeast(levels.get(r.id)!.level, 'read'))
         .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
         .slice(0, 8);
       const extra = visible.length

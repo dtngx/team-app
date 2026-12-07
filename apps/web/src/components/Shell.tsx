@@ -8,7 +8,7 @@ import {
   ChevronsUpDown,
   Clock,
   DoorOpen,
-  Folder,
+  Briefcase,
   Home,
   Inbox,
   LogOut,
@@ -227,7 +227,7 @@ export function Shell() {
           {current && (
             <>
               <Link to="/w/$id/projekte" params={{ id: current.id }} className="nav">
-                <Folder />
+                <Briefcase />
                 {t.nav.projects}
               </Link>
               <Link to="/w/$id/kontakte" params={{ id: current.id }} className="nav">

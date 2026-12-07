@@ -1,7 +1,17 @@
 import { atLeast, type PageDto, type SnippetScope } from '@team-app/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useNavigate, useParams } from '@tanstack/react-router';
-import { Clock, Eye, Link2, Lock, MoreHorizontal, Trash2, Users, WifiOff } from 'lucide-react';
+import {
+  Clock,
+  Eye,
+  Link2,
+  Lock,
+  MoreHorizontal,
+  Star,
+  Trash2,
+  Users,
+  WifiOff,
+} from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import '../styles/editor.css';
 import '../styles/blocks.css';
@@ -11,6 +21,7 @@ import { RowProperties } from '../components/database/RowProperties';
 import { Backlinks } from '../components/Backlinks';
 import { Comments } from '../components/Comments';
 import { MentionSourceProvider, type MentionSource } from '../components/TaskFromMention';
+import { FolderContents } from '../components/FolderContents';
 import { HistoryPanel } from '../components/HistoryPanel';
 import { Menu } from '../components/PageTree';
 import { ShareDialog } from '../components/ShareDialog';
@@ -19,7 +30,14 @@ import { useTopBar } from '../components/Shell';
 import { PageEditor, type CollabStatus, type EditorHandle, type Peer } from '../editor/Editor';
 import { t } from '../i18n';
 import { ApiError } from '../lib/api';
-import { keys, uploadFile, usePage, usePageActions } from '../lib/pages';
+import {
+  keys,
+  uploadFile,
+  useFavoriteActions,
+  useFavorites,
+  usePage,
+  usePageActions,
+} from '../lib/pages';
 import { useMe } from '../lib/queries';
 import { useShareSnippet } from '../lib/snippets';
 import { ago } from '../lib/time';
@@ -107,6 +125,24 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
         icon: page.icon,
         kind: page.kind,
       };
+  const isFolder = page.kind === 'folder';
+  const { data: favorites } = useFavorites();
+  const favActions = useFavoriteActions();
+  const isFavorite = favorites?.some((f) => f.pageId === page.id) ?? false;
+  const toggleFavorite = () =>
+    isFavorite
+      ? favActions.remove.mutate(page.id)
+      : favActions.add.mutate({
+          fav: {
+            pageId: page.id,
+            kind: page.kind,
+            module: page.module,
+            workspaceId: page.workspaceId,
+            workspaceName: page.workspaceName,
+            title,
+            icon: page.icon,
+          },
+        });
   const shareSnippet = useShareSnippet();
   // Snippet-Freigabe: persönlich = privat, Freigabe an die Instanz = Instanz, sonst Büro.
   const snippetScope: SnippetScope = page.private
@@ -236,7 +272,17 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
                 {t.wiki.share}
               </button>
             )}
-            {!isDatabase && !isCanvas && (
+            {!isSnippet && (
+              <button
+                className={`icon-btn fav-toggle${isFavorite ? ' on' : ''}`}
+                title={isFavorite ? t.favorites.remove : t.favorites.add}
+                aria-pressed={isFavorite}
+                onClick={toggleFavorite}
+              >
+                <Star />
+              </button>
+            )}
+            {!isDatabase && !isCanvas && !isFolder && (
               <button
                 className="icon-btn"
                 title={t.wiki.history}
@@ -368,7 +414,7 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
                 </span>
               )}
               <span>{t.wiki.edited(ago(page.updatedAt), page.updatedBy)}</span>
-              {!isDatabase && status.s !== 'connected' && !status.synced && (
+              {!isDatabase && !isFolder && status.s !== 'connected' && !status.synced && (
                 <span className="muted">{t.wiki.connecting}</span>
               )}
             </div>
@@ -401,6 +447,8 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
               </Suspense>
             ) : isDatabase ? (
               <DatabaseView id={page.id} wsId={wsId} editable={editable} />
+            ) : isFolder ? (
+              <FolderContents page={page} />
             ) : (
               <PageEditor
                 ref={editorRef}
@@ -411,8 +459,8 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
                 onPeers={setPeers}
               />
             )}
-            {!isSnippet && <Backlinks pageId={page.id} />}
-            {!isDatabase && !isCanvas && !isSnippet && (
+            {!isSnippet && !isFolder && <Backlinks pageId={page.id} />}
+            {!isDatabase && !isCanvas && !isSnippet && !isFolder && (
               <Comments pageId={page.id} canComment={atLeast(page.level, 'comment')} />
             )}
           </MentionSourceProvider>

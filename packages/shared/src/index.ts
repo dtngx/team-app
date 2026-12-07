@@ -203,8 +203,11 @@ export const createPageInput = z.object({
   private: z.boolean().default(false),
   title: pageTitle.default(''),
   icon: pageIcon.default(null),
-  /** 'database' legt eine Datenbank mit Namensfeld und Tabellenansicht an; 'canvas' eine Zeichenfläche. */
-  kind: z.enum(['page', 'database', 'canvas', 'snippet']).default('page'),
+  /**
+   * 'database' legt eine Datenbank mit Namensfeld und Tabellenansicht an; 'canvas' eine
+   * Zeichenfläche; 'folder' einen Ordner ohne eigenen Inhalt.
+   */
+  kind: z.enum(['page', 'database', 'canvas', 'snippet', 'folder']).default('page'),
 });
 export const updatePageInput = z.object({ title: pageTitle.optional(), icon: pageIcon.optional() });
 export const movePageInput = z.object({
@@ -223,7 +226,7 @@ export const updateAccessInput = z.object({
   grants: z.array(pageGrantInput).max(100),
 });
 
-export type PageKind = 'page' | 'database' | 'row' | 'canvas' | 'snippet';
+export type PageKind = 'page' | 'database' | 'row' | 'canvas' | 'snippet' | 'folder';
 export type PageNodeDto = {
   id: string;
   kind: PageKind;
@@ -245,6 +248,19 @@ export type PageTreeDto = {
   /** Seiten aus anderen Workspaces, die mit dir oder diesem Workspace geteilt sind. */
   shared: (PageNodeDto & { workspaceName: string })[];
 };
+/** Persönlicher Favorit (angeheftet) in der Seitenleiste. */
+export type FavoriteDto = {
+  pageId: string;
+  kind: PageKind;
+  /** Modul-Datenbank (Projekte, Kontakte …), sonst null. */
+  module: string | null;
+  workspaceId: string;
+  workspaceName: string;
+  title: string;
+  icon: string | null;
+  position: number;
+};
+export const favoriteInput = z.object({ position: z.number().finite().optional() });
 export type PageCrumbDto = { id: string; title: string; icon: string | null };
 export type PageDto = PageNodeDto & {
   workspaceName: string;

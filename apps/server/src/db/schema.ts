@@ -291,6 +291,22 @@ export const pagePermission = pgTable(
   ],
 );
 
+/** Persönliche Favoriten (angeheftete Seiten) in der Seitenleiste, je Person sortiert. */
+export const pageFavorite = pgTable(
+  'page_favorite',
+  {
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    pageId: text()
+      .notNull()
+      .references(() => page.id, { onDelete: 'cascade' }),
+    position: doublePrecision().notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.pageId] }), index().on(t.pageId)],
+);
+
 /** Gespeicherter Stand einer Seite (automatisch beim Bearbeiten). */
 export const pageVersion = pgTable(
   'page_version',

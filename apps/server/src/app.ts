@@ -30,6 +30,7 @@ import { rollOverTasks } from './lib/tasks.js';
 import type { ConfigDto } from '@team-app/shared';
 import { meRoutes } from './routes/me.js';
 import { pageRoutes } from './routes/pages.js';
+import { favoriteRoutes } from './routes/favorites.js';
 import { workspaceRoutes } from './routes/workspaces.js';
 
 declare module 'fastify' {
@@ -144,6 +145,7 @@ export async function buildApp(ctx: AppContext) {
   await app.register(fastifyWebsocket, { options: { maxPayload: 16 * 1024 * 1024 } });
   const events = createEvents(db);
   await app.register(pageRoutes(ctx, requireUser(), collab, events), { prefix: '/api' });
+  await app.register(favoriteRoutes(ctx, requireUser()), { prefix: '/api' });
   await app.register(fileRoutes(ctx, requireUser()), { prefix: '/api' });
   await app.register(databaseRoutes(ctx, requireUser(), events), { prefix: '/api' });
   await app.register(commentRoutes(ctx, requireUser()), { prefix: '/api' });
