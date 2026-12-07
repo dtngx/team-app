@@ -313,6 +313,7 @@ export const pageRoutes =
         createdAt: row!.createdAt.toISOString(),
         workspaceName: row!.workspaceName,
         createdBy: names.get(row!.createdById ?? '') ?? null,
+        createdById: row!.createdById ?? null,
         updatedBy: names.get(row!.updatedById ?? '') ?? null,
         crumbs,
       };
