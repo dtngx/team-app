@@ -846,3 +846,8 @@ button.tree-link {
     opacity: 0;
   }
 }
+
+/* Nur Ereignis-Hülle: darf das Layout nicht ändern (Canvas braucht flex: 1 im Artikel). */
+.locked-area {
+  display: contents;
+}
