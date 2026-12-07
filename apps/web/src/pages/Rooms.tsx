@@ -12,13 +12,14 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Dialog } from '../components/Dialog';
+import { ModeSwitch } from '../components/ModeSwitch';
 import { useWorkspace } from '../components/Shell';
 import { t } from '../i18n';
 import { errorText } from '../lib/api';
 import { hhmm, startOfDay, toIsoLocal } from '../lib/calendar';
 import { useMe } from '../lib/queries';
 import { useBookings, useResources, useRoomActions } from '../lib/rooms';
-import { addDays, fromIso, iso } from '../lib/times';
+import { addDays, fromIso, iso, isoWeek, monday } from '../lib/times';
 import { toast } from '../lib/toast';
 import { avatarColor, initials } from '../lib/workspace';
 
@@ -75,7 +76,7 @@ export function RoomsPage() {
   }, []);
 
   const tabs: { key: Tab; label: string; icon: LucideIcon }[] = [
-    { key: 'tag', label: t.rooms.day, icon: DoorOpen },
+    { key: 'tag', label: t.rooms.plan, icon: DoorOpen },
     { key: 'meine', label: t.rooms.mine, icon: List },
     ...(manages ? [{ key: 'verwalten' as Tab, label: t.rooms.manage, icon: Settings2 }] : []),
   ];
@@ -107,7 +108,7 @@ export function RoomsPage() {
           </button>
         </div>
       </div>
-      {active === 'tag' && <Day onEdit={setEditing} />}
+      {active === 'tag' && <Plan onEdit={setEditing} />}
       {active === 'meine' && <Mine onEdit={setEditing} />}
       {active === 'verwalten' && <Manage />}
       {editing && (
@@ -123,9 +124,125 @@ export function RoomsPage() {
 
 /* --------------------------------- Tag --------------------------------- */
 
-function Day({ onEdit }: { onEdit: (e: Editing) => void }) {
-  const { data: me } = useMe();
+type Mode = 'tag' | 'woche' | 'monat';
+const MODE_KEY = 'raeume-ansicht';
+const monthFmt = new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric' });
+const dmFmt = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit' });
+const wdFmt = new Intl.DateTimeFormat('de-DE', { weekday: 'short' });
+
+/** Belegung: Tag (Zeitstrahl), Woche oder Monat (Raster je Raum und Tag). */
+function Plan({ onEdit }: { onEdit: (e: Editing) => void }) {
+  const [mode, setModeState] = useState<Mode>(() => {
+    try {
+      const v = localStorage.getItem(MODE_KEY) as Mode | null;
+      return v && ['tag', 'woche', 'monat'].includes(v) ? v : 'tag';
+    } catch {
+      return 'tag';
+    }
+  });
+  const setMode = (m: Mode) => {
+    setModeState(m);
+    try {
+      localStorage.setItem(MODE_KEY, m);
+    } catch {
+      /* egal */
+    }
+  };
   const [day, setDay] = useState(() => startOfDay(new Date()));
+  const now = startOfDay(new Date());
+  const weekStart = monday(day);
+  const first = new Date(day.getFullYear(), day.getMonth(), 1);
+  const days =
+    mode === 'tag'
+      ? [day]
+      : mode === 'woche'
+        ? Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
+        : Array.from(
+            { length: new Date(day.getFullYear(), day.getMonth() + 1, 0).getDate() },
+            (_, i) => addDays(first, i),
+          );
+  const isCurrent =
+    days.some((d) => iso(d) === iso(now)) && (mode !== 'tag' || iso(day) === iso(now));
+  const move = (n: number) =>
+    setDay((d) =>
+      mode === 'tag'
+        ? addDays(d, n)
+        : mode === 'woche'
+          ? addDays(d, 7 * n)
+          : new Date(d.getFullYear(), d.getMonth() + n, 1),
+    );
+  const [prevT, nextT] =
+    mode === 'tag'
+      ? [t.rooms.prevDay, t.rooms.nextDay]
+      : mode === 'woche'
+        ? [t.rooms.prevWeek, t.rooms.nextWeek]
+        : [t.rooms.prevMonth, t.rooms.nextMonth];
+  const last = days[days.length - 1]!;
+
+  return (
+    <>
+      <div className="week-bar">
+        <div className="week-nav">
+          <button className="icon-btn" title={prevT} onClick={() => move(-1)}>
+            <ChevronLeft />
+          </button>
+          <button className="icon-btn" title={nextT} onClick={() => move(1)}>
+            <ChevronRight />
+          </button>
+          <span className="week-label">
+            {mode === 'tag' && <b>{dayFmt.format(day)}</b>}
+            {mode === 'woche' && (
+              <>
+                <b>{t.times.kw(isoWeek(weekStart))}</b>
+                <span>
+                  {dmFmt.format(weekStart)} – {dmFmt.format(last)} {last.getFullYear()}
+                </span>
+              </>
+            )}
+            {mode === 'monat' && <b>{monthFmt.format(first)}</b>}
+          </span>
+          {!isCurrent && (
+            <button className="btn ghost sm" onClick={() => setDay(now)}>
+              {mode === 'tag'
+                ? t.rooms.today
+                : mode === 'woche'
+                  ? t.times.thisWeek
+                  : t.times.thisMonth}
+            </button>
+          )}
+        </div>
+        <div className="report-tools">
+          {mode === 'tag' && (
+            <input
+              type="date"
+              className="input rm-date"
+              value={iso(day)}
+              aria-label={t.rooms.date}
+              onChange={(e) => e.target.value && setDay(fromIso(e.target.value))}
+            />
+          )}
+          <ModeSwitch mode={mode} onChange={setMode} />
+        </div>
+      </div>
+      {mode === 'tag' ? (
+        <Day day={day} onEdit={onEdit} />
+      ) : (
+        <Range
+          days={days}
+          dense={mode === 'monat'}
+          onEdit={onEdit}
+          onPick={(d) => {
+            setDay(d);
+            setMode('tag');
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function Day({ day, onEdit }: { day: Date; onEdit: (e: Editing) => void }) {
+  const { data: me } = useMe();
   const key = iso(day);
   const { data: resources = [] } = useResources();
   const { data: bookings = [] } = useBookings(key, key);
@@ -149,40 +266,6 @@ function Day({ onEdit }: { onEdit: (e: Editing) => void }) {
 
   return (
     <>
-      <div className="week-bar">
-        <div className="week-nav">
-          <button
-            className="icon-btn"
-            title={t.rooms.prevDay}
-            onClick={() => setDay(addDays(day, -1))}
-          >
-            <ChevronLeft />
-          </button>
-          <button
-            className="icon-btn"
-            title={t.rooms.nextDay}
-            onClick={() => setDay(addDays(day, 1))}
-          >
-            <ChevronRight />
-          </button>
-          <span className="week-label">
-            <b>{dayFmt.format(day)}</b>
-          </span>
-          {!isToday && (
-            <button className="btn ghost sm" onClick={() => setDay(startOfDay(new Date()))}>
-              {t.rooms.today}
-            </button>
-          )}
-        </div>
-        <input
-          type="date"
-          className="input rm-date"
-          value={key}
-          aria-label={t.rooms.date}
-          onChange={(e) => e.target.value && setDay(fromIso(e.target.value))}
-        />
-      </div>
-
       {!list.length ? (
         <p className="tt-empty rm-empty">{t.rooms.noResources}</p>
       ) : (
@@ -204,7 +287,12 @@ function Day({ onEdit }: { onEdit: (e: Editing) => void }) {
                   <div className="rm-glabel">{label}</div>
                   {rs.map((r) => {
                     const Icon = kindIcon[r.kind];
-                    const own = bookings.filter((b) => b.resourceId === r.id);
+                    const own = bookings.filter(
+                      (b) =>
+                        b.resourceId === r.id &&
+                        new Date(b.end).getTime() > day.getTime() &&
+                        new Date(b.start).getTime() < addDays(day, 1).getTime(),
+                    );
                     return (
                       <div key={r.id} className="rm-row">
                         <span className="rm-name">
@@ -289,6 +377,173 @@ function Day({ onEdit }: { onEdit: (e: Editing) => void }) {
         </div>
       )}
       {list.length > 0 && <p className="tt-hint">{t.rooms.hint}</p>}
+    </>
+  );
+}
+
+/** Woche/Monat: Zeile je Raum, Spalte je Tag. Woche mit Buchungen, Monat als Belegungsbalken. */
+function Range({
+  days,
+  dense,
+  onEdit,
+  onPick,
+}: {
+  days: Date[];
+  dense: boolean;
+  onEdit: (e: Editing) => void;
+  onPick: (d: Date) => void;
+}) {
+  const { data: me } = useMe();
+  const from = iso(days[0]!);
+  const to = iso(days[days.length - 1]!);
+  const { data: resources = [] } = useResources();
+  const { data: bookings = [] } = useBookings(from, to);
+  const today = iso(new Date());
+  const list = resources.filter((r) => r.active);
+  const groups: [string, ResourceDto[]][] = [
+    [t.rooms.rooms, list.filter((r) => r.kind === 'raum')],
+    [t.rooms.devices, list.filter((r) => r.kind === 'geraet')],
+  ];
+  const multiWs = new Set(list.map((r) => r.workspaceId)).size > 1;
+  const byCell = new Map<string, BookingDto[]>();
+  for (const b of bookings) {
+    const k = `${b.resourceId}|${iso(new Date(b.start))}`;
+    byCell.set(k, [...(byCell.get(k) ?? []), b]);
+  }
+  const cols = { gridTemplateColumns: `var(--rm-name-w) repeat(${days.length}, minmax(0, 1fr))` };
+  const we = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
+  const tip = (b: BookingDto) =>
+    `${hhmm(new Date(b.start))}–${hhmm(new Date(b.end))} · ${b.user.name}${b.party ? ` (${b.party.name})` : ''}${b.purpose ? ` · ${b.purpose}` : ''}`;
+
+  if (!list.length) return <p className="tt-empty rm-empty">{t.rooms.noResources}</p>;
+  return (
+    <>
+      <div className="rm-scroll">
+        <div className={`rm-grid${dense ? ' dense' : ''}`}>
+          <div className="rm-grow rm-ghead" style={cols}>
+            <span className="rm-name" />
+            {days.map((d) => (
+              <button
+                key={iso(d)}
+                className={`rm-dh${we(d) ? ' we' : ''}${iso(d) === today ? ' today' : ''}`}
+                onClick={() => onPick(d)}
+                title={dayFmt.format(d)}
+              >
+                <span className="rm-dh-wd">
+                  {dense ? wdFmt.format(d).slice(0, 2) : wdFmt.format(d).replace('.', '')}
+                </span>
+                <span className="rm-dh-n">{dense ? d.getDate() : dmFmt.format(d)}</span>
+              </button>
+            ))}
+          </div>
+          {groups.map(([label, rs]) =>
+            rs.length ? (
+              <section key={label} className="rm-group">
+                <div className="rm-glabel">{label}</div>
+                {rs.map((r) => {
+                  const Icon = kindIcon[r.kind];
+                  return (
+                    <div key={r.id} className="rm-grow" style={cols}>
+                      <span className="rm-name">
+                        <Icon size={15} />
+                        <span>
+                          <b>{r.name}</b>
+                          {(r.location || multiWs) && !dense && (
+                            <small>
+                              {[r.location, multiWs ? r.workspaceName : '']
+                                .filter((x, i, a) => x && a.indexOf(x) === i)
+                                .join(' · ')}
+                            </small>
+                          )}
+                        </span>
+                      </span>
+                      {days.map((d) => {
+                        const k = iso(d);
+                        const own = (byCell.get(`${r.id}|${k}`) ?? []).sort((a, b) =>
+                          a.start.localeCompare(b.start),
+                        );
+                        const cls = `rm-gcell${we(d) ? ' we' : ''}${k === today ? ' today' : ''}`;
+                        if (dense) {
+                          // Belegung 07–21 Uhr als senkrechter Balken.
+                          const base = d.getTime() + FIRST * 3600000;
+                          const pos = (x: Date) =>
+                            Math.min(
+                              100,
+                              Math.max(0, ((x.getTime() - base) / (SPAN * 3600000)) * 100),
+                            );
+                          return (
+                            <button
+                              key={k}
+                              className={cls}
+                              title={
+                                own.length
+                                  ? `${dayFmt.format(d)}\n${own.map(tip).join('\n')}`
+                                  : `${dayFmt.format(d)} · ${t.rooms.free}`
+                              }
+                              onClick={() => onPick(d)}
+                            >
+                              <span className="rm-occ">
+                                {own.map((b) => {
+                                  const top = pos(new Date(b.start));
+                                  const h = Math.max(pos(new Date(b.end)) - top, 3);
+                                  return (
+                                    <i
+                                      key={b.id}
+                                      className={b.user.id === me?.user.id ? 'mine' : ''}
+                                      style={{ top: `${top}%`, height: `${h}%` }}
+                                    />
+                                  );
+                                })}
+                              </span>
+                            </button>
+                          );
+                        }
+                        return (
+                          <div
+                            key={k}
+                            className={cls}
+                            onClick={() => {
+                              const start = new Date(d);
+                              start.setHours(9, 0, 0, 0);
+                              onEdit({ resourceId: r.id, start });
+                            }}
+                          >
+                            {own.map((b) => (
+                              <button
+                                key={b.id}
+                                className={`rm-chip${b.user.id === me?.user.id ? ' mine' : ''}`}
+                                title={tip(b)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (b.canEdit) onEdit({ booking: b });
+                                }}
+                              >
+                                <span className="rm-chip-time">
+                                  {hhmm(new Date(b.start))}–{hhmm(new Date(b.end))}
+                                </span>
+                                <span className="rm-chip-who">
+                                  <span
+                                    className="av sm"
+                                    style={{ background: avatarColor(b.user.id) }}
+                                  >
+                                    {initials(b.user.name)}
+                                  </span>
+                                  <span className="rm-chip-name">{b.purpose || b.user.name}</span>
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </section>
+            ) : null,
+          )}
+        </div>
+      </div>
+      <p className="tt-hint">{dense ? t.rooms.monthHint : t.rooms.weekHint}</p>
     </>
   );
 }
