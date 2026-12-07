@@ -51,7 +51,7 @@ import type { Events } from '../lib/events.js';
 import { readers, resolveMentions, syncMentions, valueMentionKeys } from '../lib/mentions.js';
 import { keepDraft } from '../lib/drafts.js';
 import { newId } from '../lib/ids.js';
-import { contactName, ensureModule } from '../lib/modules.js';
+import { contactFromTitle, contactName, ensureModule } from '../lib/modules.js';
 import { applyTaskRules } from '../lib/tasks.js';
 import {
   databaseAccess,
@@ -424,6 +424,7 @@ export const databaseRoutes =
       const { set } = await prepareValues(fields, input.values);
       const [parent] = await db.select({ module: page.module }).from(page).where(eq(page.id, id));
       if (parent?.module === 'aufgaben') applyTaskRules(fields, {}, set, []);
+      if (parent?.module === 'kontakte') contactFromTitle(fields, input.title, set);
       let position = input.position;
       if (position === undefined) {
         const [row] = await db

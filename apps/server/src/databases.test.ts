@@ -491,6 +491,49 @@ describe('Module Projekte und Kontakte', () => {
     expect(d.rows.find((r) => r.id === a.id)!.title).toBe('Dr. J. Müller');
   });
 
+  it('neuer Kontakt nur mit Namen (aus einer Verknüpfung): Person oder Firma erkannt', async () => {
+    const W = ws['KEKS ARCHITEKTEN'];
+    const k = (await get(`/api/workspaces/${W}/modules/kontakte`, users.kevin)).json() as {
+      id: string;
+    };
+    await ok(
+      send('POST', `/api/databases/${k.id}/rows`, users.anna, { title: 'Eva Maria Roth' }),
+      201,
+    );
+    await ok(
+      send('POST', `/api/databases/${k.id}/rows`, users.anna, { title: 'Holz Huber GmbH' }),
+      201,
+    );
+    await ok(
+      send('POST', `/api/databases/${k.id}/rows`, users.anna, { title: 'Stadtbauamt Ulm' }),
+      201,
+    );
+    const d = await load(k.id);
+    const text = (title: string, f: string) => {
+      const c = cell(d, title, f);
+      return c?.t === 'text' ? c.v : null;
+    };
+    const art = (title: string) => {
+      const c = cell(d, title, 'Art');
+      return c?.t === 'select' ? c.v : null;
+    };
+    expect(text('Eva Maria Roth', 'Vorname')).toBe('Eva Maria');
+    expect(text('Eva Maria Roth', 'Nachname')).toBe('Roth');
+    expect(art('Eva Maria Roth')).toEqual(['person']);
+    expect(text('Holz Huber GmbH', 'Firma')).toBe('Holz Huber GmbH');
+    expect(text('Holz Huber GmbH', 'Nachname')).toBeNull();
+    expect(art('Holz Huber GmbH')).toEqual(['firma']);
+    expect(text('Stadtbauamt Ulm', 'Firma')).toBe('Stadtbauamt Ulm');
+    // Name bleibt abgeleitet: Nachname ändern zieht den Namen nach.
+    const roth = row(d, 'Eva Maria Roth');
+    await ok(
+      send('PATCH', `/api/databases/${k.id}/rows/${roth.id}`, users.anna, {
+        values: { [field(d, 'Nachname').id]: 'Roth-Weber' },
+      }),
+    );
+    expect(row(await load(k.id), 'Eva Maria Roth-Weber')).toBeDefined();
+  });
+
   it('ergänzt Vor-/Nachname in bestehenden Kontakten und teilt Namen auf', async () => {
     const W = ws['Invention Architekten'];
     const k = (await get(`/api/workspaces/${W}/modules/kontakte`, users.bob)).json() as {

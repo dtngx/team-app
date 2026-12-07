@@ -483,6 +483,37 @@ async function splitContactNames(db: Db, id: string, byKey: Map<string, { id: st
   }
 }
 
+/** Rechtsformen und Ämter: so benannte Kontakte sind Firmen bzw. Stellen, keine Personen. */
+const FIRM_WORDS =
+  /(^|\s)(gmbh|mbh|ag|kg|ohg|gbr|ug|se|e\.\s?v\.?|co\.?|kgaa|partg|partgmbb|ltd\.?|inc\.?|stadt|gemeinde|landkreis|architekten|ingenieure|planung|bau)(\s|$|[.,&])|(amt|ämter|ministerium|verwaltung|werke|gesellschaft|genossenschaft|bank|kasse|büro|buero)(\s|$|[.,&])/i;
+
+/**
+ * Kontakte, neu nur mit Namen angelegt (z. B. aus einem Verknüpfungsfeld): Person in
+ * Vor- und Nachname aufteilen (letztes Wort = Nachname), Firmen und Ämter ins Feld
+ * Firma. Ändert nichts, wenn eines der Felder schon einen Wert hat.
+ */
+export function contactFromTitle(
+  fields: FieldDto[],
+  title: string,
+  set: Record<string, unknown>,
+): void {
+  const idOf = (k: string) => fields.find((x) => x.locked && x.key === k)?.id;
+  const [art, vorname, nachname, firma] = ['art', 'vorname', 'nachname', 'firma'].map(idOf);
+  const name = title.trim().replace(/\s+/g, ' ');
+  if (!name || !vorname || !nachname || !firma) return;
+  if (set[vorname] || set[nachname] || set[firma]) return;
+  if (FIRM_WORDS.test(name)) {
+    set[firma] = name;
+    if (art && !set[art]) set[art] = 'firma';
+    return;
+  }
+  const words = name.split(' ');
+  const last = words.pop()!;
+  if (words.length) set[vorname] = words.join(' ');
+  set[nachname] = last;
+  if (art && !set[art]) set[art] = 'person';
+}
+
 /**
  * Kontakte: Anzeigename aus Vor- und Nachname, ohne beide die Firma. null, wenn die
  * Datenbank keine Felder Vor-/Nachname hat.
