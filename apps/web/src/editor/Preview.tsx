@@ -8,6 +8,7 @@ import { Column, Columns } from './columns';
 import { TaskListProgress } from './tasklist';
 import { ContactCard, LinkCard, ProjectCard, Video } from './embeds';
 import { Callout, FileAttachment, PageLink } from './extensions';
+import { docImageHandlers } from '../lib/lightbox';
 
 /** Gespeicherten Stand nur anzeigen (Verlauf). */
 export function Preview({ content }: { content: Record<string, unknown> }) {
@@ -21,7 +22,7 @@ export function Preview({ content }: { content: Record<string, unknown> }) {
         TaskListProgress,
         TaskItem.configure({ nested: true }),
         TableKit,
-        Image,
+        Image.configure({ HTMLAttributes: { class: 'doc-image' } }),
         Callout,
         Columns,
         Column,
@@ -36,5 +37,5 @@ export function Preview({ content }: { content: Record<string, unknown> }) {
     },
     [content],
   );
-  return <EditorContent editor={editor} className="editor preview" />;
+  return <EditorContent editor={editor} className="editor preview" {...docImageHandlers(false)} />;
 }

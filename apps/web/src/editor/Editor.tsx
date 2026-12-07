@@ -35,6 +35,7 @@ import {
   type EditorCtx,
 } from './extensions';
 import { openSnippetDialog } from '../lib/snippets';
+import { docImageHandlers } from '../lib/lightbox';
 import { Mention, MentionSuggest } from './mention';
 import { SnippetSuggest } from './snippet';
 import { BlockHandle } from './BlockMenu';
@@ -134,7 +135,11 @@ const CollabEditor = forwardRef<EditorHandle, Props & { doc: Y.Doc; provider: Ho
         TaskItem.configure({ nested: true }),
         TableKit.configure({ table: { resizable: true } }),
         TableEditing,
-        Image.configure({ inline: false, allowBase64: false }),
+        Image.configure({
+          inline: false,
+          allowBase64: false,
+          HTMLAttributes: { class: 'doc-image' },
+        }),
         Callout,
         Columns,
         Column,
@@ -177,7 +182,7 @@ const CollabEditor = forwardRef<EditorHandle, Props & { doc: Y.Doc; provider: Ho
 
     if (!editor) return null;
     return (
-      <div className="editor">
+      <div className="editor" {...docImageHandlers(props.editable)}>
         {props.editable && (
           <>
             <BlockHandle editor={editor} />

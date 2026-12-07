@@ -57,6 +57,7 @@ import { useMentionOptions } from '../../lib/mentions';
 import { api, errorText } from '../../lib/api';
 import { uploadFile } from '../../lib/pages';
 import { toast } from '../../lib/toast';
+import { openLightbox } from '../../lib/lightbox';
 
 export const FIELD_ICONS: Record<FieldType, LucideIcon> = {
   title: Type,
@@ -124,15 +125,34 @@ export function Person({ id, name }: { id: string; name: string }) {
   );
 }
 
+function CellImage({ src, alt, zoom }: { src: string; alt: string; zoom: boolean }) {
+  const img = <img className="cell-image" src={src} alt="" loading="lazy" />;
+  if (!zoom) return img;
+  return (
+    <button
+      type="button"
+      className="img-zoom"
+      title={t.lightbox.enlarge}
+      aria-label={t.lightbox.enlarge}
+      onClick={(e) => (e.stopPropagation(), openLightbox([{ src, alt }]))}
+    >
+      {img}
+    </button>
+  );
+}
+
 /** Zellwert anzeigen (Tabelle, Board, Eigenschaften). */
 export function CellView({
   field,
   cell,
   wsId,
+  zoom = true,
 }: {
   field: FieldDto;
   cell: CellDto | undefined;
   wsId: string;
+  /** Bild per Klick groß zeigen (aus, wo der Klick das Feld bearbeitet). */
+  zoom?: boolean;
 }) {
   if (!cell || cell.t === 'empty') return null;
   switch (cell.t) {
@@ -208,7 +228,7 @@ export function CellView({
     case 'list':
       return <span className="cell-list">{cell.v.join(', ')}</span>;
     case 'image':
-      return <img className="cell-image" src={`/api/files/${cell.v}`} alt="" loading="lazy" />;
+      return <CellImage src={`/api/files/${cell.v}`} alt={field.name} zoom={zoom} />;
     case 'number':
       return <span className="num">{displayText(field, cell)}</span>;
     case 'text':
@@ -920,7 +940,15 @@ function ImageEditor({ field, row, anchor, onClose, onChange }: EditorProps) {
   };
   return (
     <Floating anchor={anchor} onClose={onClose} width={240} className="menu-pop image-editor">
-      {current && <img className="image-editor-preview" src={`/api/files/${current}`} alt="" />}
+      {current && (
+        <img
+          className="image-editor-preview"
+          src={`/api/files/${current}`}
+          alt={field.name}
+          title={t.lightbox.enlarge}
+          onClick={() => openLightbox([{ src: `/api/files/${current}`, alt: field.name }])}
+        />
+      )}
       <input
         ref={input}
         type="file"

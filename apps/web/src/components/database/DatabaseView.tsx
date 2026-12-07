@@ -648,7 +648,7 @@ function TableView(props: {
                 onChange={(v) => props.setValue(row, f, v)}
               />
             ) : (
-              <CellView field={f} cell={cell} wsId={props.wsId} />
+              <CellView field={f} cell={cell} wsId={props.wsId} zoom={!editable} />
             )}
             {/* Öffnen sitzt in der ersten Spalte, egal welches Feld dort steht. */}
             {i === 0 && (

@@ -45,6 +45,7 @@ import { openSnippetDialog } from '../lib/snippets';
 import { PageTree } from './PageTree';
 import { Palette, type PaletteItem } from './Palette';
 import { SnippetAssist, SnippetDialogHost } from './Snippets';
+import { LightboxHost } from './Lightbox';
 import { TabBar } from './TabBar';
 import { Toasts } from './Toasts';
 
@@ -370,6 +371,7 @@ export function Shell() {
       )}
       <SnippetAssist />
       <SnippetDialogHost />
+      <LightboxHost />
       <Toasts />
     </WorkspaceContext.Provider>
   );
