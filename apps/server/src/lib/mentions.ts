@@ -228,13 +228,15 @@ export async function syncMentions(
   if (!values.length) return;
   await db.insert(pageMention).values(values).onConflictDoNothing();
 
-  const notifyIds = values
-    .filter((v) => v.targetKind === 'person' && v.targetId !== actorId)
-    .map((v) => v.targetId);
+  // Auch wer sich selbst erwähnt, bekommt einen Eintrag im Eingang (z. B. als Merker).
+  const notifyIds = values.filter((v) => v.targetKind === 'person').map((v) => v.targetId);
   if (notifyIds.length) await notifyMentioned(db, sourceId, via, notifyIds, actorId);
 }
 
-/** Personen benachrichtigen, sofern sie die Seite lesen dürfen. */
+/**
+ * Personen benachrichtigen, sofern sie die Seite lesen dürfen. Selbst-Erwähnungen
+ * zählen mit: so lässt sich etwas für sich selbst im Eingang vormerken.
+ */
 export async function notifyMentioned(
   db: Db,
   pageId: string,
@@ -243,7 +245,7 @@ export async function notifyMentioned(
   actorId: string | null,
   commentId: string | null = null,
 ) {
-  const targets = [...new Set(ids)].filter((id) => id !== actorId);
+  const targets = [...new Set(ids)];
   if (!targets.length) return;
   const chain = await loadChain(db, pageId);
   if (!chain.length || chain[0]!.deletedAt) return;

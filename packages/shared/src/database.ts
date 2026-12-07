@@ -121,6 +121,18 @@ export const createRowInput = z.object({
   values: z.record(z.string(), cellInput).default({}),
   position: z.number().finite().optional(),
 });
+/** Aufgabe aus einer @Erwähnung: Zuständige Person, Fälligkeit, Quelle (Seite/Eintrag). */
+export const taskFromMentionInput = z.object({
+  title: z.string().trim().min(1).max(200),
+  assigneeId: z.string().min(1).max(64).nullable().optional(),
+  due: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .optional(),
+  sourceId: z.string().min(1).max(64).nullable().optional(),
+});
+export type TaskFromMentionInput = z.infer<typeof taskFromMentionInput>;
 export const updateRowInput = z.object({
   title: z.string().max(200).optional(),
   icon: z.string().max(16).nullable().optional(),

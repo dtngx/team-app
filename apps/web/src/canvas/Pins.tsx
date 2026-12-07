@@ -326,7 +326,7 @@ export function Pins(props: Props) {
                     )}
                   </div>
                   <p className="comment-body">
-                    <MentionText text={c.body} refs={c.mentions} />
+                    <MentionText text={c.body} refs={c.mentions} actions />
                   </p>
                 </div>
               </article>

@@ -1,4 +1,9 @@
-import { mentionPattern, type MentionOptionDto, type MentionRef } from '@team-app/shared';
+import {
+  mentionPattern,
+  mentionsToText,
+  type MentionOptionDto,
+  type MentionRef,
+} from '@team-app/shared';
 import { Link } from '@tanstack/react-router';
 import { FileText, Lock } from 'lucide-react';
 import {
@@ -19,6 +24,7 @@ import { useMe } from '../lib/queries';
 import { avatarColor, initials } from '../lib/workspace';
 import { Floating } from './database/Floating';
 import { useWorkspace } from './Shell';
+import { PersonChipMenu } from './TaskFromMention';
 
 /* ------------------------------------------------------------------ */
 /* Anzeige                                                            */
@@ -34,12 +40,15 @@ export function usePageWs() {
       : (current?.id ?? workspaceId ?? '');
 }
 
-/** Eine Erwähnung als Chip: Person mit Kürzel, Seite mit Icon und Link. */
-export function MentionChip({ r, plain }: { r: MentionRef; plain?: boolean }) {
+/**
+ * Eine Erwähnung als Chip: Person mit Kürzel, Seite mit Icon und Link.
+ * text: umgebender Text; Personen bieten damit „Aufgabe anlegen“ an (wenn die Quelle bekannt ist).
+ */
+export function MentionChip({ r, plain, text }: { r: MentionRef; plain?: boolean; text?: string }) {
   const { data: me } = useMe();
   const wsFor = usePageWs();
   if (r.kind === 'person') {
-    return (
+    const chip = (
       <span className={`mention m-person${r.id === me?.user.id ? ' me' : ''}`}>
         {plain ? null : (
           <span className="av xs" style={{ background: avatarColor(r.id) }} aria-hidden>
@@ -48,6 +57,12 @@ export function MentionChip({ r, plain }: { r: MentionRef; plain?: boolean }) {
         )}
         @{r.name}
       </span>
+    );
+    if (r.hidden || text === undefined) return chip;
+    return (
+      <PersonChipMenu person={{ id: r.id, name: r.name }} text={text}>
+        {chip}
+      </PersonChipMenu>
     );
   }
   if (r.hidden || !r.workspaceId) {
@@ -72,15 +87,25 @@ export function MentionChip({ r, plain }: { r: MentionRef; plain?: boolean }) {
 }
 
 /** Text mit „@[…]“ anzeigen: Erwähnungen als Chips. */
-export function MentionText({ text, refs }: { text: string; refs?: Record<string, MentionRef> }) {
+export function MentionText({
+  text,
+  refs,
+  actions,
+}: {
+  text: string;
+  refs?: Record<string, MentionRef>;
+  /** Personen-Chips mit Menü (z. B. „Aufgabe anlegen“) in Kommentaren. */
+  actions?: boolean;
+}) {
   const parts: ReactNode[] = [];
+  const plainText = actions ? mentionsToText(text, refs ?? {}) : undefined;
   let last = 0;
   for (const m of text.matchAll(mentionPattern)) {
     if (m.index > last) parts.push(text.slice(last, m.index));
     const r = refs?.[m[1]!];
     parts.push(
       r ? (
-        <MentionChip key={m.index} r={r} plain />
+        <MentionChip key={m.index} r={r} plain text={plainText} />
       ) : (
         <span key={m.index} className="mention pending">
           @…

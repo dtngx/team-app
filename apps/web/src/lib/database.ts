@@ -51,6 +51,7 @@ export const usePeople = (dbId: string) =>
   useQuery({
     queryKey: dbKeys.people(dbId),
     queryFn: () => api<RefOptionDto[]>(`/api/databases/${dbId}/people`),
+    enabled: Boolean(dbId),
     staleTime: 60_000,
   });
 

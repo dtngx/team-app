@@ -2,6 +2,8 @@ import {
   atLeast,
   createFieldInput,
   createRowInput,
+  pageKey,
+  taskFromMentionInput,
   createViewInput,
   moduleKeys,
   FormulaError,
@@ -46,7 +48,7 @@ import {
   normalizeValue,
 } from '../lib/database.js';
 import type { Events } from '../lib/events.js';
-import { resolveMentions, syncMentions, valueMentionKeys } from '../lib/mentions.js';
+import { readers, resolveMentions, syncMentions, valueMentionKeys } from '../lib/mentions.js';
 import { newId } from '../lib/ids.js';
 import { contactName, ensureModule } from '../lib/modules.js';
 import { applyTaskRules } from '../lib/tasks.js';
@@ -405,11 +407,13 @@ export const databaseRoutes =
       for (const id of new Set(ids)) await events.changed(id, by);
     };
 
-    app.post<DbParams>('/databases/:id/rows', async (request, reply) => {
-      const me = current(request);
-      const id = request.params.id;
-      const access = await requireDatabase(db, me, id, 'edit');
-      const input = createRowInput.parse(request.body);
+    /** Eintrag anlegen (Werte geprüft), Relationen und Erwähnungen nachziehen. */
+    const createRow = async (
+      me: CurrentUser,
+      id: string,
+      workspaceId: string,
+      input: { title: string; values: Record<string, unknown>; position?: number },
+    ) => {
       const fields = await loadFields(db, id);
       const { set } = await prepareValues(fields, input.values);
       if (access.chain[0]!.module === 'aufgaben') applyTaskRules(fields, {}, set, []);
@@ -426,7 +430,7 @@ export const databaseRoutes =
       const title = input.title.trim() || contactName(fields, set) || '';
       await db.insert(page).values({
         id: rowId,
-        workspaceId: access.chain[0]!.workspaceId,
+        workspaceId,
         parentId: id,
         kind: 'row',
         title,
@@ -438,8 +442,54 @@ export const databaseRoutes =
       const touched = await syncReverse(fields, rowId, {}, set);
       await syncFieldMentions(fields, rowId, Object.keys(set), set, me.id);
       await publish([id, ...touched], me.id);
+      return rowId;
+    };
+
+    app.post<DbParams>('/databases/:id/rows', async (request, reply) => {
+      const me = current(request);
+      const id = request.params.id;
+      const access = await requireDatabase(db, me, id, 'edit');
+      const input = createRowInput.parse(request.body);
+      const rowId = await createRow(me, id, access.chain[0]!.workspaceId, input);
       reply.status(201);
       return { id: rowId };
+    });
+
+    /**
+     * Aufgabe aus einer @Erwähnung: neuer Eintrag im Modul Aufgaben des Workspaces,
+     * Status „Offen“, zuständige Person und Quelle (Seite, Canvas oder Eintrag) gesetzt.
+     */
+    app.post<DbParams>('/workspaces/:id/tasks', async (request, reply) => {
+      const me = current(request);
+      const viewer = await loadViewer(db, me);
+      if (!viewer.roles.has(request.params.id)) throw notFound();
+      const input = taskFromMentionInput.parse(request.body);
+      const id = await ensureModule(db, request.params.id, 'aufgaben');
+      const access = await requireDatabase(db, me, id, 'edit');
+      const fields = await loadFields(db, id);
+      const byKey = (k: string) => fields.find((f) => f.key === k)?.id;
+      const values: Record<string, unknown> = {};
+      const status = byKey('status');
+      if (status) values[status] = 'offen';
+      const assignee = byKey('zustaendig');
+      if (assignee && input.assigneeId) {
+        // Nur Personen, die die Aufgaben dieses Workspaces sehen dürfen.
+        const people = await readers(db, access.chain);
+        if (!people.some((p) => p.id === input.assigneeId))
+          throw invalid('Diese Person hat keinen Zugriff auf die Aufgaben.');
+        values[assignee] = [input.assigneeId];
+      }
+      const due = byKey('faellig');
+      if (due && input.due) values[due] = input.due;
+      const source = byKey('quelle');
+      if (source && input.sourceId) {
+        // Quelle nur, wenn die Person sie lesen darf.
+        await requirePage(db, me, input.sourceId, 'read');
+        values[source] = [pageKey(input.sourceId)];
+      }
+      const rowId = await createRow(me, id, request.params.id, { title: input.title, values });
+      reply.status(201);
+      return { id: rowId, databaseId: id };
     });
 
     const requireRow = async (me: CurrentUser, id: string, rowId: string) => {
