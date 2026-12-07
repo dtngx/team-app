@@ -34,7 +34,8 @@ const EDIT_TARGETS = [
   '.page-icon',
 ].join(',');
 /** Bleiben im Lesemodus bedienbar. */
-const FREE_TARGETS = 'a[href], .open-btn, .row-menu, .tgroup-head, .mention, .ref-chip';
+const FREE_TARGETS =
+  'a[href], .open-btn, .row-menu, .tgroup-head, .mention, .ref-chip, .img-zoom, img.doc-image';
 
 const HINT_MS = 3500;
 
@@ -95,6 +96,7 @@ export function LockedArea({
       onDoubleClickCapture={(e) => {
         if (!locked || !(e.target instanceof Element) || !e.currentTarget.contains(e.target))
           return;
+        if (e.target.closest('img.doc-image')) return;
         if (e.target.closest('.ProseMirror, .canvas-board')) show(e.clientX, e.clientY);
       }}
     >

@@ -1331,6 +1331,7 @@ a.ref:hover {
   object-fit: cover;
   outline: 1px solid var(--edge);
   outline-offset: -1px;
+  cursor: zoom-in;
 }
 .image-editor .item.danger,
 .image-editor .item.danger svg {

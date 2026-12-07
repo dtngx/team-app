@@ -99,7 +99,7 @@ export function RowProperties({
               ) : empty ? (
                 <span className="prop-empty">{computed ? '–' : t.db.emptyValue}</span>
               ) : (
-                <CellView field={f} cell={cell} wsId={wsId} />
+                <CellView field={f} cell={cell} wsId={wsId} zoom={!editable || computed} />
               )}
             </div>
           </div>

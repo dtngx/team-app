@@ -1213,6 +1213,18 @@ export const de = {
     remove: 'Endgültig löschen',
     confirm: 'Wirklich endgültig löschen? Das kann nicht rückgängig gemacht werden.',
   },
+  lightbox: {
+    title: 'Bildvorschau',
+    count: (i: number, n: number) => `${i} von ${n}`,
+    prev: 'Vorheriges Bild',
+    next: 'Nächstes Bild',
+    zoomIn: 'Vergrößern',
+    zoomOut: 'Verkleinern',
+    fit: 'Ganzes Bild zeigen',
+    original: 'Original in neuem Tab öffnen',
+    close: 'Schließen (Esc)',
+    enlarge: 'Groß anzeigen',
+  },
   time: {
     justNow: 'gerade eben',
     minutes: (n: number) => `vor ${n} Min.`,
