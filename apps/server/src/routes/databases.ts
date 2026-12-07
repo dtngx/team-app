@@ -416,7 +416,8 @@ export const databaseRoutes =
     ) => {
       const fields = await loadFields(db, id);
       const { set } = await prepareValues(fields, input.values);
-      if (access.chain[0]!.module === 'aufgaben') applyTaskRules(fields, {}, set, []);
+      const [parent] = await db.select({ module: page.module }).from(page).where(eq(page.id, id));
+      if (parent?.module === 'aufgaben') applyTaskRules(fields, {}, set, []);
       let position = input.position;
       if (position === undefined) {
         const [row] = await db
