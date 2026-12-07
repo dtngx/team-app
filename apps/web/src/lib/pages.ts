@@ -1,4 +1,5 @@
 import type {
+  FavoriteDto,
   FileDto,
   PageAccessDto,
   PageDto,
@@ -21,7 +22,52 @@ export const keys = {
   versions: (id: string) => ['versions', id] as const,
   trash: (ws: string) => ['trash', ws] as const,
   recent: (ws: string) => ['recent', ws] as const,
+  favorites: ['favorites'] as const,
 };
+
+/** Persönliche Favoriten (alle Workspaces). */
+export const useFavorites = () =>
+  useQuery({
+    queryKey: keys.favorites,
+    queryFn: () => api<FavoriteDto[]>('/api/favorites'),
+    refetchInterval: 60_000,
+  });
+
+/** Anheften, lösen, umsortieren; der Cache wird sofort angepasst. */
+export function useFavoriteActions() {
+  const qc = useQueryClient();
+  const patch = (fn: (list: FavoriteDto[]) => FavoriteDto[]) =>
+    qc.setQueryData<FavoriteDto[]>(keys.favorites, (old) => fn(old ?? []));
+  const refresh = () => void qc.invalidateQueries({ queryKey: keys.favorites });
+  const add = useMutation({
+    mutationFn: ({ fav }: { fav: Omit<FavoriteDto, 'position'>; position?: number }) =>
+      api(`/api/favorites/${fav.pageId}`, { method: 'PUT', body: {} }),
+    onMutate: ({ fav, position }) =>
+      patch((list) =>
+        list.some((f) => f.pageId === fav.pageId)
+          ? list
+          : [...list, { ...fav, position: position ?? (list.at(-1)?.position ?? 0) + 1 }],
+      ),
+    onSettled: refresh,
+  });
+  const move = useMutation({
+    mutationFn: ({ pageId, position }: { pageId: string; position: number }) =>
+      api(`/api/favorites/${pageId}`, { method: 'PUT', body: { position } }),
+    onMutate: ({ pageId, position }) =>
+      patch((list) =>
+        list
+          .map((f) => (f.pageId === pageId ? { ...f, position } : f))
+          .sort((a, b) => a.position - b.position),
+      ),
+    onSettled: refresh,
+  });
+  const remove = useMutation({
+    mutationFn: (pageId: string) => api(`/api/favorites/${pageId}`, { method: 'DELETE' }),
+    onMutate: (pageId) => patch((list) => list.filter((f) => f.pageId !== pageId)),
+    onSettled: refresh,
+  });
+  return { add, move, remove };
+}
 
 export const usePageTree = (ws?: string) =>
   useQuery({
@@ -115,6 +161,7 @@ export function usePageActions(ws?: string) {
       void qc.invalidateQueries({ queryKey: keys.recent(ws) });
       void qc.invalidateQueries({ queryKey: keys.trash(ws) });
     }
+    void qc.invalidateQueries({ queryKey: keys.favorites });
   };
 
   const create = useMutation({
@@ -122,7 +169,7 @@ export function usePageActions(ws?: string) {
       parentId?: string | null;
       private?: boolean;
       title?: string;
-      kind?: 'page' | 'database' | 'canvas';
+      kind?: 'page' | 'database' | 'canvas' | 'folder';
     }) =>
       api<PageNodeDto>('/api/pages', {
         method: 'POST',
@@ -144,6 +191,9 @@ export function usePageActions(ws?: string) {
     onMutate: ({ id, ...input }) => {
       patchTree((pages) => pages.map((p) => (p.id === id ? { ...p, ...input } : p)));
       qc.setQueryData<PageDto>(keys.page(id), (old) => (old ? { ...old, ...input } : old));
+      qc.setQueryData<FavoriteDto[]>(keys.favorites, (old) =>
+        old?.map((f) => (f.pageId === id ? { ...f, ...input } : f)),
+      );
       // Verweise auf die Seite im Editor
       qc.setQueryData<{ title: string; icon: string | null } | null>(['pageTitle', id], (old) =>
         old ? { ...old, ...input } : old,

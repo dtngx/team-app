@@ -20,6 +20,7 @@ import {
   FileText,
   Flag,
   Folder,
+  FolderOpen,
   Hammer,
   Handshake,
   HardHat,
@@ -127,10 +128,13 @@ export function PageIcon({
   kind,
   size = 16,
   fallback = true,
+  open = false,
 }: {
   icon: string | null | undefined;
   kind?: string;
   size?: number;
+  /** Ordner: aufgeklappt zeigen. */
+  open?: boolean;
   /** false: ohne eigenes Icon nichts zeigen (z. B. Zeilen in Tabellen). */
   fallback?: boolean;
 }) {
@@ -145,6 +149,10 @@ export function PageIcon({
     );
   }
   if (!fallback) return null;
+  if (kind === 'folder') {
+    const F = open ? FolderOpen : Folder;
+    return <F size={size} className="page-ic" aria-hidden />;
+  }
   if (kind === 'canvas') return <PenTool size={size} className="page-ic" aria-hidden />;
   if (kind === 'snippet') return <TextQuote size={size} className="page-ic" aria-hidden />;
   return kind === 'database' ? (

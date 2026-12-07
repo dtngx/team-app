@@ -127,6 +127,13 @@
       "when": 1796593581021,
       "tag": "0017_kontakte_name_ausblenden",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796606443309,
+      "tag": "0018_ordner_favoriten",
+      "breakpoints": true
     }
   ]
 }
