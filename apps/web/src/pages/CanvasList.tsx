@@ -20,7 +20,7 @@ export function CanvasListPage() {
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
   const add = async () => {
-    const node = await create.mutateAsync({ parentId: null, kind: 'canvas' });
+    const node = await create.mutateAsync({ parentId: null, kind: 'canvas', draft: true });
     await navigate({ to: '/w/$id/seite/$pageId', params: { id, pageId: node.id } });
   };
 

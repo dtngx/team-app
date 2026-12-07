@@ -249,6 +249,11 @@ export const page = pgTable(
     restricted: boolean().notNull().default(false),
     ydoc: bytea(),
     contentText: text().notNull().default(''),
+    /**
+     * Frisch angelegt und noch nicht bearbeitet. Wird beim Verlassen ohne jede Änderung
+     * verworfen (keine leeren Einträge „Ohne Titel“).
+     */
+    draft: boolean().notNull().default(false),
     /** Vorschaubild eines Canvas (PNG, klein) für die Übersicht. */
     preview: bytea(),
     createdById: text().references(() => user.id, { onDelete: 'set null' }),

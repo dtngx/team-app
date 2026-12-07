@@ -208,6 +208,8 @@ export const createPageInput = z.object({
    * Zeichenfläche; 'folder' einen Ordner ohne eigenen Inhalt.
    */
   kind: z.enum(['page', 'database', 'canvas', 'snippet', 'folder']).default('page'),
+  /** Entwurf: wird verworfen, wenn die Seite ohne jede Bearbeitung wieder verlassen wird. */
+  draft: z.boolean().default(false),
 });
 export const updatePageInput = z.object({ title: pageTitle.optional(), icon: pageIcon.optional() });
 export const movePageInput = z.object({
@@ -270,6 +272,8 @@ export type PageDto = PageNodeDto & {
   createdBy: string | null;
   updatedBy: string | null;
   createdAt: string;
+  /** Eigener, noch unbearbeiteter Entwurf: beim Verlassen ohne Änderung verwerfen. */
+  draft: boolean;
 };
 export type PageGrantDto = {
   subjectType: SubjectType;

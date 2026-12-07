@@ -37,6 +37,7 @@ import {
   type Viewer,
 } from '../lib/pages.js';
 import { setupDatabase } from '../lib/database.js';
+import { draftColumns, isBlank, keepDraft } from '../lib/drafts.js';
 import { TRASH_DAYS } from '../lib/trash.js';
 import { current, type Guard } from './types.js';
 
@@ -232,6 +233,7 @@ export const pageRoutes =
           position: await nextPosition(input.workspaceId, input.parentId, ownerId),
           createdById: me.id,
           updatedById: me.id,
+          draft: input.draft && ['page', 'canvas', 'database', 'folder'].includes(input.kind),
         })
         .returning();
       if (input.kind === 'database') await setupDatabase(db, id);
@@ -267,6 +269,7 @@ export const pageRoutes =
           icon: page.icon,
           position: page.position,
           restricted: page.restricted,
+          draft: page.draft,
           createdById: page.createdById,
           updatedById: page.updatedById,
           createdAt: page.createdAt,
@@ -315,6 +318,7 @@ export const pageRoutes =
         createdBy: names.get(row!.createdById ?? '') ?? null,
         updatedBy: names.get(row!.updatedById ?? '') ?? null,
         crumbs,
+        draft: row!.draft && row!.createdById === me.id,
       };
     });
 
@@ -328,7 +332,7 @@ export const pageRoutes =
       }
       await db
         .update(page)
-        .set({ ...input, updatedById: me.id, updatedAt: new Date() })
+        .set({ ...input, draft: false, updatedById: me.id, updatedAt: new Date() })
         .where(eq(page.id, request.params.id));
       const self = access.chain[0]!;
       if (self.kind === 'row' && self.parentId) {
@@ -380,9 +384,34 @@ export const pageRoutes =
       }
       await db
         .update(page)
-        .set({ parentId: input.parentId, ownerId, position: input.position })
+        .set({ parentId: input.parentId, ownerId, position: input.position, draft: false })
         .where(eq(page.id, id));
       return { ok: true };
+    });
+
+    /**
+     * Eigenen Entwurf verwerfen, wenn er ohne jede Bearbeitung verlassen wird: endgültig
+     * löschen, ohne Papierkorb. Bleibt stehen, sobald etwas daran geändert wurde oder
+     * jemand anderes ihn gerade geöffnet hat.
+     */
+    app.post<IdParams>('/pages/:id/discard', async (request) => {
+      const me = current(request);
+      const id = request.params.id;
+      const access = await requirePage(db, me, id, 'edit');
+      const [row] = await db.select(draftColumns).from(page).where(eq(page.id, id));
+      if (
+        !row ||
+        row.createdById !== me.id ||
+        collab.openByOthers(id, me.id) ||
+        !(await isBlank(db, row, collab))
+      ) {
+        return { discarded: false };
+      }
+      await db.delete(page).where(and(eq(page.id, id), eq(page.draft, true)));
+      collab.closeConnections(id);
+      const self = access.chain[0]!;
+      if (self.kind === 'row' && self.parentId) await events.changed(self.parentId, me.id);
+      return { discarded: true };
     });
 
     /** In den Papierkorb (mit allen Unterseiten). */
@@ -622,6 +651,7 @@ export const pageRoutes =
       const access = await requirePage(db, me, id, 'full');
       const input = updateAccessInput.parse(request.body);
       const self = access.chain[0]!;
+      await keepDraft(db, id);
 
       const grants = new Map(input.grants.map((g) => [`${g.subjectType}:${g.subjectId}`, g]));
       // Wer einschränkt, behält selbst Zugriff.

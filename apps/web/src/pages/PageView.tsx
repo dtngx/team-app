@@ -30,6 +30,7 @@ import { useTopBar } from '../components/Shell';
 import { PageEditor, type CollabStatus, type EditorHandle, type Peer } from '../editor/Editor';
 import { t } from '../i18n';
 import { ApiError } from '../lib/api';
+import { useDiscardDraft, useOnLeave } from '../lib/drafts';
 import {
   keys,
   uploadFile,
@@ -161,17 +162,32 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
 
   // Titel verzögert speichern
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const pendingTitle = useRef<string | null>(null);
   const changeTitle = (value: string) => {
     setTitle(value);
+    pendingTitle.current = value;
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
+      pendingTitle.current = null;
       actions.update.mutate({ id: page.id, title: value });
       // Datenbank-Eintrag: Titel auch in der Tabelle sofort zeigen
       if (isRow && page.parentId)
         void qc.invalidateQueries({ queryKey: ['database', page.parentId], exact: true });
     }, 400);
   };
-  useEffect(() => () => clearTimeout(saveTimer.current), []);
+  // Beim Verlassen: noch nicht gespeicherten Titel sichern; ein eigener, unbearbeiteter
+  // Entwurf wird verworfen (keine leeren Seiten „Ohne Titel“).
+  const discardDraft = useDiscardDraft();
+  useOnLeave(() => {
+    clearTimeout(saveTimer.current);
+    if (pendingTitle.current !== null) {
+      actions.update.mutate({ id: page.id, title: pendingTitle.current });
+      if (isRow && page.parentId)
+        void qc.invalidateQueries({ queryKey: ['database', page.parentId], exact: true });
+      return;
+    }
+    if (page.draft) void discardDraft(page.id, page.workspaceId, isRow ? page.parentId : null);
+  });
   useEffect(() => {
     document.title = `${title || t.wiki.untitled} · ${t.app.name}`;
     return () => void (document.title = t.app.name);

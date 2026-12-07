@@ -18,7 +18,7 @@ export function StartPage() {
 
   const newPage = async () => {
     if (!current) return;
-    const node = await create.mutateAsync({});
+    const node = await create.mutateAsync({ draft: true });
     await navigate({ to: '/w/$id/seite/$pageId', params: { id: current.id, pageId: node.id } });
   };
 

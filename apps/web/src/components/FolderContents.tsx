@@ -17,7 +17,7 @@ export function FolderContents({ page }: { page: PageDto }) {
 
   const add = async (kind: 'page' | 'database' | 'canvas' | 'folder') => {
     // Neuer Ordner öffnet sich mit leerem Titel zum Benennen.
-    const node = await actions.create.mutateAsync({ parentId: page.id, kind });
+    const node = await actions.create.mutateAsync({ parentId: page.id, kind, draft: true });
     await navigate({
       to: '/w/$id/seite/$pageId',
       params: { id: node.workspaceId, pageId: node.id },

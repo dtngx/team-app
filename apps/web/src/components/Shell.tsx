@@ -100,7 +100,7 @@ export function Shell() {
   const pageActions = usePageActions(current?.id);
   const newPage = async () => {
     if (!current) return;
-    const node = await pageActions.create.mutateAsync({});
+    const node = await pageActions.create.mutateAsync({ draft: true });
     await navigate({ to: '/w/$id/seite/$pageId', params: { id: current.id, pageId: node.id } });
   };
 
