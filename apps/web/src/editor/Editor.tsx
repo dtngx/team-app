@@ -40,7 +40,7 @@ import { SnippetSuggest } from './snippet';
 import { BlockHandle } from './BlockMenu';
 import { Column, Columns } from './columns';
 import { TaskListProgress } from './tasklist';
-import { ContactCard, LinkCard, Video } from './embeds';
+import { ContactCard, LinkCard, ProjectCard, Video } from './embeds';
 
 export type Peer = { clientId: number; name: string; color: string };
 export type CollabStatus = 'connecting' | 'connected' | 'disconnected';
@@ -140,6 +140,7 @@ const CollabEditor = forwardRef<EditorHandle, Props & { doc: Y.Doc; provider: Ho
         Column,
         LinkCard,
         ContactCard.configure({ pageId: ctx.pageId }),
+        ProjectCard.configure({ pageId: ctx.pageId }),
         Video.configure({ ctx }),
         PageLink,
         FileAttachment,

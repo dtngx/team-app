@@ -6,7 +6,7 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Column, Columns } from './columns';
 import { TaskListProgress } from './tasklist';
-import { ContactCard, LinkCard, Video } from './embeds';
+import { ContactCard, LinkCard, ProjectCard, Video } from './embeds';
 import { Callout, FileAttachment, PageLink } from './extensions';
 
 /** Gespeicherten Stand nur anzeigen (Verlauf). */
@@ -27,6 +27,7 @@ export function Preview({ content }: { content: Record<string, unknown> }) {
         Column,
         LinkCard,
         ContactCard,
+        ProjectCard,
         Video,
         PageLink,
         FileAttachment,

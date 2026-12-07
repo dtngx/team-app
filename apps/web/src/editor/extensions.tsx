@@ -12,6 +12,7 @@ import Suggestion from '@tiptap/suggestion';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import {
+  Briefcase,
   CheckSquare,
   Code,
   Columns2,
@@ -393,6 +394,16 @@ function slashItems(ctx: EditorCtx | null): MenuItem[] {
       run: (e, r) => {
         focusNewEmbed();
         e.chain().focus().deleteRange(r).insertContent({ type: 'contactCard' }).run();
+      },
+    },
+    {
+      key: 'projekt',
+      label: s.project,
+      icon: <Briefcase />,
+      group: insert,
+      run: (e, r) => {
+        focusNewEmbed();
+        e.chain().focus().deleteRange(r).insertContent({ type: 'projectCard' }).run();
       },
     },
     {
