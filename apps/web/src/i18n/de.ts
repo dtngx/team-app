@@ -385,6 +385,7 @@ export const de = {
     editDone: 'Fertig',
     editHint: 'Bearbeitungsmodus einschalten',
     editDoneHint: 'Bearbeitung beenden, Seite nur lesen',
+    lockedHint: 'Zum Ändern zuerst die Bearbeitung einschalten.',
     privateHint: 'Nur für dich sichtbar',
     restrictedHint: 'Eingeschränkt',
     sharedHint: 'Geteilt',
