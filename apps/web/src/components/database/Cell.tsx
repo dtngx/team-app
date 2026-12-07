@@ -11,7 +11,8 @@ import {
   type OptionColor,
   type RowDto,
 } from '@team-app/shared';
-import { Link } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import {
   AlignLeft,
   ArrowUpRight,
@@ -47,13 +48,13 @@ import { useMemo, useRef, useState } from 'react';
 import { t } from '../../i18n';
 import { Progress } from './Progress';
 import type { CellInput } from '../../lib/database';
-import { usePeople, useRowTitles } from '../../lib/database';
+import { dbKeys, usePeople, useRowTitles } from '../../lib/database';
 import { displayText, nextColor } from '../../lib/dbview';
 import { avatarColor, initials } from '../../lib/workspace';
 import { Floating } from './Floating';
 import { matchOptions, MentionChip, MentionInput, MentionList, MentionText } from '../Mention';
 import { useMentionOptions } from '../../lib/mentions';
-import { errorText } from '../../lib/api';
+import { api, errorText } from '../../lib/api';
 import { uploadFile } from '../../lib/pages';
 import { toast } from '../../lib/toast';
 
@@ -525,6 +526,7 @@ function PickList({
   multi,
   onToggle,
   onCreate,
+  createLabel = t.db.createOption,
   render,
   empty,
 }: {
@@ -536,6 +538,8 @@ function PickList({
   multi: boolean;
   onToggle: (id: string) => void;
   onCreate?: (name: string) => void;
+  /** Beschriftung für „neu anlegen“; Standard: Option anlegen. */
+  createLabel?: (name: string) => string;
   render: (o: { id: string; name: string }, onRemove?: () => void) => React.ReactNode;
   empty: string;
 }) {
@@ -598,7 +602,7 @@ function PickList({
             onClick={() => choose(hits.length)}
           >
             <Plus size={14} />
-            {t.db.createOption(q.trim())}
+            {createLabel(q.trim())}
           </button>
         )}
         {!total && <div className="pick-empty">{empty}</div>}
@@ -686,24 +690,65 @@ function PersonEditor({ d, field, row, anchor, onClose, onChange }: EditorProps)
 }
 
 function RelationEditor({ field, row, anchor, onClose, onChange }: EditorProps) {
-  const { data = [] } = useRowTitles(field.options.databaseId);
+  const dbId = field.options.databaseId;
+  const { data = [] } = useRowTitles(dbId);
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const { id: wsId } = useParams({ strict: false });
   const c = row.cells[field.id];
   const [selected, setSelected] = useState<string[]>(c?.t === 'refs' ? c.v.map((r) => r.id) : []);
-  const options = data.map((o) => ({ id: o.id, name: o.name || t.db.untitled }));
+  // Neu angelegte Einträge sofort zeigen, bevor die Liste nachgeladen ist.
+  const [created, setCreated] = useState<{ id: string; name: string }[]>([]);
+  const options = [
+    ...data.map((o) => ({ id: o.id, name: o.name || t.db.untitled })),
+    ...created.filter((n) => !data.some((o) => o.id === n.id)),
+  ];
+  const selectedRef = useRef(selected);
+  const commit = (next: string[]) => {
+    selectedRef.current = next;
+    setSelected(next);
+    onChange(next);
+  };
+  /** Neuen Eintrag in der verknüpften Datenbank anlegen und gleich verknüpfen. */
+  const create = async (name: string) => {
+    if (!dbId) return;
+    try {
+      const { id } = await api<{ id: string }>(`/api/databases/${dbId}/rows`, {
+        method: 'POST',
+        body: { title: name },
+      });
+      setCreated((l) => [...l, { id, name }]);
+      commit([...selectedRef.current, id]);
+      void qc.invalidateQueries({ queryKey: dbKeys.titles(dbId) });
+      void qc.invalidateQueries({ queryKey: dbKeys.db(dbId), exact: true });
+      toast(
+        t.db.relationCreated(name),
+        wsId
+          ? {
+              label: t.db.relationOpen,
+              run: () =>
+                void navigate({ to: '/w/$id/seite/$pageId', params: { id: wsId, pageId: id } }),
+            }
+          : undefined,
+      );
+    } catch (e) {
+      toast(errorText(e));
+    }
+  };
   return (
     <PickList
       anchor={anchor}
       onClose={onClose}
-      placeholder={t.db.relationSearch}
+      placeholder={dbId ? t.db.relationSearchOrCreate : t.db.relationSearch}
       selected={selected}
       options={options}
       multi
       empty={t.db.relationNone}
-      onToggle={(id) => {
-        const next = selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id];
-        setSelected(next);
-        onChange(next);
-      }}
+      onToggle={(id) =>
+        commit(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id])
+      }
+      onCreate={dbId ? (name) => void create(name) : undefined}
+      createLabel={t.db.relationCreate}
       render={(o, onRemove) =>
         onRemove ? (
           <Chip name={o.name} onRemove={onRemove} />
