@@ -578,3 +578,14 @@
   padding: 0;
   justify-content: center;
 }
+
+/* Suchtreffer: Rahmen in der Leitfarbe, folgt Verschieben und Zoom, blendet aus */
+.canvas-hit {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  border: 2px solid var(--accent);
+  border-radius: 8px;
+  background: color-mix(in oklch, var(--accent) 14%, transparent);
+  animation: hit-fade 3s ease-out forwards;
+}

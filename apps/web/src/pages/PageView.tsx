@@ -48,6 +48,13 @@ import { automaticColor } from '../lib/colors';
 import { initials } from '../lib/workspace';
 import { iconValue, PAGE_ICONS, PageIcon } from '../lib/icons';
 import { copyText } from '../lib/polyfills';
+import {
+  findInDom,
+  flashRange,
+  releaseSearchHit,
+  takeSearchHit,
+  useSearchHit,
+} from '../lib/searchHit';
 
 // Canvas (Excalidraw) erst laden, wenn ein Canvas geöffnet wird.
 const CanvasBoard = lazy(() =>
@@ -126,6 +133,7 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
   }, [me, editing, page.createdById, page.createdAt]);
   const editable = canEdit && editing === true;
   const titleRef = useRef<HTMLTextAreaElement>(null);
+  const articleRef = useRef<HTMLElement>(null);
   const toggleEditing = () => {
     const next = !editable;
     setEditing(next);
@@ -155,6 +163,29 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
   const { data: favorites } = useFavorites();
   const favActions = useFavoriteActions();
   const isFavorite = favorites?.some((f) => f.pageId === page.id) ?? false;
+
+  // Aus der Suche geöffnet: zur Fundstelle scrollen und sie kurz hervorheben.
+  // Die Zeichenfläche zoomt selbst (CanvasBoard).
+  const hit = useSearchHit(page.id);
+  const contentReady = isDatabase || isFolder || status.synced;
+  useEffect(() => {
+    if (isCanvas || !contentReady || !takeSearchHit(hit)) return;
+    let undo: (() => void) | undefined;
+    let tries = 0;
+    // Inhalte (Datenbank, Eigenschaften, Bilder) können etwas nachladen.
+    const look = () => {
+      const root = articleRef.current;
+      const range = root && findInDom(root, hit.query);
+      if (range) undo = flashRange(range);
+      else if (++tries < 20) timer = setTimeout(look, 150);
+    };
+    let timer = setTimeout(look, 80);
+    return () => {
+      clearTimeout(timer);
+      if (undo) undo();
+      else releaseSearchHit(hit);
+    };
+  }, [hit, isCanvas, contentReady]);
   const toggleFavorite = () =>
     isFavorite
       ? favActions.remove.mutate(page.id)
@@ -357,7 +388,10 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
         )}
 
       <div className={`page-layout${history ? ' with-panel' : ''}`}>
-        <article className={`page${isDatabase ? ' page-db' : ''}${isCanvas ? ' page-canvas' : ''}`}>
+        <article
+          ref={articleRef}
+          className={`page${isDatabase ? ' page-db' : ''}${isCanvas ? ' page-canvas' : ''}`}
+        >
           <LockedArea locked={canEdit && !editable} onUnlock={() => setEditing(true)}>
             <div className="page-head">
               <div style={{ position: 'relative' }}>

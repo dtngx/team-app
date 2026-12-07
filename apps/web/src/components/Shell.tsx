@@ -40,6 +40,7 @@ import { applyTheme, isDark } from '../lib/theme';
 import { avatarColor, initials, pickWorkspace, rememberWorkspace } from '../lib/workspace';
 import { useNotifications } from '../lib/comments';
 import { searchPages, usePageActions } from '../lib/pages';
+import { setSearchHit } from '../lib/searchHit';
 import { openSnippetDialog } from '../lib/snippets';
 import { PageTree } from './PageTree';
 import { Palette, type PaletteItem } from './Palette';
@@ -111,8 +112,14 @@ export function Shell() {
         label: h.title || t.wiki.untitled,
         detail: h.workspaceName,
         snippet: h.snippet,
-        run: () =>
-          navigate({ to: '/w/$id/seite/$pageId', params: { id: h.workspaceId, pageId: h.id } }),
+        run: () => {
+          // Geöffnete Seite springt zur Fundstelle und hebt sie hervor.
+          setSearchHit(h.id, q);
+          return navigate({
+            to: '/w/$id/seite/$pageId',
+            params: { id: h.workspaceId, pageId: h.id },
+          });
+        },
       })),
     [navigate],
   );
