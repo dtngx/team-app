@@ -222,7 +222,7 @@ button.tree-link {
   color: var(--c1);
 }
 .fav-row .tree-link {
-  padding-left: 22px;
+  padding-left: 24px;
 }
 .move-list {
   display: grid;
@@ -781,4 +781,15 @@ button.tree-link {
 }
 .confirm-text.muted {
   font-size: 13px;
+}
+@media (hover: none) {
+  /* Telefon: Favoriten ohne Lösen-Knopf (Stern in der Seite), Leiste ruhiger */
+  .fav-row .tree-actions {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .folder-add > .muted {
+    display: none;
+  }
 }
