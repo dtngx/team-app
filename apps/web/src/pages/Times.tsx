@@ -20,10 +20,12 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { Floating } from '../components/database/Floating';
+import { ModeSwitch } from '../components/ModeSwitch';
 import { SharedBadge } from '../components/database/SharedBadge';
 import { useWorkspace } from '../components/Shell';
 import { t } from '../i18n';
 import { PageIcon } from '../lib/icons';
+import { startOfDay } from '../lib/calendar';
 import { useMe } from '../lib/queries';
 import {
   addDays,
@@ -72,7 +74,7 @@ export function TimesPage() {
   }, []);
 
   const tabs: { key: Tab; label: string; icon: typeof Table2 }[] = [
-    { key: 'woche', label: t.times.week, icon: Table2 },
+    { key: 'woche', label: t.times.capture, icon: Table2 },
     { key: 'auswertung', label: t.times.report, icon: ChartColumn },
     ...(admin ? [{ key: 'taetigkeiten' as Tab, label: t.times.activities, icon: Tags }] : []),
   ];
@@ -98,7 +100,7 @@ export function TimesPage() {
           ))}
         </div>
       </div>
-      {active === 'woche' && <Week ws={ws} admin={admin} />}
+      {active === 'woche' && <Capture ws={ws} admin={admin} />}
       {active === 'auswertung' && <Report ws={ws} admin={admin} />}
       {active === 'taetigkeiten' && <Activities ws={ws} />}
     </article>
@@ -110,23 +112,166 @@ export function TimesPage() {
 type RowKey = string; // projectId|activityId
 const keyOf = (p: string, a: string | null) => `${p}|${a ?? ''}`;
 
-function Week({ ws, admin }: { ws: string; admin: boolean }) {
+type Mode = 'tag' | 'woche' | 'monat';
+const MODE_KEY = 'zeiten-ansicht';
+const longFmt = new Intl.DateTimeFormat('de-DE', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+
+/** Erfassen: Tag, Woche oder Monat, eigene Zeiten oder (Admins) die einer Person. */
+function Capture({ ws, admin }: { ws: string; admin: boolean }) {
   const { data: me } = useMe();
-  const [start, setStart] = useState(() => monday(new Date()));
+  const { data: members = [] } = useMembers(ws, admin);
+  const [mode, setModeState] = useState<Mode>(() => {
+    try {
+      const v = localStorage.getItem(MODE_KEY) as Mode | null;
+      return v && ['tag', 'woche', 'monat'].includes(v) ? v : 'woche';
+    } catch {
+      return 'woche';
+    }
+  });
+  const setMode = (m: Mode) => {
+    setModeState(m);
+    try {
+      localStorage.setItem(MODE_KEY, m);
+    } catch {
+      /* egal */
+    }
+  };
+  const [date, setDate] = useState(() => startOfDay(new Date()));
   const [person, setPerson] = useState<string>('');
-  const from = iso(start);
-  const to = iso(addDays(start, 6));
   const who = person && person !== me?.user.id ? person : undefined;
+  const canEdit = !who || admin;
+
+  const weekStart = monday(date);
+  const first = new Date(date.getFullYear(), date.getMonth(), 1);
+  const last = new Date(date.getFullYear(), date.getMonth() + 1, 0);
+  const now = startOfDay(new Date());
+  const isCurrent =
+    mode === 'tag'
+      ? iso(date) === iso(now)
+      : mode === 'woche'
+        ? iso(weekStart) === iso(monday(now))
+        : first.getTime() === new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const move = (n: number) =>
+    setDate((d) =>
+      mode === 'tag'
+        ? addDays(d, n)
+        : mode === 'woche'
+          ? addDays(d, 7 * n)
+          : new Date(d.getFullYear(), d.getMonth() + n, 1),
+    );
+  const prevTitle =
+    mode === 'tag' ? t.times.prevDay : mode === 'woche' ? t.times.prevWeek : t.times.prevMonth;
+  const nextTitle =
+    mode === 'tag' ? t.times.nextDay : mode === 'woche' ? t.times.nextWeek : t.times.nextMonth;
+  const todayLabel =
+    mode === 'tag' ? t.times.today : mode === 'woche' ? t.times.thisWeek : t.times.thisMonth;
+  const weekEnd = addDays(weekStart, 6);
+
+  return (
+    <div className="week">
+      <div className="week-bar">
+        <div className="week-nav">
+          <button className="icon-btn" title={prevTitle} onClick={() => move(-1)}>
+            <ChevronLeft />
+          </button>
+          <button className="icon-btn" title={nextTitle} onClick={() => move(1)}>
+            <ChevronRight />
+          </button>
+          <span className="week-label">
+            {mode === 'tag' && (
+              <>
+                <b>{longFmt.format(date)}</b>
+                <span>{t.times.kw(isoWeek(date))}</span>
+              </>
+            )}
+            {mode === 'woche' && (
+              <>
+                <b>{t.times.kw(isoWeek(weekStart))}</b>
+                <span>
+                  {dayFmt.format(weekStart)} – {dayFmt.format(weekEnd)} {weekEnd.getFullYear()}
+                </span>
+              </>
+            )}
+            {mode === 'monat' && <b>{monthFmt.format(first)}</b>}
+          </span>
+          {!isCurrent && (
+            <button className="btn ghost sm" onClick={() => setDate(now)}>
+              {todayLabel}
+            </button>
+          )}
+        </div>
+        <div className="report-tools">
+          {admin && members.length > 1 && (
+            <select
+              className="select sm week-person"
+              value={person || me?.user.id || ''}
+              onChange={(e) => setPerson(e.target.value)}
+              aria-label={t.times.person}
+            >
+              {members.map((m) => (
+                <option key={m.userId} value={m.userId}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <ModeSwitch mode={mode} onChange={setMode} />
+        </div>
+      </div>
+
+      {mode === 'monat' ? (
+        <MonthGrid
+          ws={ws}
+          first={first}
+          last={last}
+          who={who}
+          onPick={(d) => {
+            setDate(d);
+            setMode('tag');
+          }}
+        />
+      ) : (
+        <Sheet
+          ws={ws}
+          days={
+            mode === 'tag' ? [date] : Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
+          }
+          who={who}
+          canEdit={canEdit}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Stundenblatt für einen oder mehrere Tage (Tag, Woche). */
+function Sheet({
+  ws,
+  days,
+  who,
+  canEdit,
+}: {
+  ws: string;
+  days: Date[];
+  who?: string;
+  canEdit: boolean;
+}) {
+  const from = iso(days[0]!);
+  const to = iso(days[days.length - 1]!);
+  const single = days.length === 1;
   const { data: entries = [] } = useEntries(ws, from, to, who);
   const { data: projects = [] } = useTimeProjects(ws);
   const { data: activities = [] } = useActivities(ws);
-  const { data: members = [] } = useMembers(ws, admin);
   const actions = useTimeActions(ws);
   const [extra, setExtra] = useState<RowKey[]>([]);
   const [adding, setAdding] = useState<HTMLElement | null>(null);
-  useEffect(() => setExtra([]), [from, who]);
+  useEffect(() => setExtra([]), [from, to, who]);
 
-  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const today = iso(new Date());
   const projectById = new Map(projects.map((p) => [p.id, p]));
   const activityById = new Map(activities.map((a) => [a.id, a]));
@@ -152,7 +297,7 @@ function Week({ ws, admin }: { ws: string; admin: boolean }) {
 
   const sum = (list?: TimeEntryDto[]) => (list ?? []).reduce((s, e) => s + e.minutes, 0);
   const dayTotal = (d: string) => [...cells.values()].reduce((s, row) => s + sum(row.get(d)), 0);
-  const weekTotal = entries.reduce((s, e) => s + e.minutes, 0);
+  const total = entries.reduce((s, e) => s + e.minutes, 0);
 
   const save = (k: RowKey, day: string, minutes: number) => {
     const [projectId, activityId] = k.split('|');
@@ -174,67 +319,17 @@ function Week({ ws, admin }: { ws: string; admin: boolean }) {
     else actions.remove.mutate(list[0]!.id);
   };
 
-  const viewingOther = Boolean(who);
-  const canEdit = !viewingOther || admin;
-
   return (
-    <div className="week">
-      <div className="week-bar">
-        <div className="week-nav">
-          <button
-            className="icon-btn"
-            title={t.times.prevWeek}
-            onClick={() => setStart(addDays(start, -7))}
-          >
-            <ChevronLeft />
-          </button>
-          <button
-            className="icon-btn"
-            title={t.times.nextWeek}
-            onClick={() => setStart(addDays(start, 7))}
-          >
-            <ChevronRight />
-          </button>
-          <span className="week-label">
-            <b>{t.times.kw(isoWeek(start))}</b>
-            <span>
-              {dayFmt.format(start)} – {dayFmt.format(addDays(start, 6))}
-              {start.getFullYear() !== addDays(start, 6).getFullYear()
-                ? ` ${addDays(start, 6).getFullYear()}`
-                : ` ${start.getFullYear()}`}
-            </span>
-          </span>
-          {iso(monday(new Date())) !== from && (
-            <button className="btn ghost sm" onClick={() => setStart(monday(new Date()))}>
-              {t.times.thisWeek}
-            </button>
-          )}
-        </div>
-        {admin && members.length > 1 && (
-          <select
-            className="select sm week-person"
-            value={person || me?.user.id || ''}
-            onChange={(e) => setPerson(e.target.value)}
-            aria-label={t.times.person}
-          >
-            {members.map((m) => (
-              <option key={m.userId} value={m.userId}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
-
+    <>
       <div className="tt-scroll">
-        <table className="tt">
+        <table className={`tt${single ? ' tt-single' : ''}`}>
           <colgroup>
             <col className="tt-c-project" />
             <col className="tt-c-activity" />
             {days.map((d) => (
               <col key={iso(d)} className="tt-c-day" />
             ))}
-            <col className="tt-c-sum" />
+            {!single && <col className="tt-c-sum" />}
           </colgroup>
           <thead>
             <tr>
@@ -246,14 +341,20 @@ function Week({ ws, admin }: { ws: string; admin: boolean }) {
                 return (
                   <th
                     key={k}
-                    className={`tt-h tt-day${we ? ' we' : ''}${k === today ? ' today' : ''}`}
+                    className={`tt-h tt-day${we && !single ? ' we' : ''}${k === today && !single ? ' today' : ''}`}
                   >
-                    <span className="tt-wd">{wdFmt.format(d).replace('.', '')}</span>
-                    <span className="tt-date">{dayFmt.format(d)}</span>
+                    {single ? (
+                      <span className="tt-wd">{t.times.hoursCol}</span>
+                    ) : (
+                      <>
+                        <span className="tt-wd">{wdFmt.format(d).replace('.', '')}</span>
+                        <span className="tt-date">{dayFmt.format(d)}</span>
+                      </>
+                    )}
                   </th>
                 );
               })}
-              <th className="tt-h tt-num">{t.times.sum}</th>
+              {!single && <th className="tt-h tt-num">{t.times.sum}</th>}
             </tr>
           </thead>
           <tbody>
@@ -274,7 +375,7 @@ function Week({ ws, admin }: { ws: string; admin: boolean }) {
                     const day = iso(d);
                     const we = d.getDay() === 0 || d.getDay() === 6;
                     return (
-                      <td key={day} className={`tt-cell${we ? ' we' : ''}`}>
+                      <td key={day} className={`tt-cell${we && !single ? ' we' : ''}`}>
                         <DurationInput
                           value={sum(row?.get(day))}
                           disabled={!canEdit}
@@ -284,14 +385,20 @@ function Week({ ws, admin }: { ws: string; admin: boolean }) {
                       </td>
                     );
                   })}
-                  <td className="tt-num tt-rowsum">{formatMinutes(sumRow(row))}</td>
+                  {!single && <td className="tt-num tt-rowsum">{formatMinutes(sumRow(row))}</td>}
                 </tr>
               );
             })}
             {!rows.length && (
               <tr>
-                <td colSpan={10} className="tt-empty">
-                  {viewingOther ? t.times.emptyOther : t.times.empty}
+                <td colSpan={days.length + 3} className="tt-empty">
+                  {who
+                    ? single
+                      ? t.times.emptyOtherDay
+                      : t.times.emptyOther
+                    : single
+                      ? t.times.emptyDay
+                      : t.times.empty}
                 </td>
               </tr>
             )}
@@ -306,15 +413,16 @@ function Week({ ws, admin }: { ws: string; admin: boolean }) {
                   </button>
                 )}
               </td>
-              {days.map((d) => {
-                const v = dayTotal(iso(d));
-                return (
-                  <td key={iso(d)} className="tt-num tt-daysum">
-                    {v ? formatMinutes(v) : ''}
-                  </td>
-                );
-              })}
-              <td className="tt-num tt-total">{formatMinutes(weekTotal)}</td>
+              {!single &&
+                days.map((d) => {
+                  const v = dayTotal(iso(d));
+                  return (
+                    <td key={iso(d)} className="tt-num tt-daysum">
+                      {v ? formatMinutes(v) : ''}
+                    </td>
+                  );
+                })}
+              <td className="tt-num tt-total">{formatMinutes(total)}</td>
             </tr>
           </tfoot>
         </table>
@@ -341,7 +449,115 @@ function Week({ ws, admin }: { ws: string; admin: boolean }) {
           }}
         />
       )}
-    </div>
+    </>
+  );
+}
+
+/** Monat als Kalenderraster: Stunden je Tag mit den Projekten, Summe je KW. */
+function MonthGrid({
+  ws,
+  first,
+  last,
+  who,
+  onPick,
+}: {
+  ws: string;
+  first: Date;
+  last: Date;
+  who?: string;
+  onPick: (d: Date) => void;
+}) {
+  const gridStart = monday(first);
+  const weeks = Math.ceil((Math.round((last.getTime() - gridStart.getTime()) / 86400000) + 1) / 7);
+  const gridEnd = addDays(gridStart, weeks * 7 - 1);
+  const { data: entries = [] } = useEntries(ws, iso(gridStart), iso(gridEnd), who);
+  const { data: projects = [] } = useTimeProjects(ws);
+  const projectById = new Map(projects.map((p) => [p.id, p]));
+  const today = iso(new Date());
+  const month = first.getMonth();
+
+  const byDay = new Map<string, Map<string, number>>();
+  for (const e of entries) {
+    const m = byDay.get(e.day) ?? new Map<string, number>();
+    m.set(e.projectId, (m.get(e.projectId) ?? 0) + e.minutes);
+    byDay.set(e.day, m);
+  }
+  const dayTotal = (k: string) => [...(byDay.get(k)?.values() ?? [])].reduce((s, m) => s + m, 0);
+  const monthTotal = entries
+    .filter((e) => e.day >= iso(first) && e.day <= iso(last))
+    .reduce((s, e) => s + e.minutes, 0);
+  const daysWorked = [...byDay.keys()].filter((k) => k >= iso(first) && k <= iso(last)).length;
+
+  return (
+    <>
+      <div className="tm-month">
+        <div className="tm-head">
+          {Array.from({ length: 7 }, (_, i) => (
+            <span key={i} className={i >= 5 ? 'we' : ''}>
+              {wdFmt.format(addDays(gridStart, i)).replace('.', '')}
+            </span>
+          ))}
+          <span className="tm-kw-h">{t.times.sum}</span>
+        </div>
+        {Array.from({ length: weeks }, (_, w) => {
+          const ws0 = addDays(gridStart, w * 7);
+          const weekSum = Array.from({ length: 7 }, (_, i) =>
+            dayTotal(iso(addDays(ws0, i))),
+          ).reduce((a, b) => a + b, 0);
+          return (
+            <div key={iso(ws0)} className="tm-week">
+              {Array.from({ length: 7 }, (_, i) => {
+                const d = addDays(ws0, i);
+                const k = iso(d);
+                const out = d.getMonth() !== month;
+                const total = dayTotal(k);
+                const list = [...(byDay.get(k)?.entries() ?? [])].sort((a, b) => b[1] - a[1]);
+                const shown = list.length > 3 ? list.slice(0, 2) : list;
+                return (
+                  <button
+                    key={k}
+                    className={`tm-day${out ? ' out' : ''}${i >= 5 ? ' we' : ''}${k === today ? ' today' : ''}`}
+                    onClick={() => onPick(d)}
+                    aria-label={`${longFmt.format(d)}${total ? `, ${formatMinutes(total)}` : ''}`}
+                  >
+                    <span className="tm-top">
+                      <span className="tm-num">{d.getDate()}</span>
+                      {total > 0 && <b className="tm-total">{formatMinutes(total)}</b>}
+                    </span>
+                    {shown.map(([pid, m]) => {
+                      const p = projectById.get(pid);
+                      return (
+                        <span key={pid} className="tm-line" title={p?.title}>
+                          <span className="tm-p">
+                            {p?.nummer || p?.title || t.times.unknownProject}
+                          </span>
+                          <span className="tm-m">{formatMinutes(m)}</span>
+                        </span>
+                      );
+                    })}
+                    {shown.length < list.length && (
+                      <span className="tm-more">
+                        {t.times.moreProjects(list.length - shown.length)}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+              <span className="tm-kw">
+                <small>{t.times.kw(isoWeek(ws0))}</small>
+                <b>{weekSum ? formatMinutes(weekSum) : '–'}</b>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <p className="tt-hint tm-foot">
+        <span>{t.times.monthHint}</span>
+        <span>
+          {t.times.daysWorked(daysWorked)} · <b>{t.times.hours(formatMinutes(monthTotal))}</b>
+        </span>
+      </p>
+    </>
   );
 }
 

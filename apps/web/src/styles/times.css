@@ -200,6 +200,177 @@
   font-size: 12.5px;
 }
 
+/* Tag: eine Stundenspalte */
+.tt.tt-single {
+  min-width: 560px;
+}
+.tt-single .tt-c-project {
+  width: auto;
+}
+.tt-single .tt-c-activity {
+  width: 30%;
+}
+.tt-single .tt-c-day {
+  width: 110px;
+}
+.tt-single tfoot .tt-total {
+  padding-right: 16px;
+}
+
+/* Monat: Kalenderraster mit Stunden je Tag */
+.tm-month {
+  overflow-x: auto;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-lg);
+  background: var(--s2);
+}
+.tm-head,
+.tm-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(92px, 1fr)) 84px;
+  min-width: 720px;
+}
+.tm-head {
+  height: 32px;
+  align-items: center;
+  border-bottom: 1px solid var(--edge);
+  color: var(--c3);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.tm-head span {
+  padding: 0 10px;
+}
+.tm-head .we {
+  color: var(--c4);
+}
+.tm-head .tm-kw-h {
+  text-align: right;
+  border-left: 1px solid var(--edge2);
+}
+.tm-week {
+  min-height: 104px;
+  border-bottom: 1px solid var(--edge2);
+}
+.tm-week:last-child {
+  border-bottom: 0;
+}
+.tm-day {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 8px 8px;
+  border-left: 1px solid var(--edge2);
+  text-align: left;
+}
+.tm-day:first-child {
+  border-left: 0;
+}
+.tm-day:hover {
+  background: var(--hover);
+}
+.tm-day.we {
+  background: color-mix(in oklch, var(--s0) 55%, transparent);
+}
+.tm-day.out {
+  background: color-mix(in oklch, var(--s0) 80%, transparent);
+}
+.tm-day.we:hover,
+.tm-day.out:hover {
+  background: color-mix(in oklch, var(--s0) 55%, var(--hover));
+}
+.tm-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.tm-num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  margin-left: -2px;
+  padding: 0 4px;
+  border-radius: 11px;
+  color: var(--c1);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.tm-day.out .tm-num {
+  color: var(--c4);
+}
+.tm-day.today .tm-num {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.tm-total {
+  color: var(--c0);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tm-day.out .tm-total {
+  color: var(--c3);
+}
+.tm-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  color: var(--c2);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.tm-p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tm-m {
+  flex: none;
+  color: var(--c3);
+  font-variant-numeric: tabular-nums;
+}
+.tm-more {
+  color: var(--c3);
+  font-size: 12px;
+}
+.tm-kw {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 9px 10px;
+  border-left: 1px solid var(--edge2);
+  background: var(--s1);
+  font-variant-numeric: tabular-nums;
+}
+.tm-kw small {
+  color: var(--c4);
+  font: 500 10.5px var(--mono);
+}
+.tm-kw b {
+  color: var(--c0);
+  font-size: 13px;
+  font-weight: 600;
+}
+.tm-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+.tm-foot b {
+  color: var(--c0);
+  font-weight: 600;
+}
+
 /* Projekt wählen */
 .tt-pick .pick-search {
   display: flex;
@@ -401,6 +572,40 @@
 @media (max-width: 720px) {
   .week-bar {
     flex-wrap: wrap;
+  }
+  /* Monat auf dem Telefon: kompaktes Raster, nur Tagessummen */
+  .tm-head,
+  .tm-week {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    min-width: 0;
+  }
+  .tm-head span {
+    padding: 0;
+    text-align: center;
+  }
+  .tm-head .tm-kw-h,
+  .tm-kw,
+  .tm-line,
+  .tm-more {
+    display: none;
+  }
+  .tm-week {
+    min-height: 62px;
+  }
+  .tm-day {
+    align-items: center;
+    padding: 6px 2px;
+  }
+  .tm-top {
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+  }
+  .tm-num {
+    margin: 0;
+  }
+  .tm-total {
+    font-size: 11.5px;
   }
   .report-row {
     grid-template-columns: minmax(0, 1fr) 64px;
