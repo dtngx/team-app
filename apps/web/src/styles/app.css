@@ -960,3 +960,27 @@ td .select {
     animation: none;
   }
 }
+
+/* Suchtreffer: Fundstelle in der Leitfarbe, Block schimmert kurz mit (3 s) */
+::highlight(suchtreffer) {
+  background-color: color-mix(in oklch, var(--accent) 38%, transparent);
+  color: inherit;
+}
+.hit-flash {
+  position: fixed;
+  z-index: 5;
+  pointer-events: none;
+  border-radius: 6px;
+  background: color-mix(in oklch, var(--accent) 10%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent);
+  animation: hit-fade 3s ease-out forwards;
+}
+@keyframes hit-fade {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

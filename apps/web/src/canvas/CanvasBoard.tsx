@@ -31,6 +31,7 @@ import * as Y from 'yjs';
 import { t } from '../i18n';
 import { useComments, useRefreshComments } from '../lib/comments';
 import { uploadFile } from '../lib/pages';
+import { HIT_MS, hitTries, takeSearchHit, useSearchHit } from '../lib/searchHit';
 import { toast } from '../lib/toast';
 import { openPdf, type OpenPdf } from './pdf';
 import { PdfDialog } from './PdfDialog';
@@ -173,6 +174,10 @@ export function CanvasBoard({
   const refreshComments = useRefreshComments(pageId);
   useEffect(() => void (g.__canvasGlatt = glatt), [glatt]);
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
+  /** Erster Stand vom Server ist da (für den Sprung zu einem Suchtreffer). */
+  const [loaded, setLoaded] = useState(false);
+  const hit = useSearchHit(pageId);
+  const [flash, setFlash] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [collab, setCollab] = useState<{ doc: Y.Doc; provider: HocuspocusProvider } | null>(null);
   const [busy, setBusy] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
@@ -250,6 +255,7 @@ export function CanvasBoard({
       onStatus?.('connected', true);
       // Erster Aufruf: alles in den Blick nehmen.
       if (elements.size) api.scrollToContent(undefined, { fitToContent: true, animate: false });
+      setLoaded(true);
     };
     const onStatusEv = ({ status }: { status: CanvasStatus }) =>
       onStatus?.(status, provider.isSynced);
@@ -739,6 +745,37 @@ export function CanvasBoard({
     setOpenPin(root.id);
   }, [comments, api, collab, bounds]);
 
+  // Aus der Suche geöffnet: auf den gefundenen Text zoomen und ihn kurz hervorheben.
+  useEffect(() => {
+    if (!api || !loaded || !takeSearchHit(hit)) return;
+    const all = api.getSceneElements();
+    const texts = all.filter((el) => el.type === 'text');
+    let found: ExcalidrawElement | undefined;
+    for (const term of hitTries(hit.query)) {
+      found = texts.find((el) =>
+        ((el as { originalText?: string }).originalText ?? (el as { text?: string }).text ?? '')
+          .toLowerCase()
+          .includes(term),
+      );
+      if (found) break;
+    }
+    if (!found) return;
+    // Text in einer Form: die ganze Form zeigen.
+    const containerId = (found as { containerId?: string | null }).containerId;
+    const target = (containerId && all.find((el) => el.id === containerId)) || found;
+    api.scrollToContent(target, {
+      fitToViewport: true,
+      viewportZoomFactor: 0.3,
+      maxZoom: 1.5,
+      minZoom: 0.5,
+      animate: true,
+      duration: 500,
+    });
+    const [x1, y1, x2, y2] = getCommonBounds([target]);
+    setFlash({ x: x1, y: y1, w: x2 - x1, h: y2 - y1 });
+    setTimeout(() => setFlash(null), HIT_MS);
+  }, [hit, api, loaded]);
+
   // Punkte im Hintergrund wandern mit Verschieben und Zoom.
   let step = 24 * view.zoom;
   while (step < 12) step *= 2;
@@ -787,6 +824,18 @@ export function CanvasBoard({
           {editable && <MainMenu.DefaultItems.ClearCanvas />}
         </MainMenu>
       </Excalidraw>
+      {flash && (
+        <div
+          className="canvas-hit"
+          aria-hidden="true"
+          style={{
+            left: (flash.x + view.scrollX) * view.zoom - 6,
+            top: (flash.y + view.scrollY) * view.zoom - 6,
+            width: flash.w * view.zoom + 12,
+            height: flash.h * view.zoom + 12,
+          }}
+        />
+      )}
       <input
         ref={fileInput}
         type="file"
