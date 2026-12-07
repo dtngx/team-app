@@ -49,6 +49,7 @@ import type { Events } from '../lib/events.js';
 import { resolveMentions, syncMentions, valueMentionKeys } from '../lib/mentions.js';
 import { newId } from '../lib/ids.js';
 import { contactName, ensureModule } from '../lib/modules.js';
+import { applyTaskRules } from '../lib/tasks.js';
 import {
   databaseAccess,
   loadViewer,
@@ -411,6 +412,7 @@ export const databaseRoutes =
       const input = createRowInput.parse(request.body);
       const fields = await loadFields(db, id);
       const { set } = await prepareValues(fields, input.values);
+      if (access.chain[0]!.module === 'aufgaben') applyTaskRules(fields, {}, set, []);
       let position = input.position;
       if (position === undefined) {
         const [row] = await db
@@ -450,7 +452,7 @@ export const databaseRoutes =
     app.patch<RowParams>('/databases/:id/rows/:rowId', async (request) => {
       const me = current(request);
       const { id, rowId } = request.params;
-      await requireRow(me, id, rowId);
+      const access = await requireRow(me, id, rowId);
       const input = updateRowInput.parse(request.body);
       const fields = await loadFields(db, id);
       const { set, unset } = await prepareValues(fields, input.values ?? {}, rowId);
@@ -459,6 +461,7 @@ export const databaseRoutes =
         .from(page)
         .where(eq(page.id, rowId));
       const prev = before?.props ?? {};
+      if (access.chain[1]?.module === 'aufgaben') applyTaskRules(fields, prev, set, unset);
       const next = { ...prev, ...set };
       for (const k of unset) delete next[k];
       // Kontakte: Name folgt Vor-/Nachname, solange er nicht von Hand geändert wurde.

@@ -1,6 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Info, Plus } from 'lucide-react';
 import { PageIcon } from '../components/PageTree';
+import { MyWeek } from '../components/tasks/MyWeek';
 import { useWorkspace, WorkspaceLogo } from '../components/Shell';
 import { t } from '../i18n';
 import { usePageActions, useRecent } from '../lib/pages';
@@ -25,6 +26,8 @@ export function StartPage() {
     <div className="wrap">
       <h1 className="h1">{t.start.hello(me.user.name)}</h1>
       <p className="sub">{t.start.today(current?.name ?? t.nav.noWorkspace)}</p>
+
+      {current && <MyWeek wsId={current.id} userId={me.user.id} />}
 
       {current && (
         <>

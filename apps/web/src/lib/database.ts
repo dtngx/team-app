@@ -87,6 +87,8 @@ function preview(field: FieldDto, v: CellInput, prev: CellDto | undefined): Cell
       return typeof v === 'number' ? { t: 'number', v } : prev;
     case 'date':
       return typeof v === 'string' ? { t: 'date', v } : prev;
+    case 'week':
+      return typeof v === 'string' ? { t: 'week', v } : prev;
     case 'checkbox':
       return { t: 'bool', v: v === true };
     case 'select':

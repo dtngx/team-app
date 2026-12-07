@@ -26,6 +26,7 @@ import { fileRoutes } from './routes/files.js';
 import { invitationRoutes } from './routes/invitations.js';
 import { adminSetupRoutes, publicSetupRoutes } from './routes/setup.js';
 import { countUsers, loadInstance } from './lib/setup.js';
+import { rollOverTasks } from './lib/tasks.js';
 import type { ConfigDto } from '@team-app/shared';
 import { meRoutes } from './routes/me.js';
 import { pageRoutes } from './routes/pages.js';
@@ -162,6 +163,18 @@ export async function buildApp(ctx: AppContext) {
     const run = () => void outlook.syncAll().catch(() => {});
     const first = setTimeout(run, 30_000);
     const timer = setInterval(run, 5 * 60_000);
+    app.addHook('onClose', async () => (clearTimeout(first), clearInterval(timer)));
+  }
+  /* Aufgaben: nicht erledigte in die aktuelle Kalenderwoche holen (Start und alle 10 Minuten) */
+  if (env.NODE_ENV !== 'test') {
+    const roll = () =>
+      void rollOverTasks(db)
+        .then(async (changed) => {
+          for (const c of changed) await events.changed(c.databaseId, 'system');
+        })
+        .catch((err) => app.log.error({ err }, 'Aufgaben weiterschieben fehlgeschlagen'));
+    const first = setTimeout(roll, 5_000);
+    const timer = setInterval(roll, 10 * 60_000);
     app.addHook('onClose', async () => (clearTimeout(first), clearInterval(timer)));
   }
   await app.register(calendarRoutes(ctx, requireUser(), outlook), { prefix: '/api' });

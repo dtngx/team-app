@@ -5,6 +5,7 @@ import { Lock, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DatabaseView } from '../components/database/DatabaseView';
+import { TaskTabs } from '../components/tasks/TaskTabs';
 import { ShareDialog } from '../components/ShareDialog';
 import { useTopBar } from '../components/Shell';
 import { t } from '../i18n';
@@ -72,8 +73,17 @@ function ModuleBody({ id, wsId, module }: { id: string; wsId: string; module: Mo
           <h1 className="page-title module-title">{text.title}</h1>
           <p className="module-sub">{text.sub(page.workspaceName)}</p>
         </div>
-        <DatabaseView id={id} wsId={wsId} editable={atLeast(page.level, 'edit')} />
-        <SharedModules wsId={wsId} module={module} />
+        {module === 'aufgaben' ? (
+          <TaskTabs id={id} wsId={wsId} editable={atLeast(page.level, 'edit')}>
+            <DatabaseView id={id} wsId={wsId} editable={atLeast(page.level, 'edit')} />
+            <SharedModules wsId={wsId} module={module} />
+          </TaskTabs>
+        ) : (
+          <>
+            <DatabaseView id={id} wsId={wsId} editable={atLeast(page.level, 'edit')} />
+            <SharedModules wsId={wsId} module={module} />
+          </>
+        )}
       </article>
       {share && <ShareDialog page={page} onClose={() => setShare(false)} />}
     </>

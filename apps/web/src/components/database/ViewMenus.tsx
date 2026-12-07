@@ -1,4 +1,13 @@
-import type { DatabaseDto, FieldDto, FilterOp, ViewConfig, ViewDto } from '@team-app/shared';
+import {
+  addWeeks,
+  currentWeek,
+  formatWeek,
+  type DatabaseDto,
+  type FieldDto,
+  type FilterOp,
+  type ViewConfig,
+  type ViewDto,
+} from '@team-app/shared';
 import { Eye, EyeOff, GripVertical, Plus, X } from 'lucide-react';
 import { useRef } from 'react';
 import { t } from '../../i18n';
@@ -128,6 +137,25 @@ function FilterValue({
         {field.options.choices?.map((c) => (
           <option key={c.id} value={c.id}>
             {c.name}
+          </option>
+        ))}
+      </select>
+    );
+  }
+  if (field.type === 'week') {
+    const now = currentWeek();
+    const weeks = Array.from({ length: 53 }, (_, i) => addWeeks(now, i - 26));
+    return (
+      <select
+        className="select sm rule-value"
+        value={v}
+        onChange={(e) => onChange(e.target.value || null)}
+      >
+        <option value="">–</option>
+        {weeks.map((w) => (
+          <option key={w} value={w}>
+            {formatWeek(w)}
+            {w === now ? ` · ${t.weeks.thisWeek}` : ''}
           </option>
         ))}
       </select>

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { PageAccessLevel } from './index';
 import { mentionPattern, type MentionRef } from './mentions';
+import { formatWeek } from './weeks';
 
 /* Datenbanken: Felder, Einträge, Ansichten. Begriffe für Server und Oberfläche. */
 
@@ -10,6 +11,8 @@ export const fieldTypes = [
   'number',
   'date',
   'dateRange',
+  /** Kalenderwoche, gespeichert als „2026-W50“. */
+  'week',
   'select',
   'multiSelect',
   'person',
@@ -228,6 +231,8 @@ export type CellDto =
   | { t: 'bool'; v: boolean }
   /** end: Ende bei Zeiträumen. */
   | { t: 'date'; v: string; end?: string }
+  /** Kalenderwoche „2026-W50“. */
+  | { t: 'week'; v: string }
   | { t: 'select'; v: string[] }
   /** done: Aufgabe erledigt (nur bei Verknüpfungen auf Aufgaben). */
   | { t: 'refs'; v: { id: string; name: string; done?: boolean }[] }
@@ -329,6 +334,8 @@ export function cellText(c: CellDto | undefined): string {
       return c.v ? 'ja' : '';
     case 'date':
       return c.end ? `${formatDate(c.v)} – ${formatDate(c.end)}` : formatDate(c.v);
+    case 'week':
+      return formatWeek(c.v);
     case 'select':
     case 'list':
       return c.v.join(', ');

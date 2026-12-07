@@ -1,4 +1,8 @@
 import {
+  addWeeks,
+  currentWeek,
+  formatWeek,
+  formatWeekRange,
   type CellDto,
   type Choice,
   type DatabaseDto,
@@ -13,8 +17,11 @@ import {
   ArrowUpRight,
   AtSign,
   Calendar,
+  CalendarDays,
   CalendarRange,
   Check,
+  ChevronLeft,
+  ChevronRight,
   CircleChevronDown,
   Clock,
   Hash,
@@ -56,6 +63,7 @@ export const FIELD_ICONS: Record<FieldType, LucideIcon> = {
   number: Hash,
   date: Calendar,
   dateRange: CalendarRange,
+  week: CalendarDays,
   select: CircleChevronDown,
   multiSelect: List,
   person: User,
@@ -292,6 +300,7 @@ export const inlineTypes: FieldType[] = ['title', 'text', 'number', 'url', 'emai
 export const popoverTypes: FieldType[] = [
   'date',
   'dateRange',
+  'week',
   'select',
   'multiSelect',
   'person',
@@ -444,6 +453,64 @@ function DateEditor({ field, row, anchor, onClose, onChange }: EditorProps) {
           {t.db.clear}
         </button>
       </div>
+    </Floating>
+  );
+}
+
+/** Kalenderwoche wählen: Liste von Wochen, blätterbar, aktuelle und gewählte markiert. */
+function WeekEditor({ field, row, anchor, onClose, onChange }: EditorProps) {
+  const c = row.cells[field.id];
+  const value = c?.t === 'week' ? c.v : '';
+  const now = currentWeek();
+  const [from, setFrom] = useState(() => addWeeks(value || now, -2));
+  const weeks = Array.from({ length: 8 }, (_, i) => addWeeks(from, i));
+  const pick = (w: string | null) => (onChange(w), onClose());
+  return (
+    <Floating anchor={anchor} onClose={onClose} width={260} className="menu-pop week-pop">
+      <div className="week-pop-quick">
+        <button className="btn ghost sm" onClick={() => pick(now)}>
+          {t.weeks.thisWeek}
+        </button>
+        <button className="btn ghost sm" onClick={() => pick(addWeeks(now, 1))}>
+          {t.weeks.nextWeek}
+        </button>
+      </div>
+      <div className="week-pop-nav">
+        <button
+          className="icon-btn sm"
+          title={t.weeks.earlier}
+          onClick={() => setFrom(addWeeks(from, -4))}
+        >
+          <ChevronLeft size={14} />
+        </button>
+        <span>
+          {formatWeek(weeks[0]!)} – {formatWeek(weeks[weeks.length - 1]!)}
+        </span>
+        <button
+          className="icon-btn sm"
+          title={t.weeks.later}
+          onClick={() => setFrom(addWeeks(from, 4))}
+        >
+          <ChevronRight size={14} />
+        </button>
+      </div>
+      {weeks.map((w) => (
+        <button
+          key={w}
+          className={`item week-item${w === value ? ' on' : ''}${w === now ? ' now' : ''}`}
+          onClick={() => pick(w)}
+        >
+          <b>{formatWeek(w)}</b>
+          <span>{formatWeekRange(w)}</span>
+          {w === value && <Check size={14} />}
+        </button>
+      ))}
+      {value && (
+        <button className="item muted-item" onClick={() => pick(null)}>
+          <X size={14} />
+          {t.db.clear}
+        </button>
+      )}
     </Floating>
   );
 }
@@ -837,6 +904,8 @@ export function CellEditor(props: EditorProps) {
       return <DateEditor {...props} />;
     case 'dateRange':
       return <DateRangeEditor {...props} />;
+    case 'week':
+      return <WeekEditor {...props} />;
     case 'mention':
       return <MentionEditor {...props} />;
     case 'select':
