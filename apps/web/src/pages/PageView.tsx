@@ -2,11 +2,13 @@ import { atLeast, type PageDto, type SnippetScope } from '@team-app/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useNavigate, useParams } from '@tanstack/react-router';
 import {
+  Check,
   Clock,
   Eye,
   Link2,
   Lock,
   MoreHorizontal,
+  Pencil,
   Star,
   Trash2,
   Users,
@@ -62,6 +64,9 @@ const savePreview = (id: string, png: Blob) =>
     credentials: 'include',
   }).catch(() => {});
 
+/** So lange nach dem Anlegen öffnet eine eigene Seite direkt im Bearbeitungsmodus. */
+const FRESH_MS = 10 * 60_000;
+
 export function PageViewPage() {
   const { id: wsId, pageId } = useParams({ from: '/app/w/$id/seite/$pageId' });
   const { data: page, error } = usePage(pageId);
@@ -109,8 +114,29 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
   const [more, setMore] = useState(false);
   const [share, setShare] = useState(false);
   const [history, setHistory] = useState(false);
-  const editable = atLeast(page.level, 'edit');
+  // Bearbeitungsmodus: Seiten öffnen nur lesend, bis „Bearbeiten“ eingeschaltet wird.
+  // Eben selbst angelegte Seiten starten direkt im Bearbeitungsmodus.
   const isDatabase = page.kind === 'database';
+  const canEdit = atLeast(page.level, 'edit');
+  const [editing, setEditing] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (editing !== null || !me) return;
+    const fresh =
+      page.createdById === me.user.id && Date.now() - Date.parse(page.createdAt) < FRESH_MS;
+    setEditing(fresh);
+  }, [me, editing, page.createdById, page.createdAt]);
+  const editable = canEdit && editing === true;
+  const titleRef = useRef<HTMLTextAreaElement>(null);
+  const toggleEditing = () => {
+    const next = !editable;
+    setEditing(next);
+    setIconMenu(false);
+    if (!next) (document.activeElement as HTMLElement | null)?.blur?.();
+  };
+  // Neue Seite ohne Titel: Titel gleich zum Schreiben bereit
+  useEffect(() => {
+    if (editable && !page.title && !isDatabase) titleRef.current?.focus();
+  }, [editable]);
   const isRow = page.kind === 'row';
   const isCanvas = page.kind === 'canvas';
   const isSnippet = page.kind === 'snippet';
@@ -269,6 +295,19 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
                 </span>
               ))}
             </span>
+            {canEdit && (
+              <button
+                className={`btn sm edit-toggle${editable ? ' on' : ' ghost'}`}
+                title={editable ? t.wiki.editDoneHint : t.wiki.editHint}
+                aria-pressed={editable}
+                onClick={toggleEditing}
+              >
+                {editable ? <Check size={14} /> : <Pencil size={14} />}
+                <span className="edit-toggle-label">
+                  {editable ? t.wiki.editDone : t.wiki.edit}
+                </span>
+              </button>
+            )}
             {isSnippet ? (
               atLeast(page.level, 'full') && (
                 <ScopeButton
@@ -343,8 +382,14 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
                   <PageIcon icon={page.icon} size={40} />
                 </button>
               ) : (
-                editable && (
-                  <button className="add-icon" onClick={() => setIconMenu(true)}>
+                // Im Lesemodus unsichtbar, aber mit Platz: kein Springen beim Umschalten
+                canEdit && (
+                  <button
+                    className="add-icon"
+                    onClick={() => setIconMenu(true)}
+                    disabled={!editable}
+                    style={editable ? undefined : { visibility: 'hidden' }}
+                  >
                     {t.wiki.addIcon}
                   </button>
                 )
@@ -400,12 +445,12 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
                 }
               }}
               ref={(el) => {
+                titleRef.current = el;
                 if (el) {
                   el.style.height = '0';
                   el.style.height = `${el.scrollHeight}px`;
                 }
               }}
-              autoFocus={editable && !page.title}
             />
             <div className="page-meta">
               {isSnippet && <SnippetBadge scope={snippetScope} />}
@@ -424,7 +469,7 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
                   <Users size={12} /> {t.wiki.sharedHint}
                 </span>
               )}
-              {!editable && (
+              {!canEdit && (
                 <span className="badge">
                   <Eye size={12} /> {t.wiki.readOnly}
                 </span>
@@ -484,9 +529,10 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
         {history && (
           <HistoryPanel
             page={page}
-            canRestore={editable}
+            canRestore={canEdit}
             onClose={() => setHistory(false)}
             onRestore={(v) => {
+              setEditing(true);
               editorRef.current?.setContent(v.content);
               if (v.title !== title) changeTitle(v.title);
               toast(t.history.restored);

@@ -320,6 +320,15 @@ button.tree-link {
 .top .tools {
   align-items: center;
 }
+/* Bearbeitungsmodus-Schalter neben „Teilen“ */
+.btn.edit-toggle.on {
+  border-color: color-mix(in oklch, var(--accent) 45%, transparent);
+  background: color-mix(in oklch, var(--accent) 14%, var(--s1));
+  color: var(--accent);
+}
+.btn.edit-toggle.on:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--accent) 20%, var(--s1));
+}
 .top .crumb a {
   color: var(--c3);
   text-decoration: none;
@@ -735,6 +744,12 @@ button.tree-link {
   }
   .top .tools .btn.ghost {
     padding: 0 6px;
+  }
+  .top .tools .edit-toggle {
+    padding: 0 7px;
+  }
+  .top .tools .edit-toggle-label {
+    display: none;
   }
 }
 

@@ -270,6 +270,8 @@ export type PageDto = PageNodeDto & {
   module: string | null;
   crumbs: PageCrumbDto[];
   createdBy: string | null;
+  /** Für „neu angelegt“: neue eigene Seiten öffnen direkt im Bearbeitungsmodus. */
+  createdById: string | null;
   updatedBy: string | null;
   createdAt: string;
   /** Eigener, noch unbearbeiteter Entwurf: beim Verlassen ohne Änderung verwerfen. */

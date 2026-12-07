@@ -381,6 +381,10 @@ export const de = {
     edited: (when: string, who: string | null) =>
       who ? `Bearbeitet ${when} von ${who}` : `Bearbeitet ${when}`,
     readOnly: 'Nur lesen',
+    edit: 'Bearbeiten',
+    editDone: 'Fertig',
+    editHint: 'Bearbeitungsmodus einschalten',
+    editDoneHint: 'Bearbeitung beenden, Seite nur lesen',
     privateHint: 'Nur für dich sichtbar',
     restrictedHint: 'Eingeschränkt',
     sharedHint: 'Geteilt',
