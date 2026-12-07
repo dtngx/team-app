@@ -377,7 +377,7 @@ describe('Module Projekte und Kontakte', () => {
 
     const projekte = await load(p1.id);
     expect(projekte.fields.map((f) => f.name)).toContain('Projektnummer');
-    expect(projekte.fields.filter((f) => f.locked).length).toBe(11);
+    expect(projekte.fields.filter((f) => f.locked).length).toBe(12);
     expect(projekte.views.map((v) => v.type)).toEqual(['table', 'board']);
     const bauherr = field(projekte, 'Bauherr');
     expect(bauherr.options.databaseId).toBe(k.id);

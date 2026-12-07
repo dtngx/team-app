@@ -1,9 +1,15 @@
-import type { ContactCardDto, LinkPreviewDto } from '@team-app/shared';
+import type {
+  ContactCardDto,
+  LinkPreviewDto,
+  ProjectCardDto,
+  ProjectOptionDto,
+} from '@team-app/shared';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import {
+  Briefcase,
   Building2,
   Contact,
   Globe,
@@ -16,6 +22,7 @@ import {
   Video as VideoIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { CellView, Chip } from '../components/database/Cell';
 import { t } from '../i18n';
 import { api, errorText } from '../lib/api';
 import { subscribe } from '../lib/live';
@@ -24,7 +31,7 @@ import { avatarColor, initials } from '../lib/workspace';
 import type { EditorCtx } from './extensions';
 
 /*
- * Eingebettete Blöcke: Link mit Vorschau, Kontakt, Video.
+ * Eingebettete Blöcke: Link mit Vorschau, Kontakt, Projekt, Video.
  * Alle Angaben stehen in den Attributen des Knotens, damit alle Personen dasselbe sehen
  * (Echtzeit über Yjs) und Verlauf/Vorschau ohne Nachladen funktionieren.
  */
@@ -429,6 +436,230 @@ function ContactPicker(props: { pageId: string; onPick: (c: ContactCardDto) => v
           </button>
         ))}
         {!data.length && !isFetching && <div className="cp-empty">{t.wiki.embed.contactNone}</div>}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------ Projekt ---------------------------------- */
+
+export const ProjectCard = Node.create<{ pageId: string }>({
+  name: 'projectCard',
+  group: 'block',
+  atom: true,
+  draggable: true,
+  selectable: true,
+  addOptions: () => ({ pageId: '' }),
+  addAttributes: () => ({ id: { default: null }, label: { default: '' } }),
+  parseHTML: () => [{ tag: 'div[data-project]' }],
+  renderHTML: ({ HTMLAttributes }) => [
+    'div',
+    mergeAttributes({ 'data-project': HTMLAttributes.id }),
+    HTMLAttributes.label || '',
+  ],
+  renderText: ({ node }) => node.attrs.label as string,
+  addNodeView: () => ReactNodeViewRenderer(ProjectCardView),
+});
+
+/** Kleines Projektbild (Auswahlliste) oder Aktentasche ohne Bild. */
+function ProjectThumb({ p }: { p: Pick<ProjectOptionDto, 'image'> }) {
+  if (p.image) return <img className="cc-av pc-thumb" src={p.image} alt="" />;
+  return (
+    <span className="cc-av firm">
+      <Briefcase size={16} />
+    </span>
+  );
+}
+
+const projectLabel = (p: Pick<ProjectOptionDto, 'name' | 'nummer'>) =>
+  p.nummer ? `${p.nummer} ${p.name}` : p.name;
+
+function ProjectCardView({ node, updateAttributes, extension, selected }: ReactNodeViewProps) {
+  const id = node.attrs.id as string | null;
+  const e = t.wiki.embed;
+  const { data, isError } = useQuery({
+    queryKey: ['projectCard', id],
+    queryFn: () => api<ProjectCardDto>(`/api/projects/${id}`),
+    enabled: !!id,
+    staleTime: 30_000,
+    retry: false,
+  });
+  // Live: Änderungen am Projekt (oder seiner Datenbank) laden die Karte neu.
+  const qc = useQueryClient();
+  const dbId = data?.databaseId;
+  useEffect(() => {
+    if (!id) return;
+    const reload = () => void qc.invalidateQueries({ queryKey: ['projectCard', id] });
+    const offs = [subscribe(id, reload), ...(dbId ? [subscribe(dbId, reload)] : [])];
+    return () => offs.forEach((off) => off());
+  }, [id, dbId, qc]);
+  const [imgOk, setImgOk] = useState(true);
+  useEffect(() => setImgOk(true), [data?.image]);
+
+  if (!id) {
+    return (
+      <NodeViewWrapper className={`embed embed-empty${selected ? ' sel' : ''}`} data-drag-handle="">
+        <ProjectPicker
+          pageId={(extension.options as { pageId: string }).pageId}
+          onPick={(p) => updateAttributes({ id: p.id, label: projectLabel(p) })}
+        />
+      </NodeViewWrapper>
+    );
+  }
+  if (isError || !data) {
+    return (
+      <NodeViewWrapper className="embed project-card missing" data-drag-handle="">
+        <div className="pc-main" contentEditable={false}>
+          <div className="pc-body">
+            <div className="pc-head">
+              <span className="cc-av firm">
+                <Briefcase size={16} />
+              </span>
+              <div className="pc-name">
+                {isError ? e.projectMissing : (node.attrs.label as string) || e.loading}
+              </div>
+            </div>
+          </div>
+        </div>
+      </NodeViewWrapper>
+    );
+  }
+
+  const byKey = (k: string) => data.fields.find((f) => f.key === k);
+  const filled = (k: string) => {
+    const f = byKey(k);
+    const c = f && data.cells[f.id];
+    return f && c && c.t !== 'empty' ? { f, c } : null;
+  };
+  const status = filled('status');
+  const begin = filled('beginn');
+  const end = filled('ende');
+  const meta = ['leitung', 'bauherr', 'ort']
+    .map(filled)
+    .filter((x): x is NonNullable<typeof x> => !!x);
+  const view = (x: NonNullable<ReturnType<typeof filled>>) => (
+    <CellView field={x.f} cell={x.c} wsId={data.workspaceId} />
+  );
+  const statusChips =
+    status?.c.t === 'select'
+      ? status.c.v
+          .map((v) => status.f.options.choices?.find((ch) => ch.id === v))
+          .filter((ch): ch is NonNullable<typeof ch> => !!ch)
+      : [];
+
+  return (
+    <NodeViewWrapper className={`embed project-card${selected ? ' sel' : ''}`} data-drag-handle="">
+      <div className={`pc-main${data.image && imgOk ? ' with-img' : ''}`} contentEditable={false}>
+        {data.image && imgOk && (
+          <Link
+            to="/w/$id/seite/$pageId"
+            params={{ id: data.workspaceId, pageId: data.id }}
+            className="pc-img"
+            tabIndex={-1}
+          >
+            <img src={data.image} alt="" loading="lazy" onError={() => setImgOk(false)} />
+          </Link>
+        )}
+        <div className="pc-body">
+          <div className="pc-head">
+            {!(data.image && imgOk) && (
+              <span className="cc-av firm">
+                <Briefcase size={16} />
+              </span>
+            )}
+            <Link
+              to="/w/$id/seite/$pageId"
+              params={{ id: data.workspaceId, pageId: data.id }}
+              className="pc-title"
+              title={e.openProject}
+            >
+              {data.nummer && <span className="pc-num">{data.nummer}</span>}
+              <span className="pc-name">{data.name}</span>
+            </Link>
+            {statusChips.length > 0 && (
+              <span className="chips pc-status">
+                {statusChips.map((ch) => (
+                  <Chip key={ch.id} name={ch.name} color={ch.color} />
+                ))}
+              </span>
+            )}
+          </div>
+          {(meta.length > 0 || begin || end) && (
+            <dl className="pc-meta">
+              {meta.map((x) => (
+                <div key={x.f.id}>
+                  <dt>{x.f.name}</dt>
+                  <dd>{view(x)}</dd>
+                </div>
+              ))}
+              {(begin || end) && (
+                <div>
+                  <dt>{e.period}</dt>
+                  <dd>
+                    {begin && view(begin)}
+                    {begin && end && <span className="pc-dash">–</span>}
+                    {end && view(end)}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          )}
+        </div>
+      </div>
+    </NodeViewWrapper>
+  );
+}
+
+function ProjectPicker(props: { pageId: string; onPick: (p: ProjectOptionDto) => void }) {
+  const [q, setQ] = useState('');
+  const [index, setIndex] = useState(0);
+  const { data = [], isFetching } = useQuery({
+    queryKey: ['projectOptions', props.pageId, q],
+    queryFn: () =>
+      api<ProjectOptionDto[]>(
+        `/api/pages/${props.pageId}/project-options?q=${encodeURIComponent(q)}`,
+      ),
+    staleTime: 10_000,
+    placeholderData: (prev) => prev,
+  });
+  const focus = useTakeFocus();
+  useEffect(() => setIndex(0), [q]);
+  return (
+    <div className="contact-picker" contentEditable={false}>
+      <div className="embed-input">
+        <span className="ei-icon">
+          <Briefcase />
+        </span>
+        <input
+          autoFocus={focus}
+          value={q}
+          placeholder={t.wiki.embed.projectPlaceholder}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') setIndex((i) => Math.min(i + 1, data.length - 1));
+            else if (e.key === 'ArrowUp') setIndex((i) => Math.max(i - 1, 0));
+            else if (e.key === 'Enter' && data[index]) props.onPick(data[index]);
+            else return;
+            e.preventDefault();
+          }}
+        />
+      </div>
+      <div className="cp-list">
+        {data.map((p, i) => (
+          <button
+            key={p.id}
+            type="button"
+            className={`cp-item${i === index ? ' on' : ''}`}
+            onMouseEnter={() => setIndex(i)}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => props.onPick(p)}
+          >
+            <ProjectThumb p={p} />
+            <span className="cp-name">{p.name}</span>
+            {p.nummer && <small>{p.nummer}</small>}
+          </button>
+        ))}
+        {!data.length && !isFetching && <div className="cp-empty">{t.wiki.embed.projectNone}</div>}
       </div>
     </div>
   );

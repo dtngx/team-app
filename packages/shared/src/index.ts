@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { hexColor } from './colors';
 import type { MentionRef, MentionSource } from './mentions';
+import type { CellDto, FieldDto } from './database';
 
 /* Begriffe, die Server und Web-Oberfläche teilen. */
 
@@ -458,4 +459,23 @@ export type ContactCardDto = {
   telefon: string | null;
   mobil: string | null;
 };
+
+/** Projekt-Eintrag für den Projekt-Block: Hauptbild, Name und wichtige feste Felder. */
+export type ProjectCardDto = {
+  id: string;
+  workspaceId: string;
+  name: string;
+  /** Projekt-Datenbank (für Live-Aktualisierung). */
+  databaseId: string | null;
+  /** Hauptbild (URL) oder null. */
+  image: string | null;
+  /** Projektnummer als Text (für Auswahlliste und Kopfzeile). */
+  nummer: string | null;
+  /** Felder für die Karte (Status, Leitung, Bauherr, Ort, Beginn, Ende), in dieser Reihenfolge. */
+  fields: FieldDto[];
+  cells: Record<string, CellDto>;
+};
+
+/** Projekt zur Auswahl im Projekt-Block (ohne Felder). */
+export type ProjectOptionDto = Omit<ProjectCardDto, 'fields' | 'cells'>;
 export * from './weeks';

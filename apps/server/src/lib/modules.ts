@@ -58,6 +58,7 @@ export const MODULES: Record<
   projekte: {
     title: 'Projekte',
     fields: [
+      { key: 'hauptbild', name: 'Hauptbild', type: 'image' },
       { key: 'nummer', name: 'Projektnummer', type: 'text' },
       {
         key: 'status',

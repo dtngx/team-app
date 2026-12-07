@@ -1,4 +1,9 @@
-import type { ContactCardDto, DatabaseDto } from '@team-app/shared';
+import type {
+  ContactCardDto,
+  DatabaseDto,
+  ProjectCardDto,
+  ProjectOptionDto,
+} from '@team-app/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bootstrap } from './bootstrap.js';
 import { isPublicAddress, parseMeta } from './lib/link-preview.js';
@@ -171,6 +176,86 @@ describe('Kontakt-Block', () => {
     expect((await get(`/api/contacts/${contact}`, users.bob)).statusCode).toBe(404);
     // Normale Seiten sind keine Kontakte.
     expect((await get(`/api/contacts/${wiki}`, users.kevin)).statusCode).toBe(404);
+  });
+});
+
+describe('Projekt-Block', () => {
+  it('Projekte haben ein festes Feld Hauptbild', async () => {
+    const W = ws['KEKS ARCHITEKTEN']!;
+    const p = (await get(`/api/workspaces/${W}/modules/projekte`, users.kevin)).json() as {
+      id: string;
+    };
+    const d = (await get(`/api/databases/${p.id}`, users.kevin)).json() as DatabaseDto;
+    const f = d.fields.find((x) => x.key === 'hauptbild');
+    expect(f).toMatchObject({ name: 'Hauptbild', type: 'image', locked: true });
+  });
+
+  it('bietet Projekte an und zeigt Hauptbild, Status und Felder', async () => {
+    const W = ws['KEKS ARCHITEKTEN']!;
+    const p = (await get(`/api/workspaces/${W}/modules/projekte`, users.kevin)).json() as {
+      id: string;
+    };
+    const d = (await get(`/api/databases/${p.id}`, users.kevin)).json() as DatabaseDto;
+    const f = (key: string) => d.fields.find((x) => x.key === key)!.id;
+    const row = await send('POST', `/api/databases/${p.id}/rows`, users.kevin, {
+      title: 'Wohnhaus am Hang',
+      values: { [f('nummer')]: '2604', [f('status')]: 'laufend', [f('ort')]: 'Freiburg' },
+    });
+    expect(row.statusCode, row.body).toBe(201);
+    const id = (row.json() as { id: string }).id;
+    const wiki = (
+      (
+        await send('POST', '/api/pages', users.kevin, { workspaceId: W, title: 'Projektnotiz' })
+      ).json() as { id: string }
+    ).id;
+
+    const opts = (
+      await get(`/api/pages/${wiki}/project-options?q=hang`, users.kevin)
+    ).json() as ProjectOptionDto[];
+    expect(opts).toEqual([
+      expect.objectContaining({ id, name: 'Wohnhaus am Hang', nummer: '2604', image: null }),
+    ]);
+
+    const boundary = '----teamapp';
+    const up = await t.app.inject({
+      method: 'POST',
+      url: `/api/pages/${id}/files`,
+      headers: {
+        cookie: users.kevin,
+        origin: PUBLIC_URL,
+        'content-type': `multipart/form-data; boundary=${boundary}`,
+      },
+      payload: Buffer.concat([
+        Buffer.from(
+          `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="ansicht"\r\nContent-Type: image/jpeg\r\n\r\n`,
+        ),
+        Buffer.from('bild'),
+        Buffer.from(`\r\n--${boundary}--\r\n`),
+      ]),
+    });
+    const img = up.json() as { id: string; url: string };
+    const set = await send('PATCH', `/api/databases/${p.id}/rows/${id}`, users.kevin, {
+      values: { [f('hauptbild')]: img.id },
+    });
+    expect(set.statusCode, set.body).toBe(200);
+
+    const card = (await get(`/api/projects/${id}`, users.kevin)).json() as ProjectCardDto;
+    expect(card).toMatchObject({ name: 'Wohnhaus am Hang', nummer: '2604', image: img.url });
+    expect(card.databaseId).toBe(p.id);
+    expect(card.fields.map((x) => x.key)).toEqual([
+      'status',
+      'leitung',
+      'bauherr',
+      'ort',
+      'beginn',
+      'ende',
+    ]);
+    expect(card.cells[f('status')]).toEqual({ t: 'select', v: ['laufend'] });
+    expect(card.cells[f('ort')]).toMatchObject({ t: 'text', v: 'Freiburg' });
+
+    // Fremde Workspaces sehen nichts, normale Seiten sind keine Projekte.
+    expect((await get(`/api/projects/${id}`, users.bob)).statusCode).toBe(404);
+    expect((await get(`/api/projects/${wiki}`, users.kevin)).statusCode).toBe(404);
   });
 });
 

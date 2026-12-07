@@ -143,8 +143,9 @@ export function docMentionKeys(doc: PmNode): string[] {
     const id = n.attrs?.id;
     if (typeof id === 'string' && id) {
       if (n.type === 'mention') out.add(n.attrs?.kind === 'page' ? pageKey(id) : id);
-      // Link zu Seite und Kontakt-Block: Ziel zeigt „Erwähnt in“.
-      if (n.type === 'pageLink' || n.type === 'contactCard') out.add(pageKey(id));
+      // Link zu Seite, Kontakt- und Projekt-Block: Ziel zeigt „Erwähnt in“.
+      if (n.type === 'pageLink' || n.type === 'contactCard' || n.type === 'projectCard')
+        out.add(pageKey(id));
     }
     for (const c of n.content ?? []) walk(c);
   };

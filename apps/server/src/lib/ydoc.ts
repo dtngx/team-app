@@ -90,6 +90,7 @@ const BLOCKS = new Set([
   'callout',
   'linkCard',
   'contactCard',
+  'projectCard',
   'video',
 ]);
 
@@ -101,7 +102,12 @@ export function jsonToText(node: PmNode): string {
     if (n.type === 'pageLink' && typeof n.attrs?.title === 'string') parts.push(n.attrs.title);
     if (n.type === 'mention' && typeof n.attrs?.label === 'string') parts.push(`@${n.attrs.label}`);
     // Blöcke ohne Text: Name, Titel bzw. Adresse für die Suche.
-    if (n.type === 'linkCard' || n.type === 'contactCard' || n.type === 'video') {
+    if (
+      n.type === 'linkCard' ||
+      n.type === 'contactCard' ||
+      n.type === 'projectCard' ||
+      n.type === 'video'
+    ) {
       for (const k of ['label', 'title', 'host', 'name']) {
         const v = n.attrs?.[k];
         if (typeof v === 'string' && v) parts.push(`${v} `);
