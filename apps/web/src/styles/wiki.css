@@ -808,3 +808,41 @@ button.tree-link {
     display: none;
   }
 }
+
+/* Hinweis im Lesemodus: kurz an der Klickstelle */
+.locked-hint {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(440px, calc(100vw - 16px));
+  padding: 6px 6px 6px 10px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-md);
+  background: var(--s2);
+  color: var(--c1);
+  font-size: 13px;
+  box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.25);
+  animation:
+    locked-hint-in 140ms ease-out,
+    locked-hint-out 300ms ease-in 3.2s forwards;
+}
+.locked-hint > svg {
+  flex: none;
+  color: var(--c3);
+}
+.locked-hint .btn {
+  flex: none;
+}
+@keyframes locked-hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes locked-hint-out {
+  to {
+    opacity: 0;
+  }
+}

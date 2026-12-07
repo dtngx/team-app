@@ -2,13 +2,11 @@ import { atLeast, type PageDto, type SnippetScope } from '@team-app/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useNavigate, useParams } from '@tanstack/react-router';
 import {
-  Check,
   Clock,
   Eye,
   Link2,
   Lock,
   MoreHorizontal,
-  Pencil,
   Star,
   Trash2,
   Users,
@@ -22,6 +20,7 @@ import { DatabaseView } from '../components/database/DatabaseView';
 import { RowProperties } from '../components/database/RowProperties';
 import { Backlinks } from '../components/Backlinks';
 import { Comments } from '../components/Comments';
+import { EditToggle, LockedArea } from '../components/EditMode';
 import { MentionSourceProvider, type MentionSource } from '../components/TaskFromMention';
 import { FolderContents } from '../components/FolderContents';
 import { HistoryPanel } from '../components/HistoryPanel';
@@ -295,19 +294,7 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
                 </span>
               ))}
             </span>
-            {canEdit && (
-              <button
-                className={`btn sm edit-toggle${editable ? ' on' : ' ghost'}`}
-                title={editable ? t.wiki.editDoneHint : t.wiki.editHint}
-                aria-pressed={editable}
-                onClick={toggleEditing}
-              >
-                {editable ? <Check size={14} /> : <Pencil size={14} />}
-                <span className="edit-toggle-label">
-                  {editable ? t.wiki.editDone : t.wiki.edit}
-                </span>
-              </button>
-            )}
+            {canEdit && <EditToggle on={editable} onToggle={toggleEditing} />}
             {isSnippet ? (
               atLeast(page.level, 'full') && (
                 <ScopeButton
@@ -371,160 +358,162 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
 
       <div className={`page-layout${history ? ' with-panel' : ''}`}>
         <article className={`page${isDatabase ? ' page-db' : ''}${isCanvas ? ' page-canvas' : ''}`}>
-          <div className="page-head">
-            <div style={{ position: 'relative' }}>
-              {page.icon ? (
-                <button
-                  className="page-icon"
-                  onClick={() => editable && setIconMenu(true)}
-                  disabled={!editable}
-                >
-                  <PageIcon icon={page.icon} size={40} />
-                </button>
-              ) : (
-                // Im Lesemodus unsichtbar, aber mit Platz: kein Springen beim Umschalten
-                canEdit && (
+          <LockedArea locked={canEdit && !editable} onUnlock={() => setEditing(true)}>
+            <div className="page-head">
+              <div style={{ position: 'relative' }}>
+                {page.icon ? (
                   <button
-                    className="add-icon"
-                    onClick={() => setIconMenu(true)}
+                    className="page-icon"
+                    onClick={() => editable && setIconMenu(true)}
                     disabled={!editable}
-                    style={editable ? undefined : { visibility: 'hidden' }}
                   >
-                    {t.wiki.addIcon}
+                    <PageIcon icon={page.icon} size={40} />
                   </button>
-                )
-              )}
-              {iconMenu && (
-                <Menu
-                  onClose={() => setIconMenu(false)}
-                  style={{ left: 0, right: 'auto', top: 44 }}
-                >
-                  <div className="icon-grid">
-                    {Object.entries(PAGE_ICONS).map(([name, Icon]) => (
-                      <button
-                        key={name}
-                        title={name}
-                        className={page.icon === iconValue(name) ? 'on' : undefined}
-                        onClick={() => {
-                          setIconMenu(false);
-                          actions.update.mutate({ id: page.id, icon: iconValue(name) });
-                        }}
-                      >
-                        <Icon size={18} />
-                      </button>
-                    ))}
-                  </div>
-                  {page.icon && (
-                    <>
-                      <hr />
-                      <button
-                        className="item"
-                        onClick={() => (
-                          setIconMenu(false),
-                          actions.update.mutate({ id: page.id, icon: null })
-                        )}
-                      >
-                        {t.wiki.removeIcon}
-                      </button>
-                    </>
-                  )}
-                </Menu>
-              )}
+                ) : (
+                  // Im Lesemodus unsichtbar, aber mit Platz: kein Springen beim Umschalten
+                  canEdit && (
+                    <button
+                      className="add-icon"
+                      onClick={() => setIconMenu(true)}
+                      disabled={!editable}
+                      style={editable ? undefined : { visibility: 'hidden' }}
+                    >
+                      {t.wiki.addIcon}
+                    </button>
+                  )
+                )}
+                {iconMenu && (
+                  <Menu
+                    onClose={() => setIconMenu(false)}
+                    style={{ left: 0, right: 'auto', top: 44 }}
+                  >
+                    <div className="icon-grid">
+                      {Object.entries(PAGE_ICONS).map(([name, Icon]) => (
+                        <button
+                          key={name}
+                          title={name}
+                          className={page.icon === iconValue(name) ? 'on' : undefined}
+                          onClick={() => {
+                            setIconMenu(false);
+                            actions.update.mutate({ id: page.id, icon: iconValue(name) });
+                          }}
+                        >
+                          <Icon size={18} />
+                        </button>
+                      ))}
+                    </div>
+                    {page.icon && (
+                      <>
+                        <hr />
+                        <button
+                          className="item"
+                          onClick={() => (
+                            setIconMenu(false),
+                            actions.update.mutate({ id: page.id, icon: null })
+                          )}
+                        >
+                          {t.wiki.removeIcon}
+                        </button>
+                      </>
+                    )}
+                  </Menu>
+                )}
+              </div>
+              <textarea
+                className="page-title"
+                value={title}
+                rows={1}
+                placeholder={t.wiki.titlePlaceholder}
+                readOnly={!editable}
+                onChange={(e) => changeTitle(e.target.value.replace(/\n/g, ''))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || (e.key === 'ArrowDown' && !e.shiftKey)) {
+                    e.preventDefault();
+                    editorRef.current?.focus();
+                  }
+                }}
+                ref={(el) => {
+                  titleRef.current = el;
+                  if (el) {
+                    el.style.height = '0';
+                    el.style.height = `${el.scrollHeight}px`;
+                  }
+                }}
+              />
+              <div className="page-meta">
+                {isSnippet && <SnippetBadge scope={snippetScope} />}
+                {page.private && !isSnippet && (
+                  <span className="badge">
+                    <Lock size={12} /> {t.wiki.privateHint}
+                  </span>
+                )}
+                {page.restricted && (
+                  <span className="badge">
+                    <Lock size={12} /> {t.wiki.restrictedHint}
+                  </span>
+                )}
+                {page.shared && !isSnippet && (
+                  <span className="badge">
+                    <Users size={12} /> {t.wiki.sharedHint}
+                  </span>
+                )}
+                {!canEdit && (
+                  <span className="badge">
+                    <Eye size={12} /> {t.wiki.readOnly}
+                  </span>
+                )}
+                <span>{t.wiki.edited(ago(page.updatedAt), page.updatedBy)}</span>
+                {!isDatabase && !isFolder && status.s !== 'connected' && !status.synced && (
+                  <span className="muted">{t.wiki.connecting}</span>
+                )}
+              </div>
             </div>
-            <textarea
-              className="page-title"
-              value={title}
-              rows={1}
-              placeholder={t.wiki.titlePlaceholder}
-              readOnly={!editable}
-              onChange={(e) => changeTitle(e.target.value.replace(/\n/g, ''))}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || (e.key === 'ArrowDown' && !e.shiftKey)) {
-                  e.preventDefault();
-                  editorRef.current?.focus();
+            {isRow && page.parentId && (
+              <RowProperties
+                databaseId={page.parentId}
+                rowId={page.id}
+                wsId={wsId}
+                sharedFrom={
+                  me?.workspaces.some((w) => w.id === page.workspaceId)
+                    ? undefined
+                    : page.workspaceName
                 }
-              }}
-              ref={(el) => {
-                titleRef.current = el;
-                if (el) {
-                  el.style.height = '0';
-                  el.style.height = `${el.scrollHeight}px`;
-                }
-              }}
-            />
-            <div className="page-meta">
-              {isSnippet && <SnippetBadge scope={snippetScope} />}
-              {page.private && !isSnippet && (
-                <span className="badge">
-                  <Lock size={12} /> {t.wiki.privateHint}
-                </span>
-              )}
-              {page.restricted && (
-                <span className="badge">
-                  <Lock size={12} /> {t.wiki.restrictedHint}
-                </span>
-              )}
-              {page.shared && !isSnippet && (
-                <span className="badge">
-                  <Users size={12} /> {t.wiki.sharedHint}
-                </span>
-              )}
-              {!canEdit && (
-                <span className="badge">
-                  <Eye size={12} /> {t.wiki.readOnly}
-                </span>
-              )}
-              <span>{t.wiki.edited(ago(page.updatedAt), page.updatedBy)}</span>
-              {!isDatabase && !isFolder && status.s !== 'connected' && !status.synced && (
-                <span className="muted">{t.wiki.connecting}</span>
-              )}
-            </div>
-          </div>
-          {isRow && page.parentId && (
-            <RowProperties
-              databaseId={page.parentId}
-              rowId={page.id}
-              wsId={wsId}
-              sharedFrom={
-                me?.workspaces.some((w) => w.id === page.workspaceId)
-                  ? undefined
-                  : page.workspaceName
-              }
-              editable={editable}
-            />
-          )}
-          <MentionSourceProvider value={isDatabase ? null : mentionSource}>
-            {isCanvas ? (
-              <Suspense fallback={<div className="canvas-board canvas-loading" />}>
-                <CanvasBoard
-                  pageId={page.id}
-                  editable={editable}
-                  canComment={atLeast(page.level, 'comment')}
-                  user={{ id: me?.user.id ?? '', name: me?.user.name ?? '', color: userColor }}
-                  onStatus={(s, synced) => setStatus({ s, synced })}
-                  onPeers={setPeers}
-                  onPreview={(png) => void savePreview(page.id, png)}
-                />
-              </Suspense>
-            ) : isDatabase ? (
-              <DatabaseView id={page.id} wsId={wsId} editable={editable} />
-            ) : isFolder ? (
-              <FolderContents page={page} />
-            ) : (
-              <PageEditor
-                ref={editorRef}
-                ctx={ctx}
                 editable={editable}
-                user={{ name: me?.user.name ?? '', color: userColor }}
-                onStatus={(s, synced) => setStatus({ s, synced })}
-                onPeers={setPeers}
               />
             )}
-            {!isSnippet && !isFolder && <Backlinks pageId={page.id} />}
-            {!isDatabase && !isCanvas && !isSnippet && !isFolder && (
-              <Comments pageId={page.id} canComment={atLeast(page.level, 'comment')} />
-            )}
-          </MentionSourceProvider>
+            <MentionSourceProvider value={isDatabase ? null : mentionSource}>
+              {isCanvas ? (
+                <Suspense fallback={<div className="canvas-board canvas-loading" />}>
+                  <CanvasBoard
+                    pageId={page.id}
+                    editable={editable}
+                    canComment={atLeast(page.level, 'comment')}
+                    user={{ id: me?.user.id ?? '', name: me?.user.name ?? '', color: userColor }}
+                    onStatus={(s, synced) => setStatus({ s, synced })}
+                    onPeers={setPeers}
+                    onPreview={(png) => void savePreview(page.id, png)}
+                  />
+                </Suspense>
+              ) : isDatabase ? (
+                <DatabaseView id={page.id} wsId={wsId} editable={editable} />
+              ) : isFolder ? (
+                <FolderContents page={page} />
+              ) : (
+                <PageEditor
+                  ref={editorRef}
+                  ctx={ctx}
+                  editable={editable}
+                  user={{ name: me?.user.name ?? '', color: userColor }}
+                  onStatus={(s, synced) => setStatus({ s, synced })}
+                  onPeers={setPeers}
+                />
+              )}
+              {!isSnippet && !isFolder && <Backlinks pageId={page.id} />}
+              {!isDatabase && !isCanvas && !isSnippet && !isFolder && (
+                <Comments pageId={page.id} canComment={atLeast(page.level, 'comment')} />
+              )}
+            </MentionSourceProvider>
+          </LockedArea>
         </article>
         {history && (
           <HistoryPanel
