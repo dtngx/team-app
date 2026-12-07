@@ -49,6 +49,7 @@ import {
 } from '../lib/database.js';
 import type { Events } from '../lib/events.js';
 import { readers, resolveMentions, syncMentions, valueMentionKeys } from '../lib/mentions.js';
+import { keepDraft } from '../lib/drafts.js';
 import { newId } from '../lib/ids.js';
 import { contactName, ensureModule } from '../lib/modules.js';
 import { applyTaskRules } from '../lib/tasks.js';
@@ -412,7 +413,12 @@ export const databaseRoutes =
       me: CurrentUser,
       id: string,
       workspaceId: string,
-      input: { title: string; values: Record<string, unknown>; position?: number },
+      input: {
+        title: string;
+        values: Record<string, unknown>;
+        position?: number;
+        draft?: boolean;
+      },
     ) => {
       const fields = await loadFields(db, id);
       const { set } = await prepareValues(fields, input.values);
@@ -439,6 +445,7 @@ export const databaseRoutes =
         props: set,
         createdById: me.id,
         updatedById: me.id,
+        draft: Boolean(input.draft),
       });
       const touched = await syncReverse(fields, rowId, {}, set);
       await syncFieldMentions(fields, rowId, Object.keys(set), set, me.id);
@@ -537,6 +544,7 @@ export const databaseRoutes =
             : sql`${page.props} || ${JSON.stringify(set)}::jsonb`,
           updatedAt: new Date(),
           updatedById: me.id,
+          draft: false,
         })
         .where(eq(page.id, rowId));
       const touched = await syncReverse(fields, rowId, prev, next);
@@ -637,6 +645,7 @@ export const databaseRoutes =
       const me = current(request);
       const id = request.params.id;
       const access = await requireDatabase(db, me, id, 'edit');
+      await keepDraft(db, id);
       const input = createFieldInput.parse(request.body);
       const fields = await loadFields(db, id);
       assertUniqueName(fields, input.name);
@@ -690,6 +699,7 @@ export const databaseRoutes =
       const me = current(request);
       const { id, fieldId } = request.params;
       const { fields, field } = await requireField(me, id, fieldId);
+      await keepDraft(db, id);
       const input = updateFieldInput.parse(request.body);
       const patch: Partial<typeof dbField.$inferInsert> = {};
       if (input.name !== undefined && input.name !== field.name) {
@@ -727,6 +737,7 @@ export const databaseRoutes =
       const me = current(request);
       const { id, fieldId } = request.params;
       const { field } = await requireField(me, id, fieldId);
+      await keepDraft(db, id);
       if (field.type === 'title') throw invalid('Das Namensfeld bleibt.');
       if (field.locked) throw invalid('Feste Felder eines Moduls bleiben erhalten.');
       const remove = [{ db: id, field: fieldId }];
@@ -773,6 +784,7 @@ export const databaseRoutes =
       const me = current(request);
       const id = request.params.id;
       await requireDatabase(db, me, id, 'edit');
+      await keepDraft(db, id);
       const input = createViewInput.parse(request.body);
       const [row] = await db
         .select({ max: sql<number | null>`max(${dbView.position})` })
@@ -831,6 +843,7 @@ export const databaseRoutes =
       const me = current(request);
       const { id, viewId } = request.params;
       await requireView(me, id, viewId);
+      await keepDraft(db, id);
       const input = updateViewInput.parse(request.body);
       await db.update(dbView).set(input).where(eq(dbView.id, viewId));
       await events.changed(id, me.id);
@@ -841,6 +854,7 @@ export const databaseRoutes =
       const me = current(request);
       const { id, viewId } = request.params;
       await requireView(me, id, viewId);
+      await keepDraft(db, id);
       const others = await db
         .select({ id: dbView.id })
         .from(dbView)

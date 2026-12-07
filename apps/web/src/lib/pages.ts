@@ -170,6 +170,8 @@ export function usePageActions(ws?: string) {
       private?: boolean;
       title?: string;
       kind?: 'page' | 'database' | 'canvas' | 'folder';
+      /** Neu angelegt und gleich geöffnet: ohne Bearbeitung beim Verlassen verwerfen. */
+      draft?: boolean;
     }) =>
       api<PageNodeDto>('/api/pages', {
         method: 'POST',
@@ -179,6 +181,7 @@ export function usePageActions(ws?: string) {
           private: input.private ?? false,
           title: input.title ?? '',
           kind: input.kind ?? 'page',
+          draft: input.draft ?? false,
         },
       }),
     onSuccess: (node) => patchTree((pages) => [...pages, node]),

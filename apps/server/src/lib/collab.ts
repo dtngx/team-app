@@ -161,7 +161,17 @@ export function createCollab(db: Db, log: (msg: string, err?: unknown) => void) 
     return true;
   }
 
-  return Object.assign(hocuspocus, { snapshot });
+  /** Hat außer `userId` gerade noch jemand die Seite geöffnet? */
+  function openByOthers(pageId: string, userId: string): boolean {
+    const doc = hocuspocus.documents.get(pageId);
+    if (!doc) return false;
+    for (const conn of doc.connections.keys()) {
+      if ((conn.context as CollabContext | undefined)?.user?.id !== userId) return true;
+    }
+    return false;
+  }
+
+  return Object.assign(hocuspocus, { snapshot, openByOthers });
 }
 
 export type Collab = ReturnType<typeof createCollab>;

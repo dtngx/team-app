@@ -8,6 +8,7 @@ import type { Db } from './db/client.js';
 import type { Env } from './env.js';
 import { HttpError, loadCurrentUser, toHeaders, type CurrentUser } from './lib/access.js';
 import { createCollab } from './lib/collab.js';
+import { sweepDrafts } from './lib/drafts.js';
 import { createEvents } from './lib/events.js';
 import { adminRoutes } from './routes/admin.js';
 import { commentRoutes } from './routes/comments.js';
@@ -178,6 +179,19 @@ export async function buildApp(ctx: AppContext) {
     const first = setTimeout(roll, 5_000);
     const timer = setInterval(roll, 10 * 60_000);
     app.addHook('onClose', async () => (clearTimeout(first), clearInterval(timer)));
+  }
+  /* Liegen gebliebene, unbearbeitete Entwürfe (z. B. Fenster geschlossen) aufräumen */
+  if (env.NODE_ENV !== 'test') {
+    const sweep = () =>
+      void sweepDrafts(db, collab)
+        .then(async (gone) => {
+          for (const g of gone) {
+            if (g.kind === 'row' && g.parentId) await events.changed(g.parentId, 'system');
+          }
+        })
+        .catch((err) => app.log.error({ err }, 'Entwürfe aufräumen fehlgeschlagen'));
+    const timer = setInterval(sweep, 10 * 60_000);
+    app.addHook('onClose', async () => clearInterval(timer));
   }
   await app.register(calendarRoutes(ctx, requireUser(), outlook), { prefix: '/api' });
   await app.register(outlookRoutes(ctx, requireUser(), outlook), { prefix: '/api' });

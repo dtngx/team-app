@@ -120,6 +120,8 @@ export const createRowInput = z.object({
   title: z.string().max(200).default(''),
   values: z.record(z.string(), cellInput).default({}),
   position: z.number().finite().optional(),
+  /** Entwurf: wird verworfen, wenn der Eintrag ohne jede Bearbeitung wieder verlassen wird. */
+  draft: z.boolean().default(false),
 });
 /** Aufgabe aus einer @Erwähnung: Zuständige Person, Fälligkeit, Quelle (Seite/Eintrag). */
 export const taskFromMentionInput = z.object({

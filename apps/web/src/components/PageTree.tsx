@@ -108,6 +108,7 @@ export function PageTree({ workspaceId }: { workspaceId: string }) {
       private: priv,
       kind,
       title: kind === 'folder' ? t.folders.defaultName : undefined,
+      draft: kind !== 'folder',
     });
     if (parentId) setOpenPersist((s) => s.add(parentId));
     // Ordner bleiben in der Leiste: gleich benennen statt öffnen.

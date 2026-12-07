@@ -31,6 +31,7 @@ import { t } from '../../i18n';
 import { errorText } from '../../lib/api';
 import { PageIcon } from '../../lib/icons';
 import { useDatabase, useDatabaseActions, type CellInput } from '../../lib/database';
+import { useDiscardDraft, useOnLeave } from '../../lib/drafts';
 import { applyView, choicesOf, visibleFields, type Group } from '../../lib/dbview';
 import { toast } from '../../lib/toast';
 import {
@@ -127,8 +128,19 @@ function DatabaseBody({ d, wsId, editable }: { d: DatabaseDto; wsId: string; edi
       ? actions.updateView.mutate({ viewId: view.id, config: { ...view.config, ...c } })
       : setLocal((l) => ({ ...l, [view.id]: { ...l[view.id], ...c } }));
 
-  const openRow = (rowId: string) =>
+  // Hier angelegte, noch unbearbeitete Einträge beim Verlassen der Ansicht verwerfen.
+  // (Geöffnete Einträge verwirft die Seitenansicht selbst.)
+  const drafts = useRef(new Set<string>());
+  const discardDraft = useDiscardDraft();
+  useOnLeave(() => {
+    for (const rowId of drafts.current) void discardDraft(rowId, wsId, d.id);
+  });
+
+  const openRow = (rowId: string) => {
+    // Geöffnet: verwirft dann die Seitenansicht beim Verlassen.
+    drafts.current.delete(rowId);
     void navigate({ to: '/w/$id/seite/$pageId', params: { id: wsId, pageId: rowId } });
+  };
 
   const setValue = (row: RowDto, field: FieldDto, v: CellInput) => {
     if (field.type === 'title')
@@ -156,9 +168,10 @@ function DatabaseBody({ d, wsId, editable }: { d: DatabaseDto; wsId: string; edi
             : [group.key];
     }
     try {
-      const { id: rowId } = await actions.createRow.mutateAsync({ title: '', values });
+      const { id: rowId } = await actions.createRow.mutateAsync({ title: '', values, draft: true });
       if (open) openRow(rowId);
-      else if (focusTitle) {
+      else drafts.current.add(rowId);
+      if (!open && focusTitle) {
         // Erste beschreibbare Spalte des neuen Eintrags gleich bearbeiten (meist der Titel)
         const first = fields.find((f) => inlineTypes.includes(f.type));
         requestAnimationFrame(() =>

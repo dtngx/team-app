@@ -118,6 +118,8 @@ export function useDatabaseActions(id: string) {
       title?: string;
       values?: Record<string, CellInput>;
       position?: number;
+      /** Ohne Bearbeitung beim Verlassen verwerfen. */
+      draft?: boolean;
     }) => api<{ id: string }>(`${base}/rows`, { method: 'POST', body: input }),
     onError,
     onSettled: refresh,
