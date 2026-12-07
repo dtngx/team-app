@@ -1,5 +1,8 @@
 import {
   cellText,
+  currentWeek,
+  formatWeek,
+  formatWeekRange,
   formatDate,
   formatNumber,
   type CellDto,
@@ -75,6 +78,8 @@ export function opsFor(type: FieldType): FilterOp[] {
     case 'createdTime':
     case 'updatedTime':
       return ['ist', 'vor', 'nach', 'leer', 'nichtLeer'];
+    case 'week':
+      return ['ist', 'vor', 'nach', 'leer', 'nichtLeer'];
     case 'checkbox':
       return ['angehakt', 'nichtAngehakt'];
     case 'image':
@@ -121,6 +126,7 @@ function matches(
       else if (c?.t === 'mentions')
         hit = c.v.some((r) => r.key === value || r.name.toLowerCase() === q);
       else if (c?.t === 'number') hit = c.v === Number(value);
+      else if (c?.t === 'week') hit = c.v === value;
       else if (c?.t === 'date')
         hit = c.end
           ? dayOf(c.v) <= String(value) && String(value) <= dayOf(c.end)
@@ -133,8 +139,10 @@ function matches(
     case 'kleiner':
       return c?.t === 'number' && c.v < Number(value);
     case 'vor':
+      if (c?.t === 'week') return c.v < String(value);
       return c?.t === 'date' && dayOf(c.v) < String(value);
     case 'nach':
+      if (c?.t === 'week') return c.v > String(value);
       return c?.t === 'date' && dayOf(c.end ?? c.v) > String(value);
     default:
       return true;
@@ -148,7 +156,8 @@ function compare(field: FieldDto, a: CellDto | undefined, b: CellDto | undefined
   const eb = isEmpty(b);
   if (ea || eb) return ea && eb ? 0 : ea ? 1 : -1;
   if (a!.t === 'number' && b!.t === 'number') return a!.v - b!.v;
-  if (a!.t === 'date' && b!.t === 'date') return a!.v < b!.v ? -1 : a!.v > b!.v ? 1 : 0;
+  if ((a!.t === 'date' && b!.t === 'date') || (a!.t === 'week' && b!.t === 'week'))
+    return a!.v < b!.v ? -1 : a!.v > b!.v ? 1 : 0;
   if (a!.t === 'bool' && b!.t === 'bool') return Number(b!.v) - Number(a!.v);
   if (a!.t === 'select' && b!.t === 'select') {
     const idx = new Map(choicesOf(field).map((o, i) => [o.id, i]));
@@ -192,7 +201,7 @@ export function applyView(d: DatabaseDto, view: ViewDto, search = '') {
   return { rows, groups: groupField ? groupRows(groupField, rows) : null, groupField };
 }
 
-export const groupable: FieldType[] = ['select', 'multiSelect', 'checkbox', 'person'];
+export const groupable: FieldType[] = ['select', 'multiSelect', 'checkbox', 'person', 'week'];
 
 function groupRows(field: FieldDto, rows: RowDto[]): Group[] {
   const groups: Group[] = [];
@@ -209,6 +218,23 @@ function groupRows(field: FieldDto, rows: RowDto[]): Group[] {
         ? yes
         : no
       ).rows.push(r);
+    return groups;
+  }
+  if (field.type === 'week') {
+    // Wochen aufsteigend, die aktuelle als solche gekennzeichnet; ohne Woche am Ende.
+    const now = currentWeek();
+    const byWeek = new Map<string, RowDto[]>();
+    const without: RowDto[] = [];
+    for (const r of rows) {
+      const c = r.cells[field.id];
+      if (c?.t !== 'week') without.push(r);
+      else byWeek.set(c.v, [...(byWeek.get(c.v) ?? []), r]);
+    }
+    for (const w of [...byWeek.keys()].sort()) {
+      const label = `${formatWeek(w)} · ${formatWeekRange(w)}${w === now ? ' · aktuell' : ''}`;
+      groups.push({ key: w, label, color: w === now ? 'blau' : undefined, rows: byWeek.get(w)! });
+    }
+    add('', `Ohne ${field.name}`).rows.push(...without);
     return groups;
   }
   const none = add('', `Ohne ${field.name}`);

@@ -3,6 +3,8 @@ import {
   evaluateFormula,
   FormulaError,
   formulaText,
+  formatWeek,
+  isWeek,
   parseFormula,
   type CellDto,
   type FieldDto,
@@ -177,6 +179,8 @@ function toFormula(c: CellDto, field: FieldDto): FormulaValue {
       return c.v;
     case 'date':
       return new Date(c.v.length === 10 ? `${c.v}T00:00:00Z` : c.v);
+    case 'week':
+      return formatWeek(c.v);
     case 'select': {
       const names = c.v.map((id) => field.options.choices?.find((o) => o.id === id)?.name ?? '');
       return field.type === 'select' ? (names[0] ?? null) : names;
@@ -285,6 +289,8 @@ export function createComputer(
         return typeof v === 'number' ? { t: 'number', v } : { t: 'empty' };
       case 'date':
         return typeof v === 'string' && v ? { t: 'date', v } : { t: 'empty' };
+      case 'week':
+        return isWeek(v) ? { t: 'week', v } : { t: 'empty' };
       case 'checkbox':
         return { t: 'bool', v: v === true };
       case 'select':
@@ -450,6 +456,9 @@ export function normalizeValue(field: FieldDto, input: unknown): unknown {
       const [start, end] = a! <= b! ? [a!, b!] : [b!, a!];
       return start === end ? start : `${start}/${end}`;
     }
+    case 'week':
+      if (!isWeek(input)) throw bad(field, 'Kalenderwoche erwartet.');
+      return input;
     case 'image':
       if (typeof input !== 'string' || !/^[\w-]{1,64}$/.test(input))
         throw bad(field, 'Bild erwartet.');

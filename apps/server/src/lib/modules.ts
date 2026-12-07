@@ -26,6 +26,8 @@ type FixedField = {
   options?: FieldOptions;
   /** Relation: Ziel-Modul (oder dasselbe) und Gegenfeld dort. */
   relation?: { target: ModuleKey; reverseKey: string; reverseName: string };
+  /** In allen Ansichten ausgeblendet (z. B. automatisch gepflegte Felder). */
+  hidden?: boolean;
 };
 type FixedView = {
   name: string;
@@ -36,6 +38,15 @@ type FixedView = {
   hiddenKeys?: string[];
   /** Nur Einträge ohne übergeordneten Eintrag (Unteraufgaben ausblenden). */
   topLevel?: boolean;
+};
+
+/** Aufgaben gruppiert nach Kalenderwoche (wird bestehenden Aufgaben-Modulen nachgereicht). */
+const WEEK_VIEW: FixedView = {
+  name: 'Nach Kalenderwoche',
+  type: 'table',
+  groupByKey: 'kw',
+  sortKey: 'faellig',
+  hiddenKeys: ['oberaufgabe', 'kw'],
 };
 
 const choice = (id: string, name: string, color: OptionColor): Choice => ({ id, name, color });
@@ -157,6 +168,7 @@ export const MODULES: Record<
         },
       },
       { key: 'zustaendig', name: 'Zuständig', type: 'person' },
+      { key: 'kw', name: 'Kalenderwoche', type: 'week' },
       { key: 'faellig', name: 'Fällig', type: 'date' },
       {
         key: 'prioritaet',
@@ -184,6 +196,15 @@ export const MODULES: Record<
         type: 'relation',
         relation: { target: 'aufgaben', reverseKey: 'unteraufgaben', reverseName: 'Unteraufgaben' },
       },
+      // Automatisch gepflegt: Zeitpunkt beim Erledigen, erste geplante Woche.
+      {
+        key: 'erledigtAm',
+        name: 'Erledigt am',
+        type: 'date',
+        options: { time: true },
+        hidden: true,
+      },
+      { key: 'geplantKw', name: 'Ursprünglich geplant', type: 'week', hidden: true },
     ],
     views: [
       {
@@ -200,6 +221,7 @@ export const MODULES: Record<
         hiddenKeys: ['prioritaet', 'oberaufgabe', 'quelle'],
         topLevel: true,
       },
+      WEEK_VIEW,
     ],
   },
 };
@@ -297,7 +319,9 @@ export async function ensureModule(
             ...(v.sortKey ? [{ fieldId: ids.get(v.sortKey)!, dir: 'asc' as const }] : []),
             { fieldId: ids.get('name')!, dir: 'asc' as const },
           ],
-          hidden: (v.hiddenKeys ?? []).map((k) => ids.get(k)!).filter(Boolean),
+          hidden: [...(v.hiddenKeys ?? []), ...def.fields.filter((f) => f.hidden).map((f) => f.key)]
+            .map((k) => ids.get(k)!)
+            .filter(Boolean),
           filters: v.topLevel
             ? [{ fieldId: ids.get('oberaufgabe')!, op: 'leer', value: null }]
             : [],
@@ -346,7 +370,7 @@ async function upgradeModule(db: Db, id: string, module: ModuleKey) {
       .from(dbField)
       .where(eq(dbField.databaseId, id));
     const byKey = new Map(existing.filter((f) => f.key).map((f) => [f.key!, f]));
-    const added: { key: string; id: string; after: string | undefined }[] = [];
+    const added: { key: string; id: string; after: string | undefined; hidden?: boolean }[] = [];
     let prevKey = 'name';
     for (const f of def.fields) {
       if (byKey.has(f.key)) {
@@ -370,7 +394,7 @@ async function upgradeModule(db: Db, id: string, module: ModuleKey) {
       });
       existing.push(row);
       byKey.set(f.key, row);
-      added.push({ key: f.key, id: row.id, after: byKey.get(prevKey)?.id });
+      added.push({ key: f.key, id: row.id, after: byKey.get(prevKey)?.id, hidden: f.hidden });
       prevKey = f.key;
     }
     if (added.length) {
@@ -378,16 +402,46 @@ async function upgradeModule(db: Db, id: string, module: ModuleKey) {
         .select({ id: dbView.id, config: dbView.config })
         .from(dbView)
         .where(eq(dbView.databaseId, id));
+      const hide = added.filter((a) => a.hidden).map((a) => a.id);
       for (const v of views) {
         const config = v.config as ViewConfig;
-        if (!config.order?.length) continue;
-        const order = [...config.order];
-        for (const a of added) order.splice(a.after ? order.indexOf(a.after) + 1 : 0, 0, a.id);
+        if (!config.order?.length && !hide.length) continue;
+        const order = [...(config.order ?? [])];
+        if (order.length) {
+          for (const a of added) order.splice(a.after ? order.indexOf(a.after) + 1 : 0, 0, a.id);
+        }
+        const hidden = [...new Set([...(config.hidden ?? []), ...hide])];
         await tx
           .update(dbView)
-          .set({ config: { ...config, order } })
+          .set({ config: { ...config, order, hidden } })
           .where(eq(dbView.id, v.id));
       }
+    }
+    // Aufgaben: Ansicht nach Kalenderwoche nachreichen, wenn die KW neu dazukam.
+    if (module === 'aufgaben' && added.some((a) => a.key === 'kw')) {
+      const keyId = (k: string) => byKey.get(k)?.id;
+      const [last] = await tx
+        .select({ max: sql<number | null>`max(${dbView.position})` })
+        .from(dbView)
+        .where(eq(dbView.databaseId, id));
+      const config: ViewConfig = {
+        ...emptyConfig,
+        groupBy: keyId('kw') ?? null,
+        sorts: [keyId('faellig'), keyId('name')]
+          .filter((x): x is string => Boolean(x))
+          .map((fieldId) => ({ fieldId, dir: 'asc' as const })),
+        hidden: [...(WEEK_VIEW.hiddenKeys ?? []), 'erledigtAm', 'geplantKw']
+          .map(keyId)
+          .filter((x): x is string => Boolean(x)),
+      };
+      await tx.insert(dbView).values({
+        id: newId(),
+        databaseId: id,
+        name: WEEK_VIEW.name,
+        type: WEEK_VIEW.type,
+        config,
+        position: (last?.max ?? 0) + 1,
+      });
     }
     if (module === 'kontakte' && added.some((a) => a.key === 'vorname')) {
       await splitContactNames(tx as unknown as Db, id, byKey);

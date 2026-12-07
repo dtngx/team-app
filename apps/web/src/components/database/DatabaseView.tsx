@@ -151,7 +151,7 @@ function DatabaseBody({ d, wsId, editable }: { d: DatabaseDto; wsId: string; edi
       values[gf.id] =
         gf.type === 'checkbox'
           ? group.key === 'true'
-          : gf.type === 'select'
+          : gf.type === 'select' || gf.type === 'week'
             ? group.key
             : [group.key];
     }
@@ -811,7 +811,7 @@ function BoardView(props: {
     if (!row) return;
     let v: CellInput;
     if (field.type === 'checkbox') v = g.key === 'true';
-    else if (field.type === 'select') v = g.key || null;
+    else if (field.type === 'select' || field.type === 'week') v = g.key || null;
     else if (field.type === 'multiSelect') {
       const c = row.cells[field.id];
       const cur = c?.t === 'select' ? c.v.filter((x) => x !== drag.from) : [];

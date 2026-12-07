@@ -46,6 +46,7 @@ const TYPE_GROUPS: { label: string; types: FieldType[] }[] = [
       'multiSelect',
       'date',
       'dateRange',
+      'week',
       'person',
       'checkbox',
       'url',

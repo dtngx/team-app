@@ -442,3 +442,4 @@ export type ContactCardDto = {
   telefon: string | null;
   mobil: string | null;
 };
+export * from './weeks';
