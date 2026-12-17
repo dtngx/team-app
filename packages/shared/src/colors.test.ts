@@ -34,9 +34,9 @@ describe('Leitfarbe', () => {
   it('hell und dunkel mindestens 4,5 : 1 gegen die Fläche', () => {
     for (const c of [...accentSuggestions, '#ffff00', '#000000', '#ffffff', '#00ffff', '#1a0dab']) {
       const { light, dark } = accentVariants(c);
-      expect(contrast(light, '#fcfcfc')).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(light, '#f6f6f7')).toBeGreaterThanOrEqual(4.5);
       expect(contrast(light, '#ffffff')).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(dark, '#121212')).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(dark, '#111113')).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

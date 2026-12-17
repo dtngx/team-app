@@ -7,6 +7,7 @@ import { t } from '../i18n';
 import { useCommentActions } from '../lib/comments';
 import { ago } from '../lib/time';
 import { avatarColor, initials } from '../lib/workspace';
+import { confirmAction } from '../lib/confirm';
 
 export type View = {
   scrollX: number;
@@ -291,8 +292,16 @@ export function Pins(props: Props) {
               <button
                 className="icon-btn sm"
                 title={t.canvas.deleteThread}
-                onClick={() => {
-                  actions.remove.mutate(openThread.root.id);
+                onClick={async () => {
+                  const id = openThread.root.id;
+                  const ok = await confirmAction({
+                    title: t.confirm.thread,
+                    text: t.confirm.threadText,
+                    confirm: t.confirm.delete,
+                    danger: true,
+                  });
+                  if (!ok) return;
+                  actions.remove.mutate(id);
                   setOpen(null);
                 }}
               >
@@ -319,7 +328,15 @@ export function Pins(props: Props) {
                       <button
                         className="icon-btn sm pin-msg-del"
                         title={t.comments.delete}
-                        onClick={() => actions.remove.mutate(c.id)}
+                        onClick={async () => {
+                          const ok = await confirmAction({
+                            title: t.confirm.comment,
+                            text: t.confirm.irreversible,
+                            confirm: t.confirm.delete,
+                            danger: true,
+                          });
+                          if (ok) actions.remove.mutate(c.id);
+                        }}
                       >
                         <Trash2 />
                       </button>

@@ -48,6 +48,7 @@ import { FieldMenu, NewFieldMenu } from './FieldMenu';
 import { Floating } from './Floating';
 import { TimelineView } from './Timeline';
 import { FieldsMenu, FilterMenu, GroupMenu, SortMenu } from './ViewMenus';
+import { confirmAction } from '../../lib/confirm';
 
 /** Auf Karten mit Feldnamen, weil der Wert allein nicht verständlich ist. */
 const LABELED = new Set([
@@ -532,7 +533,16 @@ function ViewMenu({
           <hr />
           <button
             className="item danger"
-            onClick={() => (actions.deleteView.mutate(view.id), onClose())}
+            onClick={async () => {
+              onClose();
+              const ok = await confirmAction({
+                title: t.confirm.view(view.name),
+                text: t.confirm.viewText,
+                confirm: t.confirm.delete,
+                danger: true,
+              });
+              if (ok) actions.deleteView.mutate(view.id);
+            }}
           >
             <Trash2 size={14} />
             {t.db.deleteView}

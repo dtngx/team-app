@@ -8,8 +8,10 @@ export function Dialog({
   onClose,
   children,
   foot,
+  className = 'cal-dialog',
 }: {
   title: string;
+  className?: string;
   onClose: () => void;
   children: ReactNode;
   foot: ReactNode;
@@ -21,7 +23,7 @@ export function Dialog({
   }, [onClose]);
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog cal-dialog" role="dialog" aria-modal="true" aria-label={title}>
+      <div className={`dialog ${className}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="dialog-head">
           <b>{title}</b>
           <button className="icon-btn" onClick={onClose} aria-label={t.calendar.cancel}>

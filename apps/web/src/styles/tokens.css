@@ -1,14 +1,14 @@
 /*
- * Design-Tokens, orientiert an Macro (macro.com):
- * neutrale Flächen in Ebenen, feine 1-px-Linien, eine gedämpfte blaue Akzentfarbe.
+ * Design-Tokens: ruhige, helle Flächen in Ebenen (Grund → Arbeitsfläche → Karte),
+ * große Radien, weiche Schatten statt harter Linien, eine gedämpfte Akzentfarbe.
  * Schriften: Inter und JetBrains Mono (Google Fonts, lokal ausgeliefert über @fontsource).
  */
 :root {
   color-scheme: light dark;
   /* Flächen: Seite → Panel → Dialog */
-  --s0: light-dark(#f5f5f5, #0e0e0e);
-  --s1: light-dark(#fcfcfc, #121212);
-  --s2: light-dark(#ffffff, #181818);
+  --s0: light-dark(#ececee, #0a0a0b);
+  --s1: light-dark(#f6f6f7, #111113);
+  --s2: light-dark(#ffffff, #19191c);
   /* Text in fünf Stufen */
   --c0: light-dark(oklch(0.16 0 59), oklch(1 0 21));
   --c1: light-dark(#2e2e2e, oklch(0.83 0 21));
@@ -16,12 +16,12 @@
   --c3: light-dark(oklch(0.55 0 59), oklch(0.63 0 21));
   --c4: light-dark(oklch(0.7 0 59), oklch(0.55 0 21));
   /* Linien */
-  --edge: light-dark(#e4e4e4, #262626);
-  --edge2: light-dark(#ededed, #1f1f1f);
+  --edge: light-dark(#e3e3e6, #27272b);
+  --edge2: light-dark(#ececef, #202024);
   /* Akzent und Status */
-  --accent: light-dark(oklch(0.58 0.13 250), oklch(0.7 0.12 250));
+  --accent: light-dark(oklch(0.55 0.13 250), oklch(0.7 0.12 250));
   /* Leitfarbe als Fläche mit weißer Schrift (z. B. Workspace-Kürzel) */
-  --accent-solid: oklch(0.58 0.13 250);
+  --accent-solid: oklch(0.55 0.13 250);
   --red: light-dark(oklch(0.637 0.237 25), oklch(0.75 0.2 25));
   --amber: light-dark(oklch(0.72 0.17 70), oklch(0.75 0.2 70));
   --green: light-dark(oklch(0.62 0.19 150), oklch(0.75 0.2 150));
@@ -32,9 +32,19 @@
   --active: color-mix(in oklch, var(--c0) 6%, transparent);
   --selected: color-mix(in oklch, var(--accent) 10%, transparent);
   /* Radien und Schrift */
-  --r-sm: 4px;
-  --r-md: 6px;
-  --r-lg: 10px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 14px;
+  --r-xl: 20px;
+  --r-pill: 999px;
+  /* Schatten: Karte, schwebendes Menü */
+  --sh-1:
+    0 1px 2px light-dark(rgb(16 16 24 / 0.05), rgb(0 0 0 / 0.4)),
+    0 0 0 1px light-dark(rgb(16 16 24 / 0.04), rgb(255 255 255 / 0.04));
+  --sh-2:
+    0 24px 48px -18px light-dark(rgb(16 16 24 / 0.22), rgb(0 0 0 / 0.7)),
+    0 4px 12px -4px light-dark(rgb(16 16 24 / 0.08), rgb(0 0 0 / 0.4)),
+    0 0 0 1px light-dark(rgb(16 16 24 / 0.05), rgb(255 255 255 / 0.06));
   --sans: 'Inter Variable', system-ui, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, monospace;
 }

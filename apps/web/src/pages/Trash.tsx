@@ -3,6 +3,7 @@ import { RotateCcw, Trash2 } from 'lucide-react';
 import { PageIcon } from '../components/PageTree';
 import { t } from '../i18n';
 import { usePageActions, useTrash } from '../lib/pages';
+import { confirmAction } from '../lib/confirm';
 
 export function TrashPage() {
   const { id } = useParams({ from: '/app/w/$id/papierkorb' });
@@ -15,9 +16,11 @@ export function TrashPage() {
       <h1 className="h1">{t.trash.title}</h1>
       <p className="sub">{t.trash.sub}</p>
       {data && data.length === 0 && (
-        <p className="muted" style={{ marginTop: 24 }}>
-          {t.trash.empty}
-        </p>
+        <div className="empty" style={{ marginTop: 24 }}>
+          <Trash2 aria-hidden />
+          <b>{t.trash.empty}</b>
+          <p>{t.trash.sub}</p>
+        </div>
       )}
       {data && data.length > 0 && (
         <div className="scroll" style={{ marginTop: 20 }}>
@@ -61,7 +64,15 @@ export function TrashPage() {
                       </button>
                       <button
                         className="btn sm danger"
-                        onClick={() => window.confirm(t.trash.confirm) && purge.mutate(p.id)}
+                        onClick={async () => {
+                          const ok = await confirmAction({
+                            title: t.confirm.purge,
+                            text: t.trash.confirm,
+                            confirm: t.trash.remove,
+                            danger: true,
+                          });
+                          if (ok) purge.mutate(p.id);
+                        }}
                       >
                         <Trash2 size={14} />
                         {t.trash.remove}

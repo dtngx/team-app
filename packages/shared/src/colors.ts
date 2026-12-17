@@ -145,8 +145,8 @@ export const personColor = (hex: string) =>
 
 /* ------------------------- Leitfarbe ------------------------- */
 
-const LIGHT_SURFACE = '#fcfcfc';
-const DARK_SURFACE = '#121212';
+const LIGHT_SURFACE = '#f6f6f7';
+const DARK_SURFACE = '#111113';
 
 /**
  * Hell- und Dunkel-Variante der Leitfarbe. Hell: Text und Linien auf weißen Flächen
@@ -155,7 +155,7 @@ const DARK_SURFACE = '#121212';
  */
 export function accentVariants(hex: string): { light: string; dark: string } {
   const base = hex.toLowerCase();
-  const light = clampLuminance(base, 0.06, 0.17);
+  const light = clampLuminance(base, 0.06, 0.16);
   const darkMin = 5.5 * (luminance(DARK_SURFACE) + 0.05) - 0.05;
   const dark = clampLuminance(base, darkMin, 0.36);
   return { light, dark };

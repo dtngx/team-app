@@ -16,6 +16,7 @@ import './styles/snippets.css';
 import './styles/setup.css';
 import './styles/colors.css';
 import './styles/tasks.css';
+import './styles/ui.css';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';

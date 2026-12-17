@@ -1,0 +1,889 @@
+/*
+ * Gestaltungsschicht über allen Bereichen (zuletzt geladen).
+ * Ziel: ruhige Arbeitsfläche, Karten mit großen Radien und weichen Schatten,
+ * schwarze Pillen-Knöpfe für die Hauptaktion, einheitliche Segment-Umschalter für Ansichten.
+ * Nielsen: Konsistenz (ein Muster je Aufgabe), Wiedererkennen statt Erinnern
+ * (gleiche Position für Titel, Ansichten und Hauptaktion), ästhetisch-minimalistisch.
+ */
+
+/* ================================ Rahmen ================================ */
+@media (min-width: 761px) {
+  .app {
+    grid-template-columns: 256px minmax(0, 1fr);
+    padding: 10px 10px 10px 0;
+  }
+  .main {
+    border: 0;
+    border-radius: var(--r-xl);
+    box-shadow: var(--sh-1);
+  }
+  .top {
+    height: 52px;
+    padding: 0 12px 0 20px;
+    border-bottom-color: transparent;
+  }
+  .content {
+    scrollbar-gutter: stable;
+  }
+}
+.wrap {
+  max-width: 1180px;
+  padding-top: 24px;
+}
+
+/* Globale Werkzeuge rechts oben: Eingang, Hilfe, Konto */
+.top .global {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 8px;
+  margin-left: 4px;
+  border-left: 1px solid var(--edge2);
+}
+.top .tools:empty + .global {
+  border-left: 0;
+}
+.top .tools:empty {
+  display: none;
+}
+.top .global {
+  margin-left: auto;
+}
+.top .tools:not(:empty) {
+  margin-left: auto;
+}
+.top .tools:not(:empty) + .global {
+  margin-left: 4px;
+}
+.icon-btn.round {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-pill);
+  position: relative;
+}
+.icon-btn .ping {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--red);
+  box-shadow: 0 0 0 2px var(--s1);
+}
+.me-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  margin-left: 4px;
+}
+.me-btn .av {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+  box-shadow:
+    0 0 0 2px var(--s1),
+    0 0 0 3px var(--edge);
+}
+.me-btn:hover .av,
+.me-btn[aria-expanded='true'] .av {
+  box-shadow:
+    0 0 0 2px var(--s1),
+    0 0 0 3px var(--c3);
+}
+
+/* ============================== Seitenleiste ============================== */
+.side {
+  padding: 8px 10px 0 12px;
+  gap: 1px;
+}
+.ws-switch {
+  padding: 8px;
+  border-radius: var(--r-md);
+}
+.logo {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.search {
+  height: 34px;
+  margin: 6px 0 12px;
+  border: 0;
+  border-radius: var(--r-md);
+  box-shadow: var(--sh-1);
+}
+.search kbd {
+  border: 0;
+  background: var(--s0);
+}
+.nav {
+  min-height: 32px;
+  padding: 5px 8px;
+  border-radius: var(--r-md);
+}
+.nav.on,
+.nav[data-status='active'] {
+  background: var(--s2);
+  box-shadow: var(--sh-1);
+}
+.grp {
+  margin: 18px 8px 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--c4);
+  letter-spacing: 0.01em;
+}
+/* Fuß der Seitenleiste bleibt sichtbar, auch wenn die Liste scrollt */
+.side-foot {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: 8px;
+  margin: auto -10px 0 -12px;
+  padding: 10px 10px 12px 12px;
+  border-top: 0;
+  background: linear-gradient(to bottom, transparent, var(--s0) 14px);
+}
+.side-foot .account-row {
+  display: none;
+}
+
+/* Segment-Umschalter: Hell / Dunkel / System */
+.theme-seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 3px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklch, var(--c0) 5%, transparent);
+}
+.theme-seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  border-radius: var(--r-pill);
+  color: var(--c3);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.theme-seg button:hover {
+  color: var(--c1);
+}
+.theme-seg button.on {
+  background: var(--s2);
+  color: var(--c0);
+  box-shadow: var(--sh-1);
+}
+.theme-seg svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* =============================== Typografie =============================== */
+.h1,
+.page-title {
+  font-weight: 600;
+  letter-spacing: -0.028em;
+}
+.h1 {
+  font-size: 30px;
+}
+.overline {
+  display: block;
+  font-size: 12.5px;
+  color: var(--c3);
+  margin-bottom: 4px;
+}
+.h2 {
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+
+/* ================================ Knöpfe ================================ */
+.btn {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  border-color: transparent;
+  box-shadow: var(--sh-1);
+}
+.btn.sm {
+  height: 28px;
+  padding: 0 12px;
+}
+.btn.primary {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+}
+.btn.ghost {
+  box-shadow: none;
+}
+.btn.danger {
+  color: var(--red);
+}
+.btn.danger.solid {
+  background: var(--red);
+  color: #fff;
+}
+.icon-btn {
+  border-radius: var(--r-md);
+}
+
+/* ============================ Eingabefelder ============================ */
+.input,
+.select {
+  height: 36px;
+  border-radius: var(--r-md);
+}
+.input:hover:not(:focus),
+.select:hover:not(:focus) {
+  border-color: color-mix(in oklch, var(--c0) 18%, var(--edge));
+}
+
+/* ======================= Ansichten: ein Umschalter ======================= */
+/*
+ * Reiter der Module (Datenbank-Ansichten, Kalender, Aufgaben, Snippets, Verwaltung)
+ * und kleine Umschalter (Tag/Woche/Monat) sehen gleich aus: Pillen in einer Mulde.
+ */
+.db-bar {
+  border-bottom: 0;
+  min-height: 44px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.db-views,
+.tabs,
+.snip-tabs,
+.seg {
+  display: inline-flex;
+  align-self: center;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklch, var(--c0) 5%, transparent);
+  max-width: 100%;
+}
+.tabs {
+  margin: 18px 0 16px;
+}
+.db-tab,
+.tab,
+.snip-tabs button,
+.seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  margin: 0;
+  border-radius: var(--r-pill);
+  color: var(--c3);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.db-tab:hover,
+.tab:hover,
+.snip-tabs button:hover,
+.seg button:hover:not(.on) {
+  background: transparent;
+  color: var(--c1);
+}
+.db-tab.on,
+.tab.on,
+.snip-tabs button.on,
+.seg button.on {
+  background: var(--s2);
+  color: var(--c0);
+  font-weight: 500;
+  box-shadow: var(--sh-1);
+}
+.db-tab.on::after {
+  display: none;
+}
+.seg button {
+  height: 26px;
+  font-size: 12.5px;
+}
+
+/* ================================ Karten ================================ */
+.card,
+.callout,
+.recent-card,
+.ws-card {
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--s2);
+  box-shadow: var(--sh-1);
+}
+.recent-card,
+.ws-card {
+  transition:
+    box-shadow 0.15s,
+    transform 0.15s;
+}
+.recent-card:hover,
+.ws-card:hover {
+  box-shadow:
+    var(--sh-1),
+    0 8px 24px -12px light-dark(rgb(16 16 24 / 0.2), rgb(0 0 0 / 0.6));
+}
+
+/* ======================== Menüs, Dialoge, Suche ======================== */
+.popover,
+.dialog,
+.palette {
+  border: 0;
+  box-shadow: var(--sh-2);
+}
+.popover {
+  border-radius: var(--r-lg);
+  padding: 6px;
+}
+.popover .item {
+  border-radius: var(--r-md);
+}
+.dialog,
+.palette {
+  border-radius: var(--r-xl);
+}
+.dialog-head {
+  padding: 14px 14px 10px 20px;
+  border-bottom: 0;
+}
+.dialog-head b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.dialog-body {
+  padding: 6px 20px 16px;
+}
+.dialog-foot {
+  padding: 12px 16px;
+  border-top: 0;
+  background: color-mix(in oklch, var(--c0) 2.5%, transparent);
+  border-radius: 0 0 var(--r-xl) var(--r-xl);
+}
+.scrim {
+  background: light-dark(rgb(20 20 28 / 0.18), rgb(0 0 0 / 0.55));
+}
+.toast {
+  border-radius: var(--r-pill);
+  padding: 10px 18px;
+  box-shadow: var(--sh-2);
+}
+
+/* ============================ Leerer Zustand ============================ */
+/* Nielsen: Hilfe im Kontext. Leere Bereiche sagen, was hierher gehört und wie es anfängt. */
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--c3);
+  border-radius: var(--r-lg);
+  background: color-mix(in oklch, var(--c0) 2.5%, transparent);
+}
+.empty > svg {
+  width: 22px;
+  height: 22px;
+  color: var(--c4);
+  margin-bottom: 4px;
+}
+.empty b {
+  color: var(--c1);
+  font-weight: 550;
+}
+.empty p {
+  margin: 0;
+  max-width: 420px;
+  font-size: 13px;
+}
+.empty .btn {
+  margin-top: 8px;
+}
+
+/* =============================== Kontomenü =============================== */
+.account-menu {
+  position: fixed;
+  z-index: 45;
+  width: 288px;
+  padding: 6px;
+}
+.account-menu .am-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 12px;
+}
+.account-menu .am-head .av {
+  width: 36px;
+  height: 36px;
+  font-size: 13px;
+}
+.account-menu .am-head b {
+  display: block;
+  font-weight: 600;
+}
+.account-menu .am-head small {
+  display: block;
+  color: var(--c3);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.account-menu .am-role {
+  margin-left: auto;
+  align-self: flex-start;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--accent);
+  background: color-mix(in oklch, var(--accent) 10%, transparent);
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+}
+.account-menu .item svg {
+  width: 16px;
+  height: 16px;
+  color: var(--c3);
+}
+.account-menu .item kbd {
+  margin-left: auto;
+}
+.account-menu .am-theme {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 8px;
+}
+.account-menu .am-theme > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--c3);
+}
+.account-menu .am-theme .theme-seg {
+  margin-left: auto;
+  width: 168px;
+}
+
+/* ============================== Tastenkürzel ============================== */
+.keys-dialog {
+  width: min(760px, 100%);
+}
+.keys-dialog .dialog-body {
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px 28px;
+  align-items: start;
+}
+.keys-group h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--c3);
+}
+.keys-group dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 0;
+}
+.keys-group dt,
+.keys-group dd {
+  margin: 0;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--edge2);
+}
+.keys-group dd {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.keys-group dd kbd {
+  margin: 0;
+  min-width: 22px;
+  text-align: center;
+  border: 0;
+  background: var(--s0);
+  padding: 1px 6px;
+}
+
+/* ============================ Bestätigung ============================ */
+.confirm-dialog {
+  width: min(420px, 100%);
+}
+.confirm-dialog .dialog-body p {
+  margin: 0;
+  color: var(--c2);
+}
+
+/* ================================= Start ================================= */
+.dash-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 24px;
+}
+.kpi {
+  display: grid;
+  align-content: space-between;
+  gap: 14px;
+  min-height: 128px;
+  padding: 16px 18px;
+  border-radius: var(--r-lg);
+  background: var(--s2);
+  box-shadow: var(--sh-1);
+  color: inherit;
+  text-align: left;
+  transition: box-shadow 0.15s;
+}
+a.kpi:hover {
+  box-shadow:
+    var(--sh-1),
+    0 8px 24px -12px light-dark(rgb(16 16 24 / 0.2), rgb(0 0 0 / 0.6));
+}
+.kpi-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--c2);
+  font-weight: 500;
+}
+.kpi-top small {
+  color: var(--c3);
+  font-weight: 400;
+}
+.kpi-top svg {
+  width: 15px;
+  height: 15px;
+  color: var(--c4);
+}
+.kpi-num {
+  font-size: 34px;
+  line-height: 1;
+  font-weight: 400;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+.kpi-num small {
+  font-size: 14px;
+  letter-spacing: 0;
+  color: var(--c3);
+  margin-left: 4px;
+}
+.kpi-bar {
+  display: flex;
+  gap: 3px;
+  height: 4px;
+}
+.kpi-bar span {
+  flex: 1;
+  border-radius: 2px;
+  background: color-mix(in oklch, var(--c0) 10%, transparent);
+}
+.kpi-bar span.on {
+  background: var(--c0);
+}
+.kpi-bar span.accent {
+  background: var(--accent);
+}
+.dash-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+.panel {
+  border-radius: var(--r-lg);
+  background: var(--s2);
+  box-shadow: var(--sh-1);
+  padding: 16px 18px;
+  min-width: 0;
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.panel-head h2 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.panel-head h2 small {
+  color: var(--c3);
+  font-weight: 400;
+  margin-left: 4px;
+}
+.panel .my-week {
+  margin: 0;
+}
+.panel .my-week .h2-row {
+  display: none;
+}
+.agenda {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.agenda li > a,
+.agenda li > div {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 9px 0;
+  border-top: 1px solid var(--edge2);
+  color: inherit;
+}
+.agenda li:first-child > * {
+  border-top: 0;
+}
+.agenda .when {
+  font: 500 12.5px var(--mono);
+  color: var(--c2);
+  font-variant-numeric: tabular-nums;
+}
+.agenda .what {
+  display: grid;
+  min-width: 0;
+}
+.agenda .what b {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agenda .what small {
+  color: var(--c3);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agenda .kind {
+  font-size: 11.5px;
+  color: var(--c3);
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklch, var(--c0) 5%, transparent);
+}
+.agenda .av {
+  width: 26px;
+  height: 26px;
+  font-size: 10px;
+}
+.agenda .mention-row {
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+}
+.agenda .mention-row:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.panel .empty {
+  padding: 24px 12px;
+}
+.dash-section {
+  margin-top: 28px;
+}
+.ws-list {
+  margin-top: 0;
+}
+
+@media (max-width: 1100px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .dash-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ================================ Telefon ================================ */
+@media (max-width: 760px) {
+  .top .global {
+    display: none;
+  }
+  .side-foot {
+    margin: 12px 0 0;
+    padding: 12px 0 0;
+    background: none;
+    position: static;
+  }
+  .side-foot .account-row {
+    display: flex;
+  }
+  .side .nav.on {
+    box-shadow: none;
+    background: var(--active);
+  }
+  .kpis {
+    gap: 10px;
+    margin-top: 18px;
+  }
+  .kpi {
+    min-height: 108px;
+    padding: 14px;
+  }
+  .kpi-num {
+    font-size: 28px;
+  }
+  .db-views,
+  .tabs,
+  .snip-tabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+
+/* ======================= Flächen der Module als Karten ======================= */
+/*
+ * Raster, Tabellen und Kacheln der Module liegen auf weißen Karten statt auf Linien.
+ * So trennt sich Inhalt ruhig von der Arbeitsfläche (gleiches Muster in allen Bereichen).
+ */
+.cal-month,
+.cal-wk,
+.cal-team-scroll,
+.ct-card,
+.ct-scroll,
+.rm-scroll,
+.tt-scroll,
+.tm-month,
+.wp-lane,
+.snip-card,
+.canvas-card,
+.setup-card,
+.composer,
+.scroll:has(> table) {
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--s2);
+  box-shadow: var(--sh-1);
+}
+.cal-month,
+.cal-wk,
+.cal-team-scroll,
+.ct-scroll,
+.rm-scroll,
+.tt-scroll,
+.tm-month {
+  overflow: hidden;
+}
+.cal-team-scroll,
+.ct-scroll,
+.rm-scroll,
+.tt-scroll {
+  overflow: auto;
+}
+.scroll:has(> table) {
+  padding: 4px 8px;
+}
+.scroll > table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.my-week-list {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.panel .my-week-list {
+  margin: 0;
+}
+
+/* Datenbank-Tabelle als Karte */
+.table-scroll {
+  margin: 0;
+  padding: 0;
+  border-radius: var(--r-lg);
+  background: var(--s2);
+  box-shadow: var(--sh-1);
+}
+.table-scroll .tr:last-of-type {
+  border-bottom: 0;
+}
+.table-foot {
+  border-top: 1px solid var(--edge2);
+}
+
+/* Modulseiten: gleicher oberer Abstand wie Start und Listen */
+.page.page-db {
+  padding-top: 24px;
+}
+.dash-grid {
+  align-items: start;
+}
+.wp-lane.over {
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+
+/* Seitentitel der Bereiche: überall gleich groß, Unterzeile gleich */
+.page-title.module-title {
+  font-size: 30px;
+  line-height: 1.15;
+}
+.sub,
+.module-sub {
+  margin-top: 6px;
+  color: var(--c3);
+  font-size: 13.5px;
+}
+
+/* Eingang als Karte */
+.inbox-list:not(:empty) {
+  margin-top: 20px;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--s2);
+  box-shadow: var(--sh-1);
+  overflow: hidden;
+}
+.inbox-list li {
+  border-bottom: 1px solid var(--edge2);
+}
+.inbox-list li:last-child {
+  border-bottom: 0;
+}
+
+.inbox-sub {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.inbox-sub .module-sub {
+  flex: 1 1 260px;
+}
+.props {
+  padding: 8px 12px;
+  border-bottom: 0;
+  border-radius: var(--r-lg);
+  background: var(--s2);
+  box-shadow: var(--sh-1);
+}
+
+/* Anmeldung und Einladung: Formular auf einer Karte */
+@media (min-width: 761px) {
+  .auth-box {
+    padding: 32px;
+    border-radius: var(--r-xl);
+    background: var(--s2);
+    box-shadow: var(--sh-1);
+  }
+}

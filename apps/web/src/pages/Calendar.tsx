@@ -35,6 +35,7 @@ import { useMe } from '../lib/queries';
 import { addDays, fromIso, iso, isoWeek, monday, useMembers, useTimeProjects } from '../lib/times';
 import { toast } from '../lib/toast';
 import { avatarColor, initials } from '../lib/workspace';
+import { confirmAction } from '../lib/confirm';
 
 type View = 'monat' | 'woche' | 'team';
 const VIEW_KEY = 'kalender-ansicht';
@@ -987,6 +988,15 @@ function EventDialog({
   };
   const remove = async () => {
     if (!e) return;
+    if (
+      !(await confirmAction({
+        title: t.confirm.event,
+        text: t.confirm.irreversible,
+        confirm: t.confirm.delete,
+        danger: true,
+      }))
+    )
+      return;
     await actions.removeEvent.mutateAsync(e.id);
     toast(t.calendar.deleted, undefined, 2500);
     onClose();
@@ -1245,6 +1255,15 @@ function AbsenceDialog({
   };
   const remove = async () => {
     if (!a) return;
+    if (
+      !(await confirmAction({
+        title: t.confirm.absence,
+        text: t.confirm.irreversible,
+        confirm: t.confirm.delete,
+        danger: true,
+      }))
+    )
+      return;
     await actions.removeAbsence.mutateAsync(a.id);
     toast(t.calendar.absenceDeleted, undefined, 2500);
     onClose();
