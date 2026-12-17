@@ -148,8 +148,43 @@
   border-top: 0;
   background: linear-gradient(to bottom, transparent, var(--s0) 14px);
 }
-.side-foot .account-row {
+.side-foot .account-row,
+.side-foot .side-theme {
   display: none;
+}
+/* Uhr: Zeit groß, daneben Tag und Datum, rechts die Kalenderwoche */
+.side-clock {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-lg);
+  background: var(--s2);
+  box-shadow: var(--sh-1);
+}
+.sc-time {
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.sc-date {
+  display: grid;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--c3);
+  white-space: nowrap;
+}
+.sc-date > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sc-kw {
+  margin-left: 6px;
+  font-weight: 600;
+  color: var(--accent);
 }
 
 /* Segment-Umschalter: Hell / Dunkel / System */
@@ -729,8 +764,15 @@ a.kpi:hover {
     background: none;
     position: static;
   }
-  .side-foot .account-row {
+  .side-foot .account-row,
+  .side-foot .side-theme {
     display: flex;
+  }
+  .side-foot .side-theme .theme-seg {
+    flex: 1;
+  }
+  .side-clock {
+    display: none;
   }
   .side .nav.on {
     box-shadow: none;

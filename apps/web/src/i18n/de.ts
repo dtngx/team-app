@@ -192,6 +192,8 @@ export const de = {
     themeLight: 'Hell',
     themeDark: 'Dunkel',
     themeSystem: 'System',
+    clock: 'Uhrzeit und Datum',
+    kw: (n: number) => `KW ${n}`,
     menu: 'Menü',
     more: 'Mehr',
     tabs: 'Hauptbereiche',

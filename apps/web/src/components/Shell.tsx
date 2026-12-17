@@ -46,6 +46,7 @@ import { AccountMenu } from './AccountMenu';
 import { ConfirmHost } from './ConfirmHost';
 import { KeysDialog } from './KeysDialog';
 import { PageTree } from './PageTree';
+import { SideClock } from './SideClock';
 import { ThemeSwitch } from './ThemeSwitch';
 import { Palette, type PaletteItem } from './Palette';
 import { SnippetAssist, SnippetDialogHost } from './Snippets';
@@ -328,7 +329,11 @@ export function Shell() {
                 <LogOut />
               </button>
             </div>
-            <ThemeSwitch />
+            {/* Darstellung am Rechner im Kontomenü; am Telefon fehlt das Menü, daher hier */}
+            <div className="side-theme">
+              <ThemeSwitch />
+            </div>
+            <SideClock />
           </div>
         </aside>
 
