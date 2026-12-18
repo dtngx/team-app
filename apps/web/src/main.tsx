@@ -1,5 +1,6 @@
 import './lib/polyfills';
 import '@fontsource-variable/inter';
+import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/500.css';
 import './styles/tokens.css';

@@ -2,7 +2,7 @@
  * Design-Tokens nach Dieter Rams („Weniger, aber besser“) und dem reduzierten Stil von Polestar:
  * zwei neutrale Flächen, Haarlinien statt Schatten, kleine Radien, eine Akzentfarbe nur für
  * Auswahl, Fokus und Hinweise. Hierarchie entsteht über Typografie, nicht über Farbe.
- * Schriften: Inter und JetBrains Mono (Google Fonts, lokal ausgeliefert über @fontsource).
+ * Schriften: Archivo (Titel, Zahlen), Inter und JetBrains Mono (Google Fonts, lokal ausgeliefert über @fontsource).
  */
 :root {
   color-scheme: light dark;
@@ -41,6 +41,18 @@
   /* Linie statt Schatten; nur schwebende Ebenen bekommen einen leisen Schatten */
   --sh-1: 0 0 0 1px var(--edge);
   --sh-2: 0 0 0 1px var(--edge), 0 16px 40px -20px light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.7));
+  /* Modulfarben: jede Funktion hat ihren Ton (Kacheln, Titel-Marke, Reiter) */
+  --m-projekte: oklch(0.56 0.14 258);
+  --m-kontakte: oklch(0.56 0.13 300);
+  --m-aufgaben: oklch(0.7 0.17 48);
+  --m-kalender: oklch(0.6 0.19 27);
+  --m-zeiten: oklch(0.87 0.15 96);
+  --m-raeume: oklch(0.7 0.13 160);
+  --m-kosten: oklch(0.76 0.09 215);
+  --m-canvas: oklch(0.78 0.11 355);
+  --m-snippets: oklch(0.82 0.02 85);
+  /* Display-Schrift für Titel und große Zahlen (breit laufend), Inter für Text */
+  --display: 'Archivo Variable', 'Inter Variable', system-ui, sans-serif;
   --sans: 'Inter Variable', system-ui, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, monospace;
 }

@@ -236,7 +236,7 @@ export function Shell() {
             <Home />
             {t.nav.start}
           </Link>
-          <Link to="/eingang" className="nav tab-dup">
+          <Link to="/eingang" className="nav tab-dup" data-mod="eingang">
             <Inbox />
             {t.nav.inbox}
             {unread > 0 && <span className="nav-badge">{unread}</span>}
@@ -247,44 +247,84 @@ export function Shell() {
           <div className="grp">{t.nav.modules}</div>
           {current && (
             <>
-              <Link to="/w/$id/projekte" params={{ id: current.id }} className="nav">
+              <Link
+                to="/w/$id/projekte"
+                params={{ id: current.id }}
+                className="nav"
+                data-mod="projekte"
+              >
                 <Briefcase />
                 {t.nav.projects}
               </Link>
-              <Link to="/w/$id/kontakte" params={{ id: current.id }} className="nav">
+              <Link
+                to="/w/$id/kontakte"
+                params={{ id: current.id }}
+                className="nav"
+                data-mod="kontakte"
+              >
                 <User />
                 {t.nav.contacts}
               </Link>
-              <Link to="/w/$id/aufgaben" params={{ id: current.id }} className="nav">
+              <Link
+                to="/w/$id/aufgaben"
+                params={{ id: current.id }}
+                className="nav"
+                data-mod="aufgaben"
+              >
                 <CheckSquare />
                 {t.nav.tasks}
               </Link>
-              <Link to="/w/$id/kalender" params={{ id: current.id }} className="nav">
+              <Link
+                to="/w/$id/kalender"
+                params={{ id: current.id }}
+                className="nav"
+                data-mod="kalender"
+              >
                 <Calendar />
                 {t.nav.calendar}
               </Link>
-              <Link to="/w/$id/zeiten" params={{ id: current.id }} className="nav">
+              <Link
+                to="/w/$id/zeiten"
+                params={{ id: current.id }}
+                className="nav"
+                data-mod="zeiten"
+              >
                 <Clock />
                 {t.nav.times}
               </Link>
-              <Link to="/w/$id/raeume" params={{ id: current.id }} className="nav">
+              <Link
+                to="/w/$id/raeume"
+                params={{ id: current.id }}
+                className="nav"
+                data-mod="raeume"
+              >
                 <DoorOpen />
                 {t.nav.rooms}
               </Link>
-              <Link to="/w/$id/kosten" params={{ id: current.id }} className="nav">
+              <Link
+                to="/w/$id/kosten"
+                params={{ id: current.id }}
+                className="nav"
+                data-mod="kosten"
+              >
                 <Receipt />
                 {t.nav.costs}
               </Link>
             </>
           )}
           {current && (
-            <Link to="/w/$id/canvas" params={{ id: current.id }} className="nav">
+            <Link to="/w/$id/canvas" params={{ id: current.id }} className="nav" data-mod="canvas">
               <PenTool />
               {t.nav.canvas}
             </Link>
           )}
           {current && (
-            <Link to="/w/$id/snippets" params={{ id: current.id }} className="nav">
+            <Link
+              to="/w/$id/snippets"
+              params={{ id: current.id }}
+              className="nav"
+              data-mod="snippets"
+            >
               <TextQuote />
               {t.nav.snippets}
             </Link>
@@ -337,7 +377,7 @@ export function Shell() {
           </div>
         </aside>
 
-        <main className="main">
+        <main className="main" data-mod={moduleOf(pathname)}>
           <header className="top">
             {detail && (
               <button
@@ -432,6 +472,15 @@ export function Shell() {
       <Toasts />
     </WorkspaceContext.Provider>
   );
+}
+
+/** Modul der aktuellen Ansicht, für die Modulfarbe (Titel, Reiter). */
+function moduleOf(pathname: string): string | undefined {
+  if (pathname === '/eingang') return 'eingang';
+  const m = pathname.match(
+    /\/w\/[^/]+\/(projekte|kontakte|aufgaben|kalender|zeiten|raeume|kosten|canvas|snippets)$/,
+  );
+  return m?.[1];
 }
 
 function crumbFor(pathname: string): { title: string; inWorkspace: boolean } | null {

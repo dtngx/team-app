@@ -205,6 +205,7 @@ function Dashboard({ wsId, userId }: { wsId: string; userId: string }) {
           to="/w/$id/aufgaben"
           params={{ id: wsId }}
           className="kpi"
+          data-mod="aufgaben"
           onClick={() => localStorage.setItem(TASK_TAB, 'plan')}
         >
           <span className="kpi-top">
@@ -225,7 +226,7 @@ function Dashboard({ wsId, userId }: { wsId: string; userId: string }) {
             ))}
           </span>
         </Link>
-        <Link to="/w/$id/kalender" params={{ id: wsId }} className="kpi">
+        <Link to="/w/$id/kalender" params={{ id: wsId }} className="kpi" data-mod="kalender">
           <span className="kpi-top">
             <span>
               {t.start.kpiToday}
@@ -253,7 +254,7 @@ function Dashboard({ wsId, userId }: { wsId: string; userId: string }) {
             })}
           </span>
         </Link>
-        <Link to="/w/$id/zeiten" params={{ id: wsId }} className="kpi">
+        <Link to="/w/$id/zeiten" params={{ id: wsId }} className="kpi" data-mod="zeiten">
           <span className="kpi-top">
             <span>
               {t.start.kpiHours}
@@ -272,7 +273,7 @@ function Dashboard({ wsId, userId }: { wsId: string; userId: string }) {
             ))}
           </span>
         </Link>
-        <Link to="/eingang" className="kpi">
+        <Link to="/eingang" className="kpi" data-mod="eingang">
           <span className="kpi-top">
             <span>
               {t.start.kpiInbox}
@@ -294,7 +295,7 @@ function Dashboard({ wsId, userId }: { wsId: string; userId: string }) {
       </div>
 
       <div className="dash-grid">
-        <section className="panel">
+        <section className="panel" data-mod="aufgaben">
           <div className="panel-head">
             <h2>{t.start.week(formatWeek(week))}</h2>
             <Link
@@ -310,7 +311,7 @@ function Dashboard({ wsId, userId }: { wsId: string; userId: string }) {
         </section>
 
         <div>
-          <section className="panel">
+          <section className="panel" data-mod="kalender">
             <div className="panel-head">
               <h2>{t.start.kpiToday}</h2>
               <Link to="/w/$id/kalender" params={{ id: wsId }} className="btn sm ghost">
@@ -339,7 +340,7 @@ function Dashboard({ wsId, userId }: { wsId: string; userId: string }) {
             )}
           </section>
 
-          <section className="panel">
+          <section className="panel" data-mod="eingang">
             <div className="panel-head">
               <h2>
                 {t.start.needsYou}
