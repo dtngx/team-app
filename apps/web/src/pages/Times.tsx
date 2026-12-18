@@ -40,6 +40,7 @@ import {
   useTimeProjects,
 } from '../lib/times';
 import { avatarColor, initials } from '../lib/workspace';
+import { confirmAction } from '../lib/confirm';
 
 type Tab = 'woche' | 'auswertung' | 'taetigkeiten';
 const TAB_KEY = 'zeiten-tab';
@@ -898,7 +899,15 @@ function Activities({ ws }: { ws: string }) {
             <button
               className="icon-btn sm"
               title={t.times.removeActivity}
-              onClick={() => actions.removeActivity.mutate(a.id)}
+              onClick={async () => {
+                const ok = await confirmAction({
+                  title: t.confirm.activity(a.name),
+                  text: t.confirm.irreversible,
+                  confirm: t.confirm.delete,
+                  danger: true,
+                });
+                if (ok) actions.removeActivity.mutate(a.id);
+              }}
             >
               <Trash2 />
             </button>

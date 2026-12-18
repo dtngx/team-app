@@ -11,15 +11,14 @@ import {
   Briefcase,
   Home,
   Inbox,
+  CircleHelp,
   LogOut,
-  Moon,
   PenTool,
   TextQuote,
   Receipt,
   Search,
   Settings,
   Shield,
-  Sun,
   User,
   Users,
 } from 'lucide-react';
@@ -37,12 +36,18 @@ import { authClient } from '../lib/auth-client';
 import { useMe } from '../lib/queries';
 import { accentCss, usePersonColors, useWorkspaceAccent } from '../lib/colors';
 import { applyTheme, isDark } from '../lib/theme';
+import { typing } from '../lib/keys';
 import { avatarColor, initials, pickWorkspace, rememberWorkspace } from '../lib/workspace';
 import { useNotifications } from '../lib/comments';
 import { searchPages, usePageActions } from '../lib/pages';
 import { setSearchHit } from '../lib/searchHit';
 import { openSnippetDialog } from '../lib/snippets';
+import { AccountMenu } from './AccountMenu';
+import { ConfirmHost } from './ConfirmHost';
+import { KeysDialog } from './KeysDialog';
 import { PageTree } from './PageTree';
+import { SideClock } from './SideClock';
+import { ThemeSwitch } from './ThemeSwitch';
 import { Palette, type PaletteItem } from './Palette';
 import { SnippetAssist, SnippetDialogHost } from './Snippets';
 import { LightboxHost } from './Lightbox';
@@ -68,6 +73,9 @@ export function Shell() {
   const [wsMenu, setWsMenu] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [dark, setDark] = useState(isDark);
+  const [keysOpen, setKeysOpen] = useState(false);
+  const [meOpen, setMeOpen] = useState(false);
+  const [meBtn, setMeBtn] = useState<HTMLButtonElement | null>(null);
   const [crumbEl, setCrumbEl] = useState<HTMLElement | null>(null);
   const [toolsEl, setToolsEl] = useState<HTMLElement | null>(null);
 
@@ -87,12 +95,15 @@ export function Shell() {
     else if (routeWs) void navigate({ to: pathname.replace(routeWs, id) as '/' });
   };
 
-  useEffect(() => setSideOpen(false), [pathname]);
+  useEffect(() => (setSideOpen(false), setMeOpen(false)), [pathname]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setPaletteOpen((o) => !o);
+      } else if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e)) {
+        e.preventDefault();
+        setKeysOpen((o) => !o);
       }
     };
     document.addEventListener('keydown', onKey);
@@ -126,6 +137,7 @@ export function Shell() {
   );
 
   const signOut = async () => {
+    setMeOpen(false);
     await authClient.signOut();
     queryClient.clear();
     await navigate({ to: '/anmelden' });
@@ -175,6 +187,7 @@ export function Shell() {
         label: dark ? t.nav.themeLight : t.nav.themeDark,
         run: toggleTheme,
       },
+      { kind: t.palette.kindCommand, label: t.me.shortcuts, run: () => setKeysOpen(true) },
       { kind: t.palette.kindCommand, label: t.nav.signOut, run: signOut },
     );
     return items;
@@ -223,7 +236,7 @@ export function Shell() {
             <Home />
             {t.nav.start}
           </Link>
-          <Link to="/eingang" className="nav tab-dup">
+          <Link to="/eingang" className="nav tab-dup" data-mod="eingang">
             <Inbox />
             {t.nav.inbox}
             {unread > 0 && <span className="nav-badge">{unread}</span>}
@@ -234,44 +247,84 @@ export function Shell() {
           <div className="grp">{t.nav.modules}</div>
           {current && (
             <>
-              <Link to="/w/$id/projekte" params={{ id: current.id }} className="nav">
+              <Link
+                to="/w/$id/projekte"
+                params={{ id: current.id }}
+                className="nav"
+                data-mod="projekte"
+              >
                 <Briefcase />
                 {t.nav.projects}
               </Link>
-              <Link to="/w/$id/kontakte" params={{ id: current.id }} className="nav">
+              <Link
+                to="/w/$id/kontakte"
+                params={{ id: current.id }}
+                className="nav"
+                data-mod="kontakte"
+              >
                 <User />
                 {t.nav.contacts}
               </Link>
-              <Link to="/w/$id/aufgaben" params={{ id: current.id }} className="nav">
+              <Link
+                to="/w/$id/aufgaben"
+                params={{ id: current.id }}
+                className="nav"
+                data-mod="aufgaben"
+              >
                 <CheckSquare />
                 {t.nav.tasks}
               </Link>
-              <Link to="/w/$id/kalender" params={{ id: current.id }} className="nav">
+              <Link
+                to="/w/$id/kalender"
+                params={{ id: current.id }}
+                className="nav"
+                data-mod="kalender"
+              >
                 <Calendar />
                 {t.nav.calendar}
               </Link>
-              <Link to="/w/$id/zeiten" params={{ id: current.id }} className="nav">
+              <Link
+                to="/w/$id/zeiten"
+                params={{ id: current.id }}
+                className="nav"
+                data-mod="zeiten"
+              >
                 <Clock />
                 {t.nav.times}
               </Link>
-              <Link to="/w/$id/raeume" params={{ id: current.id }} className="nav">
+              <Link
+                to="/w/$id/raeume"
+                params={{ id: current.id }}
+                className="nav"
+                data-mod="raeume"
+              >
                 <DoorOpen />
                 {t.nav.rooms}
               </Link>
-              <Link to="/w/$id/kosten" params={{ id: current.id }} className="nav">
+              <Link
+                to="/w/$id/kosten"
+                params={{ id: current.id }}
+                className="nav"
+                data-mod="kosten"
+              >
                 <Receipt />
                 {t.nav.costs}
               </Link>
             </>
           )}
           {current && (
-            <Link to="/w/$id/canvas" params={{ id: current.id }} className="nav">
+            <Link to="/w/$id/canvas" params={{ id: current.id }} className="nav" data-mod="canvas">
               <PenTool />
               {t.nav.canvas}
             </Link>
           )}
           {current && (
-            <Link to="/w/$id/snippets" params={{ id: current.id }} className="nav">
+            <Link
+              to="/w/$id/snippets"
+              params={{ id: current.id }}
+              className="nav"
+              data-mod="snippets"
+            >
               <TextQuote />
               {t.nav.snippets}
             </Link>
@@ -304,26 +357,27 @@ export function Shell() {
           )}
 
           <div className="side-foot">
-            <Link to="/konto" className="nav" style={{ padding: 0, flex: 1 }} title={t.nav.account}>
-              <span className="av" style={{ background: avatarColor(me.user.id) }}>
-                {initials(me.user.name)}
-              </span>
-              <span className="name">{me.user.name}</span>
-            </Link>
-            <button
-              className="icon-btn"
-              onClick={toggleTheme}
-              title={dark ? t.nav.themeLight : t.nav.themeDark}
-            >
-              {dark ? <Sun /> : <Moon />}
-            </button>
-            <button className="icon-btn" onClick={signOut} title={t.nav.signOut}>
-              <LogOut />
-            </button>
+            {/* Telefon: Konto hier, am Rechner über das Profilbild oben rechts */}
+            <div className="account-row">
+              <Link to="/konto" className="nav" style={{ flex: 1 }} title={t.nav.account}>
+                <span className="av" style={{ background: avatarColor(me.user.id) }}>
+                  {initials(me.user.name)}
+                </span>
+                <span className="name">{me.user.name}</span>
+              </Link>
+              <button className="icon-btn" onClick={signOut} title={t.nav.signOut}>
+                <LogOut />
+              </button>
+            </div>
+            {/* Darstellung am Rechner im Kontomenü; am Telefon fehlt das Menü, daher hier */}
+            <div className="side-theme">
+              <ThemeSwitch />
+            </div>
+            <SideClock />
           </div>
         </aside>
 
-        <main className="main">
+        <main className="main" data-mod={moduleOf(pathname)}>
           <header className="top">
             {detail && (
               <button
@@ -345,6 +399,37 @@ export function Shell() {
               <div className="crumb" ref={setCrumbEl} />
             )}
             <div className="tools" ref={setToolsEl} />
+            <div className="global">
+              <Link
+                to="/eingang"
+                className="icon-btn round"
+                title={unread ? `${t.nav.inbox} · ${unread} ${t.start.kpiInboxUnit}` : t.nav.inbox}
+                aria-label={t.nav.inbox}
+              >
+                <Inbox />
+                {unread > 0 && <span className="ping" aria-hidden />}
+              </Link>
+              <button
+                className="icon-btn round"
+                onClick={() => setKeysOpen(true)}
+                title={`${t.me.help} (?)`}
+                aria-label={t.me.help}
+              >
+                <CircleHelp />
+              </button>
+              <button
+                ref={setMeBtn}
+                className="me-btn"
+                onClick={() => setMeOpen((o) => !o)}
+                aria-expanded={meOpen}
+                aria-haspopup="menu"
+                title={t.me.menu}
+              >
+                <span className="av" style={{ background: avatarColor(me.user.id) }}>
+                  {initials(me.user.name)}
+                </span>
+              </button>
+            </div>
           </header>
           <div className="content">
             <TopBarContext.Provider value={{ crumb: crumbEl, tools: toolsEl }}>
@@ -369,12 +454,33 @@ export function Shell() {
           onClose={() => setPaletteOpen(false)}
         />
       )}
+      {meOpen && (
+        <AccountMenu
+          me={me}
+          current={current}
+          anchor={meBtn}
+          onKeys={() => setKeysOpen(true)}
+          onSignOut={() => void signOut()}
+          onClose={() => setMeOpen(false)}
+        />
+      )}
+      {keysOpen && <KeysDialog onClose={() => setKeysOpen(false)} />}
+      <ConfirmHost />
       <SnippetAssist />
       <SnippetDialogHost />
       <LightboxHost />
       <Toasts />
     </WorkspaceContext.Provider>
   );
+}
+
+/** Modul der aktuellen Ansicht, für die Modulfarbe (Titel, Reiter). */
+function moduleOf(pathname: string): string | undefined {
+  if (pathname === '/eingang') return 'eingang';
+  const m = pathname.match(
+    /\/w\/[^/]+\/(projekte|kontakte|aufgaben|kalender|zeiten|raeume|kosten|canvas|snippets)$/,
+  );
+  return m?.[1];
 }
 
 function crumbFor(pathname: string): { title: string; inWorkspace: boolean } | null {

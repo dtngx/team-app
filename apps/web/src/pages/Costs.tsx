@@ -29,6 +29,7 @@ import { uploadReceipt, useCostActions, useCostItems, useCostSetup } from '../li
 import { useMe } from '../lib/queries';
 import { fromIso, iso } from '../lib/times';
 import { toast } from '../lib/toast';
+import { confirmAction } from '../lib/confirm';
 
 type Tab = 'posten' | 'auswertung' | 'arten';
 const TAB_KEY = 'kosten-tab';
@@ -624,7 +625,15 @@ function CategoryRow({
         <button
           className="icon-btn sm"
           title={t.costs.remove}
-          onClick={() => actions.removeCategory.mutate(c.id)}
+          onClick={async () => {
+            const ok = await confirmAction({
+              title: t.confirm.category,
+              text: t.confirm.irreversible,
+              confirm: t.confirm.delete,
+              danger: true,
+            });
+            if (ok) actions.removeCategory.mutate(c.id);
+          }}
         >
           <Trash2 />
         </button>
@@ -729,6 +738,15 @@ function ItemDialog({
   };
   const remove = async () => {
     if (!item) return;
+    if (
+      !(await confirmAction({
+        title: t.confirm.cost,
+        text: t.confirm.costText,
+        confirm: t.confirm.delete,
+        danger: true,
+      }))
+    )
+      return;
     await actions.removeItem.mutateAsync(item.id);
     toast(t.costs.deleted, undefined, 2500);
     onClose();

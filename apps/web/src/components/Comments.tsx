@@ -7,6 +7,7 @@ import { useMe } from '../lib/queries';
 import { ago } from '../lib/time';
 import { avatarColor, initials } from '../lib/workspace';
 import { MentionInput, MentionText, type MentionInputHandle } from './Mention';
+import { confirmAction } from '../lib/confirm';
 
 export function Avatar({ id, name }: { id: string; name: string }) {
   return (
@@ -145,7 +146,15 @@ export function Comments({ pageId, canComment }: { pageId: string; canComment: b
                     <button
                       className="icon-btn sm"
                       title={t.comments.delete}
-                      onClick={() => actions.remove.mutate(c.id)}
+                      onClick={async () => {
+                        const ok = await confirmAction({
+                          title: t.confirm.comment,
+                          text: t.confirm.irreversible,
+                          confirm: t.confirm.delete,
+                          danger: true,
+                        });
+                        if (ok) actions.remove.mutate(c.id);
+                      }}
                     >
                       <Trash2 />
                     </button>

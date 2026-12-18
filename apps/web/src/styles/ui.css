@@ -1,0 +1,1256 @@
+/*
+ * Gestaltungsschicht über allen Bereichen (zuletzt geladen).
+ *
+ * Haltung: Dieter Rams („Weniger, aber besser“), die Reduktion der Polestar-Website und die
+ * technische Klarheit von Teenage Engineering und Work Louder.
+ * - Hierarchie über Typografie: große, leichte Titel und Zahlen; kleine Mono-Labels in Versalien.
+ * - Monochrom. Ein Signalton (Leitfarbe) nur für Auswahl, Fokus und Ungelesenes; Rot nur für Endgültiges.
+ * - Haarlinien statt Schatten, kleine Radien, rechteckige Knöpfe, Reiter als Text mit Unterstrich.
+ * - Klare Raster, viel Luft, nichts Dekoratives.
+ * Nielsen: Konsistenz (ein Muster je Aufgabe), Wiedererkennen statt Erinnern, ästhetisch-minimalistisch.
+ */
+
+/* Label im Stil eines Geräte-Panels: Mono, Versalien, gesperrt */
+.grp,
+.overline,
+.label-caps,
+th,
+.th,
+.kpi-top,
+.panel-head h2,
+.dash-section .h2,
+.keys-group h3,
+.agenda .kind,
+.account-menu .am-role {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* ================================ Rahmen ================================ */
+@media (min-width: 761px) {
+  .app {
+    grid-template-columns: 248px minmax(0, 1fr);
+    padding: 0;
+    background: var(--s0);
+  }
+  .main {
+    border: 0;
+    border-left: 1px solid var(--edge);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .top {
+    height: 52px;
+    padding: 0 16px 0 48px;
+    border-bottom: 1px solid var(--edge2);
+  }
+  .content {
+    scrollbar-gutter: stable;
+  }
+  .wrap,
+  .page.page-db {
+    padding-left: 48px;
+    padding-right: 48px;
+  }
+}
+.wrap {
+  max-width: 1160px;
+  padding-top: 40px;
+}
+.crumb {
+  font-size: 13px;
+}
+
+/* Globale Werkzeuge rechts oben: Eingang, Hilfe, Konto */
+.top .global {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  padding-left: 10px;
+}
+.top .tools:empty {
+  display: none;
+}
+.top .tools:not(:empty) {
+  margin-left: auto;
+}
+.top .tools:not(:empty) + .global {
+  margin-left: 6px;
+  border-left: 1px solid var(--edge);
+}
+.icon-btn.round {
+  width: 32px;
+  height: 32px;
+  position: relative;
+}
+.icon-btn .ping {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--s1);
+}
+.me-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-left: 6px;
+  border-radius: 50%;
+}
+.me-btn .av {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+}
+.me-btn:hover .av,
+.me-btn[aria-expanded='true'] .av {
+  box-shadow:
+    0 0 0 2px var(--s1),
+    0 0 0 3px var(--c0);
+}
+
+/* ============================== Seitenleiste ============================== */
+.side {
+  padding: 12px 12px 0 14px;
+  gap: 0;
+}
+.ws-switch {
+  padding: 8px;
+  border-radius: var(--r-md);
+}
+.logo {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-md);
+  font-size: 11px;
+}
+.search {
+  height: 34px;
+  margin: 8px 0 16px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-md);
+  background: var(--s1);
+  box-shadow: none;
+}
+.search kbd {
+  border: 0;
+  background: none;
+  color: var(--c4);
+}
+.nav {
+  min-height: 32px;
+  padding: 5px 8px;
+  border-radius: var(--r-md);
+  color: var(--c2);
+}
+.nav:hover {
+  color: var(--c0);
+}
+.nav.on,
+.nav[data-status='active'] {
+  background: var(--active);
+  box-shadow: none;
+  color: var(--c0);
+  font-weight: 500;
+}
+.nav svg {
+  opacity: 1;
+}
+.nav-badge {
+  background: none;
+  color: var(--accent);
+  font: 500 11.5px var(--mono);
+  padding: 0;
+  min-width: 0;
+}
+.grp {
+  margin: 24px 8px 8px;
+  color: var(--c4);
+}
+/* Fuß der Seitenleiste bleibt sichtbar, auch wenn die Liste scrollt */
+.side-foot {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: 8px;
+  margin: auto -12px 0 -14px;
+  padding: 12px 14px 16px;
+  border-top: 1px solid var(--edge);
+  background: var(--s0);
+}
+.side-foot .account-row,
+.side-foot .side-theme {
+  display: none;
+}
+
+/* Uhr: Zeit groß und leicht, daneben Tag, Datum, KW */
+.side-clock {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 2px 8px;
+}
+.sc-time {
+  font-size: 26px;
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.sc-date {
+  display: grid;
+  font: 500 10.5px/1.45 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c3);
+  white-space: nowrap;
+}
+.sc-date > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sc-kw {
+  margin-left: 6px;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+/* Segment-Umschalter: Hell / Dunkel / System */
+.theme-seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+.theme-seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  color: var(--c3);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.theme-seg button + button {
+  border-left: 1px solid var(--edge);
+}
+.theme-seg button:hover {
+  color: var(--c0);
+}
+.theme-seg button.on {
+  background: var(--c0);
+  color: var(--s1);
+}
+.theme-seg svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* =============================== Typografie =============================== */
+/* Titel groß und ruhig, Unterzeile zurückhaltend */
+.h1,
+.page-title,
+.page-title.module-title {
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+.h1,
+.page-title.module-title {
+  font-size: 36px;
+  line-height: 1.08;
+}
+.sub,
+.module-sub {
+  margin-top: 10px;
+  color: var(--c3);
+  font-size: 14px;
+  max-width: 640px;
+}
+.overline {
+  display: block;
+  margin-bottom: 12px;
+  color: var(--c3);
+}
+.h2 {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+th {
+  color: var(--c3);
+}
+
+/* ================================ Knöpfe ================================ */
+/* Rechteckig, klar: Hauptaktion schwarz, sonst Haarlinie */
+.btn {
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-md);
+  background: var(--s1);
+  box-shadow: none;
+  font-weight: 500;
+}
+.btn:hover:not(:disabled) {
+  background: var(--s1);
+  border-color: var(--c0);
+}
+.btn.sm {
+  height: 30px;
+  padding: 0 12px;
+}
+.btn.primary {
+  background: var(--c0);
+  border-color: var(--c0);
+  color: var(--s1);
+  box-shadow: none;
+}
+.btn.primary:hover:not(:disabled) {
+  background: var(--c1);
+  border-color: var(--c1);
+  opacity: 1;
+}
+.btn.ghost {
+  border-color: transparent;
+  background: none;
+}
+.btn.ghost:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--hover);
+}
+.btn.danger {
+  color: var(--red);
+}
+.btn.danger:hover:not(:disabled) {
+  border-color: var(--red);
+}
+.btn.danger.solid {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+.icon-btn {
+  border-radius: var(--r-md);
+}
+
+/* ============================ Eingabefelder ============================ */
+.input,
+.select {
+  height: 36px;
+  border-radius: var(--r-md);
+  background: var(--s1);
+}
+.input:hover:not(:focus),
+.select:hover:not(:focus) {
+  border-color: var(--c4);
+}
+.input:focus,
+.select:focus {
+  outline: 0;
+  border-color: var(--c0);
+  box-shadow: 0 0 0 1px var(--c0);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ======================= Ansichten: Text-Reiter ======================= */
+/*
+ * Reiter der Module (Datenbank-Ansichten, Kalender, Aufgaben, Snippets, Verwaltung):
+ * Text mit Unterstrich wie in einer Navigationsleiste. Kleine Umschalter (Tag/Woche/Monat)
+ * sind Segmente mit Haarlinie.
+ */
+.db-bar {
+  border-bottom: 1px solid var(--edge);
+  min-height: 44px;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 28px;
+}
+.db-views,
+.tabs,
+.snip-tabs {
+  display: inline-flex;
+  align-self: stretch;
+  align-items: stretch;
+  gap: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  max-width: 100%;
+}
+.tabs {
+  display: flex;
+  margin: 28px 0 24px;
+  border-bottom: 1px solid var(--edge);
+}
+.snip-tabs {
+  align-self: center;
+}
+.db-tab,
+.tab,
+.snip-tabs button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: auto;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  margin: 0 0 -1px;
+  border-radius: 0;
+  background: none;
+  color: var(--c3);
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: none;
+}
+.db-tab svg,
+.tab svg {
+  display: none;
+}
+.db-tab:hover,
+.tab:hover,
+.snip-tabs button:hover {
+  background: none;
+  color: var(--c0);
+}
+.db-tab.on,
+.tab.on,
+.snip-tabs button.on {
+  background: none;
+  color: var(--c0);
+  box-shadow: inset 0 -1.5px 0 var(--c0);
+}
+.db-tab.on::after {
+  display: none;
+}
+.snip-tabs button {
+  min-height: 32px;
+}
+
+/* Kleine Segmente (Tag/Woche/Monat, Alle/Nur ich) */
+.seg {
+  display: inline-flex;
+  align-self: center;
+  padding: 0;
+  gap: 0;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-md);
+  background: none;
+  overflow: hidden;
+}
+.seg button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 0;
+  color: var(--c3);
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: none;
+}
+.seg button + button {
+  border-left: 1px solid var(--edge);
+}
+.seg button:hover:not(.on) {
+  color: var(--c0);
+  background: none;
+}
+.seg button.on {
+  background: var(--c0);
+  color: var(--s1);
+  box-shadow: none;
+}
+
+/* ================================ Flächen ================================ */
+/* Karten: weiß, Haarlinie, kleiner Radius, kein Schatten */
+.card,
+.callout,
+.recent-card,
+.ws-card {
+  border: 1px solid var(--edge);
+  border-radius: var(--r-lg);
+  background: var(--s1);
+  box-shadow: none;
+}
+.recent-card,
+.ws-card {
+  transition: border-color 0.15s;
+}
+.recent-card:hover,
+.ws-card:hover {
+  border-color: var(--c0);
+  box-shadow: none;
+}
+.recent-card > svg {
+  color: var(--c4);
+}
+
+/* ======================== Menüs, Dialoge, Suche ======================== */
+.popover,
+.dialog,
+.palette {
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--s2);
+  box-shadow: var(--sh-2);
+}
+.popover {
+  padding: 6px;
+}
+.popover .item {
+  border-radius: var(--r-md);
+}
+.popover .item:hover {
+  background: var(--hover);
+}
+.dialog-head {
+  padding: 18px 16px 8px 24px;
+  border-bottom: 0;
+}
+.dialog-head b {
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.dialog-body {
+  padding: 8px 24px 20px;
+}
+.dialog-foot {
+  padding: 14px 20px;
+  border-top: 1px solid var(--edge2);
+  background: none;
+}
+.scrim {
+  background: light-dark(rgb(255 255 255 / 0.65), rgb(0 0 0 / 0.6));
+}
+.toast {
+  border-radius: var(--r-md);
+  padding: 11px 16px;
+  box-shadow: none;
+}
+
+/* ============================ Leerer Zustand ============================ */
+/* Nielsen: Hilfe im Kontext. Leere Bereiche sagen, was hierher gehört und wie es anfängt. */
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 28px 0;
+  text-align: left;
+  color: var(--c3);
+  border-top: 1px solid var(--edge);
+}
+.empty > svg {
+  width: 18px;
+  height: 18px;
+  color: var(--c4);
+  margin-bottom: 6px;
+}
+.empty b {
+  color: var(--c0);
+  font-weight: 500;
+  font-size: 15px;
+}
+.empty p {
+  margin: 0;
+  max-width: 460px;
+  font-size: 13.5px;
+}
+.empty .btn {
+  margin-top: 10px;
+}
+
+/* =============================== Kontomenü =============================== */
+.account-menu {
+  position: fixed;
+  z-index: 45;
+  width: 300px;
+  padding: 6px;
+}
+.account-menu .am-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 10px 14px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--edge2);
+}
+.account-menu .am-head .av {
+  width: 36px;
+  height: 36px;
+  font-size: 13px;
+}
+.account-menu .am-head b {
+  display: block;
+  font-weight: 500;
+}
+.account-menu .am-head small {
+  display: block;
+  color: var(--c3);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.account-menu .am-role {
+  margin-left: auto;
+  align-self: flex-start;
+  font-size: 10px;
+  color: var(--c3);
+  white-space: nowrap;
+}
+.account-menu .item svg {
+  width: 16px;
+  height: 16px;
+  color: var(--c3);
+}
+.account-menu .item kbd {
+  margin-left: auto;
+}
+.account-menu .am-theme {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 8px;
+}
+.account-menu .am-theme > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--c3);
+}
+.account-menu .am-theme .theme-seg {
+  margin-left: auto;
+  width: 132px;
+}
+
+/* ============================== Tastenkürzel ============================== */
+.keys-dialog {
+  width: min(760px, 100%);
+}
+.keys-dialog .dialog-body {
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 24px 32px;
+  align-items: start;
+}
+.keys-group h3 {
+  margin: 0 0 8px;
+  color: var(--c3);
+}
+.keys-group dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  border-top: 1px solid var(--c0);
+}
+.keys-group dt,
+.keys-group dd {
+  margin: 0;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--edge2);
+}
+.keys-group dd {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.keys-group dd kbd {
+  margin: 0;
+  min-width: 22px;
+  text-align: center;
+  border: 1px solid var(--edge);
+  background: none;
+  padding: 0 6px;
+}
+
+/* ============================ Bestätigung ============================ */
+.confirm-dialog {
+  width: min(440px, 100%);
+}
+.confirm-dialog .dialog-body p {
+  margin: 0;
+  color: var(--c2);
+}
+
+/* ================================= Start ================================= */
+.dash-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+/* Kennzahlen: ein Band mit Haarlinien wie ein Geräte-Display, keine Kacheln */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 40px;
+  border-top: 1px solid var(--c0);
+  border-bottom: 1px solid var(--edge);
+}
+.kpi {
+  display: grid;
+  align-content: space-between;
+  gap: 22px;
+  min-height: 148px;
+  padding: 14px 20px 18px;
+  color: inherit;
+  text-align: left;
+  transition: background 0.15s;
+}
+.kpi + .kpi {
+  border-left: 1px solid var(--edge);
+}
+a.kpi:hover {
+  background: var(--hover);
+}
+.kpi-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--c0);
+}
+.kpi-top small {
+  display: block;
+  margin-top: 4px;
+  color: var(--c3);
+}
+.kpi-top br,
+.kpi-top svg {
+  display: none;
+}
+.kpi-num {
+  font-size: 48px;
+  line-height: 1;
+  font-weight: 300;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+}
+.kpi-num small {
+  font: 500 10.5px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--c3);
+  margin-left: 10px;
+}
+.kpi-bar {
+  display: flex;
+  gap: 3px;
+  height: 3px;
+}
+.kpi-bar span {
+  flex: 1;
+  background: var(--edge);
+}
+.kpi-bar span.on {
+  background: var(--c0);
+}
+.kpi-bar span.accent {
+  background: var(--accent);
+}
+
+.dash-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 0 48px;
+  margin-top: 56px;
+  align-items: start;
+}
+.dash-grid > div {
+  display: grid;
+  gap: 48px;
+}
+.panel {
+  min-width: 0;
+}
+.panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--c0);
+}
+.panel-head h2 {
+  margin: 0;
+}
+.panel-head h2 small {
+  font: inherit;
+  color: var(--accent);
+  margin-left: 6px;
+}
+.panel-head .btn {
+  height: auto;
+  padding: 0;
+  border: 0;
+  font-size: 12.5px;
+  color: var(--c3);
+}
+.panel-head .btn:hover:not(:disabled) {
+  background: none;
+  color: var(--c0);
+}
+.panel-head .btn::after {
+  content: '→';
+  margin-left: 6px;
+}
+.panel .my-week {
+  margin: 0;
+}
+.panel .my-week .h2-row {
+  display: none;
+}
+.panel .my-week > .muted,
+.panel .empty {
+  margin: 0;
+  padding: 16px 0;
+  border-top: 0;
+}
+.agenda {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.agenda li > a,
+.agenda li > div {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: baseline;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--edge2);
+  color: inherit;
+}
+.agenda .when {
+  font: 500 13px var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--c0);
+}
+.agenda .what {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.agenda .what b {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agenda .what small {
+  color: var(--c3);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agenda .kind {
+  font-size: 10px;
+  color: var(--c3);
+}
+.agenda .av {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+  align-self: center;
+}
+.agenda .mention-row {
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+}
+.agenda .mention-row:hover b {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.my-week-list {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  margin: 0;
+}
+.dash-section {
+  margin-top: 64px;
+}
+.dash-section .h2-row {
+  margin: 0 0 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--c0);
+}
+.dash-section .h2 {
+  margin: 0;
+}
+.dash-section > .h2 {
+  margin: 0 0 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--c0);
+}
+.ws-list {
+  margin-top: 0;
+}
+
+@media (max-width: 1100px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kpi:nth-child(3) {
+    border-left: 0;
+  }
+  .kpi:nth-child(n + 3) {
+    border-top: 1px solid var(--edge);
+  }
+}
+@media (max-width: 900px) {
+  .dash-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 48px;
+  }
+}
+
+/* ======================= Flächen der Module ======================= */
+/*
+ * Raster, Tabellen und Kacheln: Haarlinie außen, kleiner Radius, kein Schatten.
+ * Gleiche Behandlung in allen Bereichen.
+ */
+.cal-month,
+.cal-wk,
+.cal-team-scroll,
+.ct-card,
+.ct-scroll,
+.rm-scroll,
+.tt-scroll,
+.tm-month,
+.snip-card,
+.canvas-card,
+.setup-card,
+.composer,
+.table-scroll,
+.props,
+.inbox-list:not(:empty),
+.scroll:has(> table) {
+  border: 1px solid var(--edge);
+  border-radius: var(--r-lg);
+  background: var(--s1);
+  box-shadow: none;
+}
+.cal-month,
+.cal-wk,
+.tm-month {
+  overflow: hidden;
+}
+.cal-team-scroll,
+.ct-scroll,
+.rm-scroll,
+.tt-scroll {
+  overflow: auto;
+}
+.scroll:has(> table) {
+  padding: 0 4px;
+}
+.scroll > table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.wp-lane {
+  border: 1px solid transparent;
+  border-radius: var(--r-lg);
+  background: var(--s0);
+  box-shadow: none;
+}
+.wp-lane.over {
+  border-color: var(--accent);
+}
+
+/* Datenbank-Tabelle */
+.table-scroll {
+  margin: 0;
+  padding: 0;
+}
+.table-scroll .tr:last-of-type {
+  border-bottom: 0;
+}
+.table-foot {
+  border-top: 1px solid var(--edge2);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.th > .field-ic {
+  display: none;
+}
+
+/* Eintrags-Eigenschaften */
+.props {
+  padding: 8px 14px;
+}
+
+/* Modulseiten: gleicher oberer Abstand wie Start und Listen */
+.page.page-db {
+  padding-top: 40px;
+}
+
+/* Eingang */
+.inbox-sub {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.inbox-sub .module-sub {
+  flex: 1 1 260px;
+}
+.inbox-list:not(:empty) {
+  margin-top: 24px;
+  overflow: hidden;
+}
+.inbox-list li {
+  border-bottom: 1px solid var(--edge2);
+}
+.inbox-list li:last-child {
+  border-bottom: 0;
+}
+
+/* Anmeldung und Einladung: Formular mit Haarlinie */
+@media (min-width: 761px) {
+  .auth-box {
+    padding: 36px;
+    border: 1px solid var(--edge);
+    border-radius: var(--r-lg);
+    background: var(--s1);
+  }
+}
+
+/* ================================ Telefon ================================ */
+@media (max-width: 760px) {
+  .top .global {
+    display: none;
+  }
+  .wrap {
+    padding-top: 24px;
+  }
+  .h1,
+  .page-title.module-title {
+    font-size: 28px;
+  }
+  .side-foot {
+    margin: 16px 0 0;
+    padding: 16px 0 0;
+    background: none;
+    position: static;
+  }
+  .side-foot .account-row,
+  .side-foot .side-theme {
+    display: flex;
+  }
+  .side-foot .side-theme .theme-seg {
+    flex: 1;
+  }
+  .side-clock {
+    display: none;
+  }
+  .kpis {
+    margin-top: 28px;
+  }
+  .kpi {
+    min-height: 120px;
+    padding: 12px 12px 14px;
+  }
+  .kpi-num {
+    font-size: 36px;
+  }
+  .db-views,
+  .tabs,
+  .snip-tabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+
+/* ======================= Modulfarben und Display-Typografie ======================= */
+/*
+ * Jede Funktion hat einen eigenen Farbton (wie die Tasten eines Synthesizers):
+ * Marke vor dem Titel, Symbol in der Seitenleiste, aktiver Reiter, Kacheln auf Start.
+ * Text auf der Farbe: --mod-ink (dunkel auf hellen Tönen, weiß auf dunklen).
+ */
+[data-mod] {
+  --mod: var(--c0);
+  --mod-ink: var(--s1);
+}
+[data-mod='projekte'] {
+  --mod: var(--m-projekte);
+  --mod-ink: #fff;
+}
+[data-mod='kontakte'] {
+  --mod: var(--m-kontakte);
+  --mod-ink: #fff;
+}
+[data-mod='aufgaben'] {
+  --mod: var(--m-aufgaben);
+  --mod-ink: #111;
+}
+[data-mod='kalender'] {
+  --mod: var(--m-kalender);
+  --mod-ink: #fff;
+}
+[data-mod='zeiten'] {
+  --mod: var(--m-zeiten);
+  --mod-ink: #111;
+}
+[data-mod='raeume'] {
+  --mod: var(--m-raeume);
+  --mod-ink: #111;
+}
+[data-mod='kosten'] {
+  --mod: var(--m-kosten);
+  --mod-ink: #111;
+}
+[data-mod='canvas'] {
+  --mod: var(--m-canvas);
+  --mod-ink: #111;
+}
+[data-mod='snippets'] {
+  --mod: var(--m-snippets);
+  --mod-ink: #111;
+}
+
+/* Seitenleiste: Symbol im Modulton, aktive Zeile leicht getönt */
+.nav[data-mod] svg {
+  color: color-mix(in oklch, var(--mod) 78%, var(--c0));
+}
+.nav[data-mod='eingang'] svg {
+  color: inherit;
+}
+.nav[data-mod].on,
+.nav[data-mod][data-status='active'] {
+  background: color-mix(in oklch, var(--mod) 14%, transparent);
+}
+
+/* Display-Schrift: breit, kräftig, eng gesetzt */
+.h1,
+.page-title,
+.page-title.module-title {
+  font-family: var(--display);
+  font-stretch: 112%;
+  font-weight: 640;
+  letter-spacing: -0.025em;
+}
+.h1,
+.page-title.module-title {
+  font-size: 46px;
+  line-height: 1.02;
+}
+.start .h1 {
+  font-size: clamp(44px, 5.4vw, 68px);
+  font-stretch: 118%;
+  letter-spacing: -0.035em;
+}
+/* Modulseiten: farbige Marke vor dem Titel */
+.main[data-mod] .module-title::before,
+.main[data-mod] .wrap > .h1::before,
+.main[data-mod] .wrap > div > .h1::before {
+  content: '';
+  display: inline-block;
+  width: 0.56em;
+  height: 0.56em;
+  margin-right: 0.28em;
+  border-radius: 3px;
+  background: var(--mod);
+  vertical-align: 0.06em;
+}
+.main[data-mod] .db-tab.on,
+.main[data-mod] .tab.on,
+.main[data-mod] .snip-tabs button.on {
+  box-shadow: inset 0 -2px 0 var(--mod);
+}
+.sc-time,
+.kpi-num {
+  font-family: var(--display);
+  font-stretch: 125%;
+}
+
+/* Start: Kennzahlen als Farbkacheln */
+.kpis {
+  gap: 8px;
+  border: 0;
+}
+.kpi,
+.kpi + .kpi {
+  border: 0;
+  border-radius: var(--r-xl);
+  background: var(--mod);
+  color: var(--mod-ink);
+  padding: 16px 18px 18px;
+  min-height: 168px;
+}
+a.kpi:hover {
+  background: color-mix(in oklch, var(--mod) 90%, var(--c0));
+}
+.kpi-top,
+.kpi-top small,
+.kpi-num small {
+  color: inherit;
+}
+.kpi-top small,
+.kpi-num small {
+  opacity: 0.72;
+}
+.kpi-num {
+  font-size: 56px;
+  font-weight: 400;
+  letter-spacing: -0.04em;
+}
+.kpi-bar span {
+  background: color-mix(in oklch, var(--mod-ink) 22%, transparent);
+}
+.kpi-bar span.on,
+.kpi-bar span.accent {
+  background: var(--mod-ink);
+}
+/* Bereiche auf Start: farbige Marke vor dem Label */
+.panel[data-mod] .panel-head h2::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 2px;
+  background: var(--mod);
+}
+.panel[data-mod='eingang'] .panel-head h2::before {
+  background: var(--c0);
+}
+@media (max-width: 1100px) {
+  .kpi:nth-child(n + 3) {
+    border-top: 0;
+  }
+}
+@media (max-width: 760px) {
+  .h1,
+  .page-title.module-title {
+    font-size: 34px;
+  }
+  .start .h1 {
+    font-size: 40px;
+  }
+  .kpi,
+  .kpi + .kpi {
+    min-height: 136px;
+    padding: 12px 14px 14px;
+  }
+  .kpi-num {
+    font-size: 42px;
+  }
+  .kpi-num small {
+    display: block;
+    margin: 8px 0 0;
+  }
+}

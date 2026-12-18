@@ -13,6 +13,7 @@ import { api, errorText } from '../lib/api';
 import { useMe } from '../lib/queries';
 import { avatarColor, initials } from '../lib/workspace';
 import { copyText } from '../lib/polyfills';
+import { confirmAction } from '../lib/confirm';
 
 const date = (iso: string) => new Date(iso).toLocaleDateString('de-DE');
 
@@ -216,7 +217,27 @@ export function MembersPage() {
                   <td className="mono muted">{date(m.since)}</td>
                   <td style={{ textAlign: 'right' }}>
                     {(isAdmin || self) && (
-                      <button className="btn danger" onClick={() => remove.mutate(m.userId)}>
+                      <button
+                        className="btn danger"
+                        onClick={async () => {
+                          const ok = await confirmAction(
+                            self
+                              ? {
+                                  title: t.confirm.leave,
+                                  text: t.confirm.leaveText,
+                                  confirm: t.confirm.leaveBtn,
+                                  danger: true,
+                                }
+                              : {
+                                  title: t.confirm.member(m.name),
+                                  text: t.confirm.memberText,
+                                  confirm: t.confirm.remove,
+                                  danger: true,
+                                },
+                          );
+                          if (ok) remove.mutate(m.userId);
+                        }}
+                      >
                         {self ? t.members.leave : t.members.remove}
                       </button>
                     )}

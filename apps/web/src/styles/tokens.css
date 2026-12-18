@@ -1,40 +1,58 @@
 /*
- * Design-Tokens, orientiert an Macro (macro.com):
- * neutrale Flächen in Ebenen, feine 1-px-Linien, eine gedämpfte blaue Akzentfarbe.
- * Schriften: Inter und JetBrains Mono (Google Fonts, lokal ausgeliefert über @fontsource).
+ * Design-Tokens nach Dieter Rams („Weniger, aber besser“) und dem reduzierten Stil von Polestar:
+ * zwei neutrale Flächen, Haarlinien statt Schatten, kleine Radien, eine Akzentfarbe nur für
+ * Auswahl, Fokus und Hinweise. Hierarchie entsteht über Typografie, nicht über Farbe.
+ * Schriften: Archivo (Titel, Zahlen), Inter und JetBrains Mono (Google Fonts, lokal ausgeliefert über @fontsource).
  */
 :root {
   color-scheme: light dark;
-  /* Flächen: Seite → Panel → Dialog */
-  --s0: light-dark(#f5f5f5, #0e0e0e);
-  --s1: light-dark(#fcfcfc, #121212);
-  --s2: light-dark(#ffffff, #181818);
-  /* Text in fünf Stufen */
-  --c0: light-dark(oklch(0.16 0 59), oklch(1 0 21));
-  --c1: light-dark(#2e2e2e, oklch(0.83 0 21));
-  --c2: light-dark(oklch(0.45 0 59), oklch(0.75 0 21));
-  --c3: light-dark(oklch(0.55 0 59), oklch(0.63 0 21));
-  --c4: light-dark(oklch(0.7 0 59), oklch(0.55 0 21));
-  /* Linien */
-  --edge: light-dark(#e4e4e4, #262626);
-  --edge2: light-dark(#ededed, #1f1f1f);
-  /* Akzent und Status */
-  --accent: light-dark(oklch(0.58 0.13 250), oklch(0.7 0.12 250));
+  /* Flächen: Seitenleiste → Arbeitsfläche → schwebende Ebene */
+  --s0: light-dark(#f4f4f4, #0b0b0b);
+  --s1: light-dark(#ffffff, #111111);
+  --s2: light-dark(#ffffff, #171717);
+  /* Text in fünf Stufen, rein neutral */
+  --c0: light-dark(#111111, #f2f2f2);
+  --c1: light-dark(#2b2b2b, #d4d4d4);
+  --c2: light-dark(#5c5c5c, #a8a8a8);
+  --c3: light-dark(#767676, #8c8c8c);
+  --c4: light-dark(#a3a3a3, #5e5e5e);
+  /* Haarlinien */
+  --edge: light-dark(#e2e2e2, #2a2a2a);
+  --edge2: light-dark(#eeeeee, #1f1f1f);
+  /* Akzent (sparsam) und gedämpfte Statusfarben */
+  --accent: light-dark(oklch(0.56 0.16 42), oklch(0.74 0.14 52));
   /* Leitfarbe als Fläche mit weißer Schrift (z. B. Workspace-Kürzel) */
-  --accent-solid: oklch(0.58 0.13 250);
-  --red: light-dark(oklch(0.637 0.237 25), oklch(0.75 0.2 25));
-  --amber: light-dark(oklch(0.72 0.17 70), oklch(0.75 0.2 70));
-  --green: light-dark(oklch(0.62 0.19 150), oklch(0.75 0.2 150));
-  --blue: light-dark(oklch(0.6 0.2 260), oklch(0.75 0.2 260));
-  --violet: light-dark(oklch(0.6 0.25 293), oklch(0.75 0.2 293));
+  --accent-solid: oklch(0.56 0.16 42);
+  --red: light-dark(oklch(0.55 0.17 27), oklch(0.7 0.14 27));
+  --amber: light-dark(oklch(0.66 0.12 75), oklch(0.76 0.11 75));
+  --green: light-dark(oklch(0.56 0.1 155), oklch(0.72 0.1 155));
+  --blue: light-dark(oklch(0.55 0.1 250), oklch(0.72 0.09 250));
+  --violet: light-dark(oklch(0.54 0.11 295), oklch(0.72 0.1 295));
   /* Zustände */
-  --hover: color-mix(in oklch, var(--c0) 3%, transparent);
+  --hover: color-mix(in oklch, var(--c0) 3.5%, transparent);
   --active: color-mix(in oklch, var(--c0) 6%, transparent);
-  --selected: color-mix(in oklch, var(--accent) 10%, transparent);
-  /* Radien und Schrift */
-  --r-sm: 4px;
-  --r-md: 6px;
-  --r-lg: 10px;
+  --selected: color-mix(in oklch, var(--accent) 9%, transparent);
+  /* Radien: klein und gleichmäßig */
+  --r-sm: 2px;
+  --r-md: 4px;
+  --r-lg: 6px;
+  --r-xl: 8px;
+  --r-pill: 4px;
+  /* Linie statt Schatten; nur schwebende Ebenen bekommen einen leisen Schatten */
+  --sh-1: 0 0 0 1px var(--edge);
+  --sh-2: 0 0 0 1px var(--edge), 0 16px 40px -20px light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.7));
+  /* Modulfarben: jede Funktion hat ihren Ton (Kacheln, Titel-Marke, Reiter) */
+  --m-projekte: oklch(0.56 0.14 258);
+  --m-kontakte: oklch(0.56 0.13 300);
+  --m-aufgaben: oklch(0.7 0.17 48);
+  --m-kalender: oklch(0.6 0.19 27);
+  --m-zeiten: oklch(0.87 0.15 96);
+  --m-raeume: oklch(0.7 0.13 160);
+  --m-kosten: oklch(0.76 0.09 215);
+  --m-canvas: oklch(0.78 0.11 355);
+  --m-snippets: oklch(0.82 0.02 85);
+  /* Display-Schrift für Titel und große Zahlen (breit laufend), Inter für Text */
+  --display: 'Archivo Variable', 'Inter Variable', system-ui, sans-serif;
   --sans: 'Inter Variable', system-ui, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, monospace;
 }

@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import type { NotificationDto } from '@team-app/shared';
-import { CheckSquare } from 'lucide-react';
+import { AtSign, CheckSquare } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useWorkspace } from '../components/Shell';
 import { TaskDialog, taskTitle } from '../components/TaskFromMention';
@@ -37,7 +37,13 @@ export function InboxPage() {
           </button>
         )}
       </div>
-      {!isLoading && !data.length && <p className="inbox-empty">{t.inbox.empty}</p>}
+      {!isLoading && !data.length && (
+        <div className="empty" style={{ marginTop: 24 }}>
+          <AtSign aria-hidden />
+          <b>{t.inbox.emptyTitle}</b>
+          <p>{t.inbox.empty}</p>
+        </div>
+      )}
       <ul className="inbox-list">
         {data.map((n) => {
           // Seiten anderer Büros im aktuellen Workspace öffnen.

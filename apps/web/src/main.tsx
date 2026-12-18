@@ -1,5 +1,6 @@
 import './lib/polyfills';
 import '@fontsource-variable/inter';
+import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/500.css';
 import './styles/tokens.css';
@@ -16,6 +17,7 @@ import './styles/snippets.css';
 import './styles/setup.css';
 import './styles/colors.css';
 import './styles/tasks.css';
+import './styles/ui.css';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';

@@ -22,6 +22,7 @@ import { useBookings, useResources, useRoomActions } from '../lib/rooms';
 import { addDays, fromIso, iso, isoWeek, monday } from '../lib/times';
 import { toast } from '../lib/toast';
 import { avatarColor, initials } from '../lib/workspace';
+import { confirmAction } from '../lib/confirm';
 
 type Tab = 'tag' | 'meine' | 'verwalten';
 const TAB_KEY = 'raeume-tab';
@@ -669,6 +670,13 @@ function Manage() {
                     className="icon-btn sm"
                     title={t.rooms.remove}
                     onClick={async () => {
+                      const ok = await confirmAction({
+                        title: t.confirm.resource(r.name),
+                        text: t.confirm.resourceText,
+                        confirm: t.confirm.delete,
+                        danger: true,
+                      });
+                      if (!ok) return;
                       const res = await actions.removeResource.mutateAsync(r.id);
                       if (res.deactivated) toast(t.rooms.deactivated);
                     }}
@@ -779,6 +787,15 @@ function BookingDialog({
   };
   const remove = async () => {
     if (!b) return;
+    if (
+      !(await confirmAction({
+        title: t.confirm.booking,
+        text: t.confirm.irreversible,
+        confirm: t.confirm.delete,
+        danger: true,
+      }))
+    )
+      return;
     await actions.removeBooking.mutateAsync(b.id);
     toast(t.rooms.deleted, undefined, 2500);
     onClose();
