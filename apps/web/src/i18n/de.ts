@@ -224,6 +224,7 @@ export const de = {
     kpiHoursUnit: 'h diese Woche',
     kpiInbox: 'Eingang',
     kpiInboxUnit: 'ungelesen',
+    kpiInboxSub: 'Erwähnungen',
     todayEmpty: 'Heute keine Termine und keine Buchungen.',
     allDay: 'ganztägig',
     event: 'Termin',

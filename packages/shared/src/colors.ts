@@ -145,8 +145,8 @@ export const personColor = (hex: string) =>
 
 /* ------------------------- Leitfarbe ------------------------- */
 
-const LIGHT_SURFACE = '#f6f6f7';
-const DARK_SURFACE = '#111113';
+const LIGHT_SURFACE = '#ffffff';
+const DARK_SURFACE = '#111111';
 
 /**
  * Hell- und Dunkel-Variante der Leitfarbe. Hell: Text und Linien auf weißen Flächen

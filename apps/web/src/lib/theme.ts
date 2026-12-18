@@ -18,7 +18,7 @@ export function applyTheme(theme: Theme) {
   for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
     meta.dataset.auto ??= meta.content;
     meta.content =
-      theme === 'system' ? meta.dataset.auto : theme === 'dark' ? '#111113' : '#f6f6f7';
+      theme === 'system' ? meta.dataset.auto : theme === 'dark' ? '#111111' : '#ffffff';
   }
   try {
     if (theme === 'system') localStorage.removeItem(KEY);

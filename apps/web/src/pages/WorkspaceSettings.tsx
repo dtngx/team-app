@@ -133,10 +133,10 @@ function AccentSection({ ws }: { ws: MembershipDto }) {
                 <i />
               </div>
               <span className="cp-ratio cp-r-light">
-                {t.colors.accentRatio(contrast(v.light, '#f6f6f7'))}
+                {t.colors.accentRatio(contrast(v.light, '#ffffff'))}
               </span>
               <span className="cp-ratio cp-r-dark">
-                {t.colors.accentRatio(contrast(v.dark, '#111113'))}
+                {t.colors.accentRatio(contrast(v.dark, '#111111'))}
               </span>
             </div>
           );

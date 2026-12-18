@@ -277,7 +277,7 @@ function Dashboard({ wsId, userId }: { wsId: string; userId: string }) {
             <span>
               {t.start.kpiInbox}
               <br />
-              <small>{t.inbox.sources.comment} · @</small>
+              <small>{t.start.kpiInboxSub}</small>
             </span>
             <AtSign aria-hidden />
           </span>
@@ -309,7 +309,7 @@ function Dashboard({ wsId, userId }: { wsId: string; userId: string }) {
           <MyWeek wsId={wsId} userId={userId} />
         </section>
 
-        <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
+        <div>
           <section className="panel">
             <div className="panel-head">
               <h2>{t.start.kpiToday}</h2>
