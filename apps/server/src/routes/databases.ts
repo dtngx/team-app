@@ -3,7 +3,10 @@ import {
   createFieldInput,
   createRowInput,
   pageKey,
-  taskFromMentionInput,
+  createTaskInput,
+  currentWeek,
+  weekOf,
+  type TaskStateDto,
   createViewInput,
   moduleKeys,
   FormulaError,
@@ -48,11 +51,19 @@ import {
   normalizeValue,
 } from '../lib/database.js';
 import type { Events } from '../lib/events.js';
-import { readers, resolveMentions, syncMentions, valueMentionKeys } from '../lib/mentions.js';
+import {
+  notifyAssigned,
+  readers,
+  resolveMentions,
+  syncMentions,
+  valueMentionKeys,
+} from '../lib/mentions.js';
 import { keepDraft } from '../lib/drafts.js';
 import { newId } from '../lib/ids.js';
 import { contactFromTitle, contactName, ensureModule } from '../lib/modules.js';
 import { applyTaskRules } from '../lib/tasks.js';
+import { jsonToText, jsonToYdoc, type PmNode } from '../lib/ydoc.js';
+import * as Y from 'yjs';
 import {
   databaseAccess,
   loadViewer,
@@ -404,6 +415,23 @@ export const databaseRoutes =
       }
     };
 
+    /** Aufgaben: neu eingetragene Zuständige benachrichtigen. */
+    const notifyNewAssignees = async (
+      fields: FieldDto[],
+      rowId: string,
+      prev: Record<string, unknown>,
+      next: Record<string, unknown>,
+      actorId: string,
+    ) => {
+      const f = fields.find((x) => x.locked && x.key === 'zustaendig');
+      if (!f) return;
+      const ids = (v: unknown) =>
+        Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+      const before = new Set(ids(prev[f.id]));
+      const added = ids(next[f.id]).filter((x) => !before.has(x));
+      if (added.length) await notifyAssigned(db, rowId, f.id, added, actorId);
+    };
+
     const publish = async (ids: Iterable<string>, by: string) => {
       for (const id of new Set(ids)) await events.changed(id, by);
     };
@@ -450,6 +478,7 @@ export const databaseRoutes =
       });
       const touched = await syncReverse(fields, rowId, {}, set);
       await syncFieldMentions(fields, rowId, Object.keys(set), set, me.id);
+      if (parent?.module === 'aufgaben') await notifyNewAssignees(fields, rowId, {}, set, me.id);
       await publish([id, ...touched], me.id);
       return rowId;
     };
@@ -465,31 +494,45 @@ export const databaseRoutes =
     });
 
     /**
-     * Aufgabe aus einer @Erwähnung: neuer Eintrag im Modul Aufgaben des Workspaces,
-     * Status „Offen“, zuständige Person und Quelle (Seite, Canvas oder Eintrag) gesetzt.
+     * Neue Aufgabe im Modul Aufgaben des Workspaces (von überall: Aufgaben-Fenster,
+     * Checkliste, Eingang, @Erwähnung). Zuständige müssen die Aufgaben sehen dürfen,
+     * die Quelle muss die Person lesen dürfen. Ohne KW gilt die Woche der Fälligkeit
+     * bzw. die aktuelle Woche, damit die Aufgabe im Wochenplan erscheint.
      */
     app.post<DbParams>('/workspaces/:id/tasks', async (request, reply) => {
       const me = current(request);
       const viewer = await loadViewer(db, me);
       if (!viewer.roles.has(request.params.id)) throw notFound();
-      const input = taskFromMentionInput.parse(request.body);
+      const input = createTaskInput.parse(request.body);
       const id = await ensureModule(db, request.params.id, 'aufgaben');
       const access = await requireDatabase(db, me, id, 'edit');
       const fields = await loadFields(db, id);
-      const byKey = (k: string) => fields.find((f) => f.key === k)?.id;
+      const byKey = (k: string) => fields.find((f) => f.locked && f.key === k)?.id;
       const values: Record<string, unknown> = {};
       const status = byKey('status');
-      if (status) values[status] = 'offen';
+      if (status) values[status] = input.status ?? 'offen';
+      const prio = byKey('prioritaet');
+      if (prio && input.prio) values[prio] = input.prio;
       const assignee = byKey('zustaendig');
-      if (assignee && input.assigneeId) {
+      const assignees = [
+        ...new Set([...(input.assigneeIds ?? []), ...(input.assigneeId ? [input.assigneeId] : [])]),
+      ];
+      if (assignee && assignees.length) {
         // Nur Personen, die die Aufgaben dieses Workspaces sehen dürfen.
-        const people = await readers(db, access.chain);
-        if (!people.some((p) => p.id === input.assigneeId))
+        const people = new Set((await readers(db, access.chain)).map((p) => p.id));
+        if (assignees.some((a) => !people.has(a)))
           throw invalid('Diese Person hat keinen Zugriff auf die Aufgaben.');
-        values[assignee] = [input.assigneeId];
+        values[assignee] = assignees;
       }
       const due = byKey('faellig');
       if (due && input.due) values[due] = input.due;
+      const kw = byKey('kw');
+      if (kw && input.kw !== null)
+        values[kw] = input.kw ?? (input.due ? weekOf(input.due) : currentWeek());
+      const project = byKey('projekt');
+      if (project && input.projectId) values[project] = [input.projectId];
+      const parentTask = byKey('oberaufgabe');
+      if (parentTask && input.parentId) values[parentTask] = [input.parentId];
       const source = byKey('quelle');
       if (source && input.sourceId) {
         // Quelle nur, wenn die Person sie lesen darf.
@@ -497,8 +540,108 @@ export const databaseRoutes =
         values[source] = [pageKey(input.sourceId)];
       }
       const rowId = await createRow(me, id, request.params.id, { title: input.title, values });
+      const text = input.description?.trim();
+      if (text) {
+        // Beschreibung als Absätze in den Inhalt der Aufgabe.
+        const json: PmNode = {
+          type: 'doc',
+          content: text.split(/\n/).map((line) => ({
+            type: 'paragraph',
+            ...(line ? { content: [{ type: 'text', text: line }] } : {}),
+          })),
+        };
+        await db
+          .update(page)
+          .set({ ydoc: Y.encodeStateAsUpdate(jsonToYdoc(json)), contentText: jsonToText(json) })
+          .where(eq(page.id, rowId));
+      }
       reply.status(201);
       return { id: rowId, databaseId: id };
+    });
+
+    /** Stand mehrerer Aufgaben (nur lesbare, nur aus dem Modul Aufgaben). */
+    app.post('/tasks/state', async (request): Promise<TaskStateDto[]> => {
+      const me = current(request);
+      const body = request.body as { ids?: unknown } | undefined;
+      const ids = Array.isArray(body?.ids)
+        ? [...new Set(body.ids.filter((x): x is string => typeof x === 'string'))].slice(0, 200)
+        : [];
+      if (!ids.length) return [];
+      const rows = await db
+        .select({
+          id: page.id,
+          title: page.title,
+          props: page.props,
+          parentId: page.parentId,
+          workspaceId: page.workspaceId,
+        })
+        .from(page)
+        .where(and(inArray(page.id, ids), eq(page.kind, 'row'), isNull(page.deletedAt)));
+      const out: TaskStateDto[] = [];
+      const fieldCache = new Map<string, FieldDto[] | null>();
+      for (const r of rows) {
+        if (!r.parentId) continue;
+        if (!fieldCache.has(r.parentId)) {
+          const [parent] = await db
+            .select({ module: page.module })
+            .from(page)
+            .where(eq(page.id, r.parentId));
+          fieldCache.set(
+            r.parentId,
+            parent?.module === 'aufgaben' ? await loadFields(db, r.parentId) : null,
+          );
+        }
+        const fields = fieldCache.get(r.parentId);
+        if (!fields) continue;
+        const access = await requirePage(db, me, r.id, 'read').catch(() => null);
+        if (!access) continue;
+        const k = (key: string) => fields.find((f) => f.locked && f.key === key)?.id;
+        const props = r.props ?? {};
+        const status = props[k('status') ?? ''];
+        const who = props[k('zustaendig') ?? ''];
+        const due = props[k('faellig') ?? ''];
+        const prio = props[k('prioritaet') ?? ''];
+        const people = Array.isArray(who)
+          ? who.filter((x): x is string => typeof x === 'string')
+          : [];
+        const names = new Map(
+          people.length
+            ? (
+                await db
+                  .select({ id: user.id, name: user.name })
+                  .from(user)
+                  .where(inArray(user.id, people))
+              ).map((u) => [u.id, u.name])
+            : [],
+        );
+        out.push({
+          id: r.id,
+          title: r.title,
+          done: status === 'erledigt' || (Array.isArray(status) && status.includes('erledigt')),
+          workspaceId: r.workspaceId,
+          people: people.map((p) => ({ id: p, name: names.get(p) ?? '–' })),
+          due: typeof due === 'string' ? due.slice(0, 10) : null,
+          prio: typeof prio === 'string' ? prio : Array.isArray(prio) ? (prio[0] ?? null) : null,
+        });
+      }
+      return out;
+    });
+
+    /** Aufgabe erledigen bzw. wieder öffnen (z. B. über den Haken eines Checklistenpunkts). */
+    app.post<{ Params: { taskId: string } }>('/tasks/:taskId/done', async (request) => {
+      const me = current(request);
+      const done = Boolean((request.body as { done?: unknown } | undefined)?.done);
+      const access = await requirePage(db, me, request.params.taskId, 'edit');
+      const row = access.chain[0]!;
+      const parent = access.chain[1];
+      if (row.kind !== 'row' || parent?.module !== 'aufgaben') throw notFound();
+      const fields = await loadFields(db, parent.id);
+      const status = fields.find((f) => f.locked && f.key === 'status');
+      if (!status) throw notFound();
+      await updateRow(me, parent.id, row.id, access, {
+        values: { [status.id]: done ? 'erledigt' : 'offen' },
+      });
+      return { ok: true };
     });
 
     const requireRow = async (me: CurrentUser, id: string, rowId: string) => {
@@ -513,6 +656,18 @@ export const databaseRoutes =
       const { id, rowId } = request.params;
       const access = await requireRow(me, id, rowId);
       const input = updateRowInput.parse(request.body);
+      await updateRow(me, id, rowId, access, input);
+      return { ok: true };
+    });
+
+    /** Eintrag ändern: Werte prüfen, Regeln der Module anwenden, Relationen nachziehen. */
+    async function updateRow(
+      me: CurrentUser,
+      id: string,
+      rowId: string,
+      access: Awaited<ReturnType<typeof requirePage>>,
+      input: ReturnType<typeof updateRowInput.parse>,
+    ) {
       const fields = await loadFields(db, id);
       const { set, unset } = await prepareValues(fields, input.values ?? {}, rowId);
       const [before] = await db
@@ -550,11 +705,12 @@ export const databaseRoutes =
         .where(eq(page.id, rowId));
       const touched = await syncReverse(fields, rowId, prev, next);
       await syncFieldMentions(fields, rowId, [...Object.keys(set), ...unset], next, me.id);
+      if (access.chain[1]?.module === 'aufgaben')
+        await notifyNewAssignees(fields, rowId, prev, next, me.id);
       // Titeländerung betrifft Relationen in anderen Datenbanken; der Eintrag selbst
       // für Kontakt-Blöcke, die ihn zeigen.
       await publish([id, rowId, ...touched], me.id);
-      return { ok: true };
-    });
+    }
 
     app.delete<RowParams>('/databases/:id/rows/:rowId', async (request) => {
       const me = current(request);

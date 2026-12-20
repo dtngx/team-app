@@ -14,6 +14,7 @@ export function KeysDialog({ onClose }: { onClose: () => void }) {
       [
         [k.search, [MOD, 'K']],
         [k.help, ['?']],
+        [t.taskComposer.shortcut, ['A']],
         [k.close, ['Esc']],
       ],
     ],

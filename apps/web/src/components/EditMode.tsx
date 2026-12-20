@@ -32,10 +32,14 @@ const EDIT_TARGETS = [
   '.prop-name',
   '.page-title',
   '.page-icon',
+  '.task-pills .tpill',
+  '.mt-status',
 ].join(',');
 /** Bleiben im Lesemodus bedienbar. */
 const FREE_TARGETS =
-  'a[href], .open-btn, .row-menu, .tgroup-head, .mention, .ref-chip, .img-zoom, img.doc-image';
+  'a[href], .open-btn, .row-menu, .tgroup-head, .mention, .ref-chip, .img-zoom, img.doc-image, ' +
+  // Haken eines Checklistenpunkts, der eine Aufgabe ist: ändert die Aufgabe, nicht die Seite.
+  '.ProseMirror li.is-task > label';
 
 const HINT_MS = 3500;
 

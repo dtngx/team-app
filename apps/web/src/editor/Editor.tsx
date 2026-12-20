@@ -4,7 +4,6 @@ import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCaret from '@tiptap/extension-collaboration-caret';
 import Highlight from '@tiptap/extension-highlight';
 import Image from '@tiptap/extension-image';
-import { TaskItem } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
 import { Placeholder } from '@tiptap/extensions';
 import { TextSelection } from '@tiptap/pm/state';
@@ -21,7 +20,11 @@ import {
   TextQuote,
   Underline as UnderlineIcon,
 } from 'lucide-react';
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { TaskStateDto } from '@team-app/shared';
+import { api } from '../lib/api';
+import { subscribe } from '../lib/live';
 import * as Y from 'yjs';
 import { t } from '../i18n';
 import {
@@ -41,6 +44,7 @@ import { SnippetSuggest } from './snippet';
 import { BlockHandle } from './BlockMenu';
 import { Column, Columns } from './columns';
 import { TaskListProgress } from './tasklist';
+import { applyTaskStates, LinkedTaskItem, taskIdsIn } from './taskItems';
 import { ContactCard, LinkCard, ProjectCard, Video } from './embeds';
 
 export type Peer = { clientId: number; name: string; color: string };
@@ -88,6 +92,8 @@ export const PageEditor = forwardRef<EditorHandle, Props>(function PageEditor(pr
 const CollabEditor = forwardRef<EditorHandle, Props & { doc: Y.Doc; provider: HocuspocusProvider }>(
   function CollabEditor(props, ref) {
     const { ctx, user, doc, provider } = props;
+    const ctxRef = useRef(ctx);
+    ctxRef.current = ctx;
 
     useEffect(() => {
       const onStatus = ({ status }: { status: CollabStatus }) =>
@@ -132,7 +138,10 @@ const CollabEditor = forwardRef<EditorHandle, Props & { doc: Y.Doc; provider: Ho
         }),
         Highlight,
         TaskListProgress,
-        TaskItem.configure({ nested: true }),
+        LinkedTaskItem.configure({
+          nested: true,
+          ctx: { source: () => ctxRef.current.taskSource?.() ?? null },
+        }),
         TableKit.configure({ table: { resizable: true } }),
         TableEditing,
         Image.configure({
@@ -174,6 +183,8 @@ const CollabEditor = forwardRef<EditorHandle, Props & { doc: Y.Doc; provider: Ho
     useEffect(() => {
       editor?.setEditable(props.editable);
     }, [editor, props.editable]);
+
+    useTaskItemSync(editor);
 
     useImperativeHandle(ref, () => ({
       setContent: (json) => editor?.chain().setContent(json).run(),
@@ -308,4 +319,34 @@ function TableMenu({ editor }: { editor: TiptapEditor }) {
       {item(tb.deleteTable, () => editor.chain().focus().deleteTable().run())}
     </BubbleMenu>
   );
+}
+
+/** Checklistenpunkte, die Aufgaben sind: Stand laden, live nachladen und Haken angleichen. */
+function useTaskItemSync(editor: TiptapEditor | null) {
+  const [ids, setIds] = useState<string[]>([]);
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!editor) return;
+    const read = () => {
+      const next = taskIdsIn(editor.state.doc).sort();
+      setIds((prev) => (prev.join() === next.join() ? prev : next));
+    };
+    read();
+    editor.on('update', read);
+    return () => void editor.off('update', read);
+  }, [editor]);
+  const key = ['taskState', ids.join()];
+  const { data } = useQuery({
+    queryKey: key,
+    queryFn: () => api<TaskStateDto[]>('/api/tasks/state', { method: 'POST', body: { ids } }),
+    enabled: ids.length > 0,
+  });
+  useEffect(() => {
+    const reload = () => void qc.invalidateQueries({ queryKey: ['taskState'] });
+    const offs = ids.map((id) => subscribe(id, reload));
+    return () => offs.forEach((off) => off());
+  }, [ids, qc]);
+  useEffect(() => {
+    if (editor && !editor.isDestroyed && data) applyTaskStates(editor.view, data);
+  }, [editor, data]);
 }

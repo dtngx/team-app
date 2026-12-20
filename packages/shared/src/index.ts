@@ -373,7 +373,8 @@ export type CommentDto = {
 
 export type NotificationDto = {
   id: string;
-  kind: 'mention';
+  /** Erwähnung oder Zuweisung einer Aufgabe. */
+  kind: 'mention' | 'task';
   /** Wo erwähnt: Kommentar, Seiteninhalt oder Feld eines Datenbankeintrags. */
   source: MentionSource;
   page: { id: string; title: string; workspaceId: string; icon: string | null; kind: PageKind };

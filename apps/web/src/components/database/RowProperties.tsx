@@ -9,6 +9,7 @@ import { CellEditor, CellView, CheckboxCell, FieldIcon } from './Cell';
 import { FieldMenu, NewFieldMenu } from './FieldMenu';
 import { SharedBadge } from './SharedBadge';
 import { Subtasks } from './Subtasks';
+import { TaskPillsBar, TASK_PILL_KEYS } from '../tasks/TaskPillsBar';
 
 /** Eigenschaften eines Datenbank-Eintrags oben auf seiner Seite. */
 export function RowProperties({
@@ -41,6 +42,8 @@ export function RowProperties({
     (f) =>
       f.type !== 'title' &&
       !(tasks && f.key === 'unteraufgaben') &&
+      // Feste Eigenschaften einer Aufgabe stehen als Pillen darüber (wie beim Anlegen).
+      !(tasks && f.locked && TASK_PILL_KEYS.includes(f.key ?? '')) &&
       // „Übergeordnet“ nur bei Unteraufgaben zeigen.
       !(tasks && f.key === 'oberaufgabe' && row.cells[f.id]?.t !== 'refs'),
   );
@@ -68,6 +71,9 @@ export function RowProperties({
         </Link>
         {sharedFrom && <SharedBadge name={sharedFrom} />}
       </div>
+      {tasks && (
+        <TaskPillsBar d={d} row={row} editable={editable} onSet={(f, v) => setValue(f, v)} />
+      )}
       {fields.map((f) => {
         const cell = row.cells[f.id];
         const computed = computedTypes.includes(f.type);

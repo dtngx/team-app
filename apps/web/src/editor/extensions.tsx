@@ -1,3 +1,4 @@
+import type { TaskSource } from '../lib/taskComposer';
 import type { FileDto } from '@team-app/shared';
 import { Extension, mergeAttributes, Node, type Editor } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
@@ -50,6 +51,8 @@ export type EditorCtx = {
   workspaceId: string;
   upload: (file: File) => Promise<FileDto>;
   createSubpage: (kind?: 'page' | 'database') => Promise<{ id: string; workspaceId: string }>;
+  /** Quelle für Aufgaben aus Checklistenpunkten (aktueller Titel); fehlt bei Snippets. */
+  taskSource?: () => { workspaceId: string; source: TaskSource } | null;
 };
 
 /* --------------------------- Hinweis-Block --------------------------- */
