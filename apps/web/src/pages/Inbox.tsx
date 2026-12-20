@@ -1,9 +1,8 @@
 import { useNavigate } from '@tanstack/react-router';
-import type { NotificationDto } from '@team-app/shared';
 import { AtSign, CheckSquare } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useWorkspace } from '../components/Shell';
-import { TaskDialog, taskTitle } from '../components/TaskFromMention';
+import { openTaskFrom, taskTitle } from '../components/TaskFromMention';
 import { t } from '../i18n';
 import { useMarkRead, useNotifications } from '../lib/comments';
 import { PageIcon } from '../lib/icons';
@@ -19,7 +18,6 @@ export function InboxPage() {
   const { current } = useWorkspace();
   const navigate = useNavigate();
   const unread = data.filter((n) => !n.read);
-  const [task, setTask] = useState<{ n: NotificationDto; ws: string } | null>(null);
 
   useEffect(() => {
     document.title = `${t.inbox.title} · ${t.app.name}`;
@@ -76,7 +74,11 @@ export function InboxPage() {
                 )}
                 <span className="inbox-main">
                   <span className="inbox-line">
-                    {n.actor?.id === me?.user.id ? (
+                    {n.kind === 'task' ? (
+                      <>
+                        <b>{n.actor?.name ?? t.comments.unknown}</b> {t.taskComposer.assigned}{' '}
+                      </>
+                    ) : n.actor?.id === me?.user.id ? (
                       <>
                         <b>{t.inbox.self}</b> {t.inbox.selfMentioned}{' '}
                       </>
@@ -99,36 +101,37 @@ export function InboxPage() {
                 </span>
                 <time dateTime={n.createdAt}>{ago(n.createdAt)}</time>
               </button>
-              <button
-                className="icon-btn inbox-task"
-                title={t.inbox.asTask}
-                aria-label={t.inbox.asTask}
-                onClick={() => setTask({ n, ws })}
-              >
-                <CheckSquare />
-              </button>
+              {n.kind !== 'task' && (
+                <button
+                  className="icon-btn inbox-task"
+                  title={t.inbox.asTask}
+                  aria-label={t.inbox.asTask}
+                  onClick={() =>
+                    me &&
+                    openTaskFrom(
+                      {
+                        sourceId: n.page.id,
+                        workspaceId: ws,
+                        title: n.page.title,
+                        icon: n.page.icon,
+                        kind: n.page.kind,
+                      },
+                      // Feld: „Name: Text“ → nur der Text.
+                      taskTitle(
+                        n.source === 'cell' ? n.excerpt.replace(/^[^:]*:\s*/, '') : n.excerpt,
+                        me.user.name,
+                      ),
+                      me.user,
+                    )
+                  }
+                >
+                  <CheckSquare />
+                </button>
+              )}
             </li>
           );
         })}
       </ul>
-      {task && me && (
-        <TaskDialog
-          source={{
-            sourceId: task.n.page.id,
-            workspaceId: task.ws,
-            title: task.n.page.title,
-            icon: task.n.page.icon,
-            kind: task.n.page.kind,
-          }}
-          // Feld: „Name: Text“ → nur der Text.
-          title={taskTitle(
-            task.n.source === 'cell' ? task.n.excerpt.replace(/^[^:]*:\s*/, '') : task.n.excerpt,
-            me.user.name,
-          )}
-          assignee={{ id: me.user.id, name: me.user.name }}
-          onClose={() => setTask(null)}
-        />
-      )}
     </div>
   );
 }

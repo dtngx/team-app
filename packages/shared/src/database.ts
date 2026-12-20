@@ -123,18 +123,47 @@ export const createRowInput = z.object({
   /** Entwurf: wird verworfen, wenn der Eintrag ohne jede Bearbeitung wieder verlassen wird. */
   draft: z.boolean().default(false),
 });
-/** Aufgabe aus einer @Erwähnung: Zuständige Person, Fälligkeit, Quelle (Seite/Eintrag). */
-export const taskFromMentionInput = z.object({
+const taskId = z.string().min(1).max(64);
+/**
+ * Neue Aufgabe von überall (Aufgaben-Fenster, Checkliste, Eingang, @Erwähnung):
+ * Name, Beschreibung, Status, Priorität, Zuständige, Fälligkeit, KW, Projekt, Oberaufgabe, Quelle.
+ */
+export const createTaskInput = z.object({
   title: z.string().trim().min(1).max(200),
-  assigneeId: z.string().min(1).max(64).nullable().optional(),
+  description: z.string().max(10_000).optional(),
+  assigneeIds: z.array(taskId).max(50).optional(),
+  /** Ältere Form: eine Person. */
+  assigneeId: taskId.nullable().optional(),
+  status: z.string().min(1).max(64).optional(),
+  prio: z.string().min(1).max(64).nullable().optional(),
   due: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .nullable()
     .optional(),
-  sourceId: z.string().min(1).max(64).nullable().optional(),
+  kw: z
+    .string()
+    .regex(/^\d{4}-W\d{2}$/)
+    .nullable()
+    .optional(),
+  projectId: taskId.nullable().optional(),
+  parentId: taskId.nullable().optional(),
+  sourceId: taskId.nullable().optional(),
 });
-export type TaskFromMentionInput = z.infer<typeof taskFromMentionInput>;
+export type CreateTaskInput = z.infer<typeof createTaskInput>;
+/** @deprecated Name aus der ersten Fassung (Aufgabe aus @Erwähnung). */
+export const taskFromMentionInput = createTaskInput;
+export type TaskFromMentionInput = CreateTaskInput;
+/** Stand von Aufgaben, z. B. für Checklistenpunkte, die zu Aufgaben wurden. */
+export type TaskStateDto = {
+  id: string;
+  title: string;
+  done: boolean;
+  workspaceId: string;
+  people: { id: string; name: string }[];
+  due: string | null;
+  prio: string | null;
+};
 export const updateRowInput = z.object({
   title: z.string().max(200).optional(),
   icon: z.string().max(16).nullable().optional(),

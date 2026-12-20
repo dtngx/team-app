@@ -258,3 +258,27 @@ export async function notifyMentioned(
   }
   if (values.length) await db.insert(notification).values(values);
 }
+
+/**
+ * Zuweisung einer Aufgabe: neu eingetragene Personen bekommen einen Eintrag im Eingang,
+ * sofern sie die Aufgabe lesen dürfen. Wer sich selbst einträgt, braucht keinen Hinweis.
+ */
+export async function notifyAssigned(
+  db: Db,
+  taskId: string,
+  fieldId: string,
+  ids: string[],
+  actorId: string | null,
+) {
+  const targets = [...new Set(ids)].filter((id) => id !== actorId);
+  if (!targets.length) return;
+  const chain = await loadChain(db, taskId);
+  if (!chain.length || chain[0]!.deletedAt) return;
+  const values = [];
+  for (const userId of targets) {
+    const level = await levelFor(db, await viewerOf(db, userId), chain);
+    if (atLeast(level.level, 'read'))
+      values.push({ id: newId(), userId, kind: 'task', pageId: taskId, via: fieldId, actorId });
+  }
+  if (values.length) await db.insert(notification).values(values);
+}

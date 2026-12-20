@@ -220,7 +220,8 @@ export const commentRoutes =
       return visible.map((r) => {
         const source: MentionSource = r.commentId ? 'comment' : r.via === 'doc' ? 'page' : 'cell';
         let text = '';
-        if (source === 'comment') text = mentionsToText(r.body ?? '', mentioned);
+        if (r.kind === 'task') text = '';
+        else if (source === 'comment') text = mentionsToText(r.body ?? '', mentioned);
         else if (source === 'page') {
           // Zeile mit der Erwähnung aus dem Klartext der Seite.
           const lines = r.contentText.split('\n');
@@ -232,7 +233,7 @@ export const commentRoutes =
         }
         return {
           id: r.id,
-          kind: 'mention',
+          kind: r.kind === 'task' ? 'task' : 'mention',
           source,
           page: {
             id: r.pageId,

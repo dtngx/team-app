@@ -318,4 +318,77 @@ describe('Selbst-Erwähnungen und Aufgaben aus Erwähnungen', () => {
       (await send('POST', `/api/workspaces/${W}/tasks`, users.anna, { title: '  ' })).statusCode,
     ).toBe(400);
   });
+
+  it('legt Aufgaben mit mehreren Zuständigen, Priorität, Projekt-KW und Beschreibung an', async () => {
+    const res = (await ok(
+      send('POST', `/api/workspaces/${W}/tasks`, users.anna, {
+        title: 'Detailplanung Treppe',
+        description: 'Erste Zeile\nZweite Zeile',
+        assigneeIds: [ids.kevin, ids.anna],
+        prio: 'hoch',
+        status: 'arbeit',
+        due: '2027-02-03',
+      }),
+      201,
+    )) as unknown as { id: string; databaseId: string };
+    const d = (await get(`/api/databases/${res.databaseId}`, users.anna)).json() as DatabaseDto;
+    const key = (k: string) => d.fields.find((f) => f.key === k)!.id;
+    const row = d.rows.find((r) => r.id === res.id)!;
+    expect(row.cells[key('zustaendig')]).toMatchObject({
+      t: 'refs',
+      v: expect.arrayContaining([
+        expect.objectContaining({ id: ids.kevin }),
+        expect.objectContaining({ id: ids.anna }),
+      ]),
+    });
+    expect(row.cells[key('prioritaet')]).toEqual({ t: 'select', v: ['hoch'] });
+    expect(row.cells[key('status')]).toEqual({ t: 'select', v: ['arbeit'] });
+    // KW folgt der Fälligkeit
+    expect(row.cells[key('kw')]).toEqual({ t: 'week', v: '2027-W05' });
+
+    // Kevin bekommt die Zuweisung in den Eingang, Anna (selbst eingetragen) nicht.
+    const inbox = (await get('/api/notifications', users.kevin)).json() as NotificationDto[];
+    expect(inbox[0]).toMatchObject({ kind: 'task', page: { id: res.id }, actor: { id: ids.anna } });
+    const annaInbox = (await get('/api/notifications', users.anna)).json() as NotificationDto[];
+    expect(annaInbox.some((n) => n.kind === 'task' && n.page.id === res.id)).toBe(false);
+
+    // Stand abfragen und über den Haken erledigen
+    const state = (
+      await send('POST', '/api/tasks/state', users.kevin, { ids: [res.id, board] })
+    ).json() as { id: string; done: boolean; people: unknown[]; prio: string }[];
+    expect(state).toHaveLength(1);
+    expect(state[0]).toMatchObject({ id: res.id, done: false, prio: 'hoch' });
+    expect(state[0]!.people).toHaveLength(2);
+    await ok(send('POST', `/api/tasks/${res.id}/done`, users.kevin, { done: true }));
+    const after = (
+      await send('POST', '/api/tasks/state', users.kevin, { ids: [res.id] })
+    ).json() as {
+      done: boolean;
+    }[];
+    expect(after[0]!.done).toBe(true);
+    // Bob darf die Aufgabe weder sehen noch erledigen
+    expect(
+      ((await send('POST', '/api/tasks/state', users.bob, { ids: [res.id] })).json() as unknown[])
+        .length,
+    ).toBe(0);
+    expect(
+      (await send('POST', `/api/tasks/${res.id}/done`, users.bob, { done: false })).statusCode,
+    ).toBe(404);
+  });
+
+  it('benachrichtigt bei späterer Zuweisung über das Feld Zuständig', async () => {
+    const res = (await ok(
+      send('POST', `/api/workspaces/${W}/tasks`, users.kevin, { title: 'Bemusterung' }),
+      201,
+    )) as unknown as { id: string; databaseId: string };
+    const d = (await get(`/api/databases/${res.databaseId}`, users.kevin)).json() as DatabaseDto;
+    const who = d.fields.find((f) => f.key === 'zustaendig')!.id;
+    await ok(
+      send('PATCH', `/api/databases/${res.databaseId}/rows/${res.id}`, users.kevin, {
+        values: { [who]: [ids.anna] },
+      }),
+    );
+    const inbox = (await get('/api/notifications', users.anna)).json() as NotificationDto[];
+    expect(inbox[0]).toMatchObject({ kind: 'task', page: { id: res.id } });
+  });
 });

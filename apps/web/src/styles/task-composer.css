@@ -1,0 +1,631 @@
+/* ===================== Aufgaben-Fenster und Pillen ===================== */
+
+/* Fenster unten rechts, über der Arbeitsfläche, unter Menüs (z-index 50). */
+.tc {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 45;
+  width: min(600px, calc(100vw - 40px));
+  display: flex;
+  flex-direction: column;
+  background: var(--s2);
+  border-radius: var(--r-xl);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 24px 60px -24px light-dark(rgb(0 0 0 / 0.28), rgb(0 0 0 / 0.8));
+  padding: 10px 14px 12px;
+  animation: tc-in 0.16s ease-out;
+}
+@keyframes tc-in {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+.tc.tc-wide {
+  right: 50%;
+  bottom: 50%;
+  transform: translate(50%, 50%);
+  width: min(760px, calc(100vw - 40px));
+  animation: none;
+}
+.tc.tc-wide .tc-desc {
+  min-height: 160px;
+}
+.tc-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 -6px 4px;
+}
+.tc-head .icon-btn {
+  width: 28px;
+  height: 28px;
+}
+.tc-head .icon-btn svg {
+  width: 15px;
+  height: 15px;
+}
+.tc-kicker {
+  font: 500 10.5px var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--m-aufgaben);
+  margin-left: 4px;
+}
+.tc-grow {
+  flex: 1;
+}
+.tc-title,
+.tc-desc {
+  border: 0;
+  outline: 0;
+  background: transparent;
+  resize: none;
+  color: var(--c0);
+  padding: 0;
+  font-family: var(--sans);
+  overflow: hidden;
+}
+.tc-title {
+  font: 500 20px/1.3 var(--display);
+  letter-spacing: -0.01em;
+  margin: 4px 0 6px;
+}
+.tc-desc {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--c1);
+  min-height: 44px;
+  max-height: 40vh;
+  overflow: auto;
+}
+.tc-title::placeholder,
+.tc-desc::placeholder {
+  color: var(--c4);
+}
+.tc-source {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 2px;
+  font-size: 12.5px;
+}
+.tc-source-k,
+.tc-ws-k {
+  font: 500 10.5px var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--c3);
+}
+.tc-source-v {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--c1);
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 3px;
+  min-width: 0;
+}
+.tc-source-v span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 320px;
+}
+.tc-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 0 12px;
+}
+.tc-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--edge2);
+  padding-top: 10px;
+  margin: 0 -14px;
+  padding-left: 14px;
+  padding-right: 14px;
+}
+.tc-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--c2);
+  cursor: pointer;
+  user-select: none;
+}
+.tc-ws {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tc-ws select {
+  border: 0;
+  background: transparent;
+  color: var(--c1);
+  font-size: 12.5px;
+  max-width: 180px;
+  cursor: pointer;
+}
+.tc-save kbd {
+  margin-left: 8px;
+  border-color: color-mix(in oklch, var(--s1) 35%, transparent);
+  background: transparent;
+  color: inherit;
+  opacity: 0.7;
+}
+
+/* Kleiner Zustand: nur eine Leiste */
+.tc.tc-min {
+  flex-direction: row;
+  align-items: center;
+  width: min(360px, calc(100vw - 40px));
+  padding: 4px 6px 4px 4px;
+  gap: 2px;
+}
+.tc-min-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--r-md);
+  color: var(--c1);
+  font-size: 13px;
+  text-align: left;
+}
+.tc-min-open:hover {
+  background: var(--hover);
+}
+.tc-min-open > svg:first-child {
+  color: var(--m-aufgaben);
+}
+.tc-min-label {
+  font: 500 10.5px var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--c3);
+  white-space: nowrap;
+}
+.tc-min-text {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Pillen ---------- */
+.tpill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--edge);
+  background: var(--s1);
+  color: var(--c1);
+  font-size: 12.5px;
+  white-space: nowrap;
+  max-width: 240px;
+}
+.tpill:hover:not(:disabled),
+.tpill.on {
+  border-color: var(--c3);
+  color: var(--c0);
+}
+.tpill:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.tpill.tp-empty {
+  color: var(--c3);
+  border-style: dashed;
+}
+.tpill-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tpill-chev {
+  color: var(--c4);
+  margin-right: -2px;
+}
+.tpill.late {
+  color: var(--red);
+  border-color: color-mix(in oklch, var(--red) 40%, var(--edge));
+}
+.tp-avs {
+  display: inline-flex;
+}
+.tp-avs .av.xs + .av.xs {
+  margin-left: -4px;
+  box-shadow: 0 0 0 1.5px var(--s1);
+}
+.av.xs {
+  font-size: 7px;
+}
+
+/* Status- und Prioritätsfarben (gedämpft) */
+.st-icon {
+  flex: none;
+  color: var(--c3);
+}
+.st-icon.st-arbeit {
+  color: var(--blue);
+}
+.st-icon.st-wartet {
+  color: var(--amber);
+}
+.st-icon.st-erledigt {
+  color: var(--green);
+}
+.prio-icon {
+  flex: none;
+  color: var(--c4);
+}
+.prio-icon.prio-hoch {
+  color: var(--red);
+}
+.prio-icon.prio-mittel {
+  color: var(--amber);
+}
+.prio-icon.prio-niedrig {
+  color: var(--c3);
+}
+
+/* Menüs der Pillen */
+.tp-menu {
+  padding: 4px;
+}
+.tp-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 300px;
+  overflow: auto;
+}
+.tp-opt.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tp-opt.hi,
+.tp-opt.sel {
+  background: var(--hover);
+}
+.tp-tick {
+  margin-left: auto;
+  color: var(--c2);
+}
+.tp-hint {
+  margin-left: auto;
+  color: var(--c3);
+  font-size: 11.5px;
+}
+.tp-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tp-check {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--c4);
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.tp-check.on {
+  background: var(--c0);
+  border-color: var(--c0);
+  color: var(--s1);
+}
+.tp-search-in {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--edge2);
+  color: var(--c3);
+}
+.tp-search-in input {
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 13px;
+  color: var(--c0);
+}
+.tp-none {
+  padding: 8px;
+  color: var(--c3);
+  font-size: 12.5px;
+}
+.tp-date {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px 8px;
+  font-size: 12px;
+  color: var(--c3);
+}
+.tp-date .input {
+  height: 30px;
+  font-size: 13px;
+}
+
+/* Pillen oben auf einer Aufgabe */
+.task-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 14px;
+}
+
+/* Checklistenpunkt, der eine Aufgabe ist */
+.task-item-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: -2px;
+  width: 22px;
+  height: 20px;
+  margin-left: 6px;
+  border-radius: var(--r-md);
+  color: var(--c3);
+  opacity: 0;
+  transition: opacity 0.12s;
+  cursor: pointer;
+}
+.task-item-btn:hover {
+  color: var(--m-aufgaben);
+  background: var(--hover);
+}
+.prose ul[data-type='taskList'] li:hover .task-item-btn,
+.task-item-btn:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .task-item-btn {
+    opacity: 0.6;
+  }
+}
+.prose ul[data-type='taskList'] li.is-task > div {
+  text-decoration: none;
+}
+.prose ul[data-type='taskList'] li.is-task[data-checked='true'] .mention {
+  text-decoration: line-through;
+  color: var(--c3);
+}
+.ti-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  vertical-align: 1px;
+  user-select: none;
+}
+.ti-due {
+  font: 500 11px var(--mono);
+  color: var(--c3);
+  margin-right: 2px;
+}
+.ti-meta .av.xs + .av.xs {
+  margin-left: -6px;
+  box-shadow: 0 0 0 1.5px var(--s1);
+}
+
+/* ---------- Liste: Aufgaben nach Priorität ---------- */
+.mt {
+  margin-top: 12px;
+}
+.mt-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+.mt-grow {
+  flex: 1;
+}
+.mt-bar .seg button,
+.mt-done {
+  white-space: nowrap;
+}
+.mt-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--c2);
+  cursor: pointer;
+}
+.mt-bar .btn kbd {
+  margin-left: 8px;
+  border-color: color-mix(in oklch, var(--s1) 35%, transparent);
+  background: transparent;
+  color: inherit;
+  opacity: 0.7;
+}
+.mt-empty {
+  color: var(--c3);
+  font-size: 13.5px;
+  padding: 24px 0;
+}
+.mt-group + .mt-group {
+  margin-top: 6px;
+}
+.mt-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: var(--r-md);
+  background: var(--s0);
+  color: var(--c1);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+.mt-group-head:hover {
+  color: var(--c0);
+}
+.mt-chev {
+  color: var(--c3);
+  transition: transform 0.12s;
+}
+.mt-chev.shut {
+  transform: rotate(-90deg);
+}
+.mt-n {
+  font: 500 11px var(--mono);
+  color: var(--c3);
+}
+.mt-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mt-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 8px 0 30px;
+  border-bottom: 1px solid var(--edge2);
+}
+.mt-row:hover {
+  background: var(--hover);
+}
+.mt-status {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  flex: none;
+}
+.mt-status:hover:not(:disabled) .st-icon {
+  color: var(--green);
+}
+.mt-title {
+  flex: 1;
+  min-width: 0;
+  color: var(--c0);
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.mt-row.done .mt-title {
+  color: var(--c3);
+  text-decoration: line-through;
+}
+.mt-parent {
+  margin-left: 8px;
+  color: var(--c3);
+  font-size: 12px;
+}
+.mt-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  font-size: 12px;
+  color: var(--c2);
+}
+.mt-project {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mt-project svg {
+  color: var(--m-projekte);
+  flex: none;
+}
+.mt-week {
+  font: 500 11px var(--mono);
+  color: var(--c3);
+}
+.mt-due.late {
+  color: var(--red);
+}
+@media (max-width: 760px) {
+  .mt-row {
+    padding-left: 8px;
+  }
+  .mt-week,
+  .mt-project {
+    display: none;
+  }
+  .mt-bar .btn kbd {
+    display: none;
+  }
+  .mt-bar {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .mt-grow {
+    display: none;
+  }
+  .mt-bar .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* Telefon: als Blatt über der Tab-Leiste */
+@media (max-width: 760px) {
+  .tc,
+  .tc.tc-wide {
+    left: 8px;
+    right: 8px;
+    bottom: calc(100px + env(safe-area-inset-bottom));
+    width: auto;
+    transform: none;
+  }
+  .tc.tc-min {
+    width: auto;
+  }
+  .tc-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 -14px;
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .tc-foot .tc-ws,
+  .tc-foot > .tc-ws-k,
+  .tc-save kbd {
+    display: none;
+  }
+  .tc-pills .tpill {
+    flex: none;
+  }
+}
+
+/* Icons in Pillen immer gleich groß */
+.tpill > svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.tpill > svg.tpill-chev {
+  width: 12px;
+  height: 12px;
+}

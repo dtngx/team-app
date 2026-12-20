@@ -12,6 +12,7 @@ import {
   Home,
   Inbox,
   CircleHelp,
+  ListPlus,
   LogOut,
   PenTool,
   TextQuote,
@@ -45,6 +46,10 @@ import { openSnippetDialog } from '../lib/snippets';
 import { AccountMenu } from './AccountMenu';
 import { ConfirmHost } from './ConfirmHost';
 import { KeysDialog } from './KeysDialog';
+import { TaskComposerHost } from './tasks/TaskComposer';
+import { openTaskComposer, type TaskSource } from '../lib/taskComposer';
+import type { PageDto } from '@team-app/shared';
+import { keys as pageKeys } from '../lib/pages';
 import { PageTree } from './PageTree';
 import { SideClock } from './SideClock';
 import { ThemeSwitch } from './ThemeSwitch';
@@ -104,11 +109,45 @@ export function Shell() {
       } else if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e)) {
         e.preventDefault();
         setKeysOpen((o) => !o);
+      } else if (
+        e.key.toLowerCase() === 'a' &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !e.shiftKey &&
+        !typing(e) &&
+        !document.querySelector('.floating, .scrim')
+      ) {
+        e.preventDefault();
+        newTaskRef.current();
       }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
+
+  /** Neue Aufgabe; auf einer Seite mit ihr als Quelle (wie der Aufgaben-Knopf in Macro). */
+  const newTask = () => {
+    if (!current) return;
+    const pageId = pathname.match(/\/seite\/([^/]+)/)?.[1];
+    const page = pageId ? queryClient.getQueryData<PageDto>(pageKeys.page(pageId)) : undefined;
+    const source: TaskSource | null =
+      page && page.kind !== 'database' && page.kind !== 'folder'
+        ? { id: page.id, title: page.title, icon: page.icon, kind: page.kind }
+        : null;
+    openTaskComposer(
+      source
+        ? {
+            workspaceId: me?.workspaces.some((w) => w.id === page!.workspaceId)
+              ? page!.workspaceId
+              : current.id,
+            source,
+          }
+        : { workspaceId: current.id },
+    );
+  };
+  const newTaskRef = useRef(newTask);
+  newTaskRef.current = newTask;
 
   const pageActions = usePageActions(current?.id);
   const newPage = async () => {
@@ -155,6 +194,11 @@ export function Shell() {
     ];
     if (current) {
       items.push({ kind: t.palette.kindCommand, label: t.palette.newPage, run: newPage });
+      items.push({
+        kind: t.palette.kindCommand,
+        label: t.taskComposer.newTask,
+        run: () => newTaskRef.current(),
+      });
       items.push({
         kind: t.palette.kindCommand,
         label: t.snippets.new,
@@ -400,6 +444,14 @@ export function Shell() {
             )}
             <div className="tools" ref={setToolsEl} />
             <div className="global">
+              <button
+                className="icon-btn round"
+                onClick={newTask}
+                title={`${t.taskComposer.newTask} (A)`}
+                aria-label={t.taskComposer.newTask}
+              >
+                <ListPlus />
+              </button>
               <Link
                 to="/eingang"
                 className="icon-btn round"
@@ -465,6 +517,7 @@ export function Shell() {
         />
       )}
       {keysOpen && <KeysDialog onClose={() => setKeysOpen(false)} />}
+      <TaskComposerHost />
       <ConfirmHost />
       <SnippetAssist />
       <SnippetDialogHost />

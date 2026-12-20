@@ -257,6 +257,18 @@ function PageBody({ page, wsId }: { page: PageDto; wsId: string }) {
       const node = await actions.create.mutateAsync({ parentId: page.id, kind });
       return { id: node.id, workspaceId: node.workspaceId };
     },
+    taskSource: () =>
+      mentionSource
+        ? {
+            workspaceId: mentionSource.workspaceId,
+            source: {
+              id: page.id,
+              title: mentionSource.title,
+              icon: page.icon,
+              kind: page.kind,
+            },
+          }
+        : null,
   };
 
   const trash = async () => {
